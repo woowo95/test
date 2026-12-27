@@ -1,0 +1,31 @@
+// Frågeminnet: medan någon frågar byn utan att ändra den (ett val av arbete, en räkning av byns brist) ger samma fråga samma svar,
+// och räknas en gång. Minnet finns bara så länge frågan pågår (medFragor) och är tomt nästa gång, så inget svar kan bli gammalt.
+// Det som frågas i ett annat läge (i räckhåll, vid ett arbete, åt ett företag) är en annan fråga: läget står i LAGET.
+// Filen importerar bara typer, så att alla kan läsa den
+import type { State } from './typer';
+
+// läget frågan ställs i, som en del av nyckeln; undefined = i det läget sparas inget
+export const LAGET: (() => string | undefined)[] = [];
+let by: State | undefined, svar = new Map<string, unknown>();
+// numret på frågan som pågår för byn s, eller 0: samma nummer betyder att inget i byn har ändrats sedan sist
+let nr = 0;
+export const fragaNr = (s: State) => by === s ? nr : 0;
+export function medFragor<T>(s: State, f: () => T): T {
+  if (by === s) return f();
+  const by0 = by, svar0 = svar, nr0 = nr;
+  by = s; svar = new Map(); nr = ++senast;
+  try { return f(); } finally { by = by0; svar = svar0; nr = nr0; }
+}
+let senast = 0;
+// vakten i testerna: pa = var n:te fråga som har ett svar räknas om från början och jämförs; felen samlas i fel
+export const FRAGEKOLL = { pa: false, var: 16, n: 0, fel: [] as string[] };
+const text = (v: unknown) => JSON.stringify(v, (_k, q) => q instanceof Map ? [...q] : q instanceof Set ? [...q] : typeof q === 'number' && !Number.isFinite(q) ? String(q) : q);
+export function iFraga<T>(s: State, q: string, f: () => T): T {
+  if (by !== s) return f();
+  let k = q;
+  for (const l of LAGET) { const v = l(); if (v === undefined) return f(); k += v; }
+  if (!svar.has(k)) { const v = f(); svar.set(k, v); return v; }
+  const v = svar.get(k) as T;
+  if (FRAGEKOLL.pa && ++FRAGEKOLL.n % FRAGEKOLL.var === 0) { const ny = f(); if (text(ny) !== text(v)) FRAGEKOLL.fel.push(`${k}: ${text(v)} i minnet, ${text(ny)} nyräknat`.slice(0, 300)); }
+  return v;
+}

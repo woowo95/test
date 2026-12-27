@@ -7,6 +7,7 @@ import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
+import { iFraga } from './fraga';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows, tekStorlek } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
@@ -928,20 +929,10 @@ export interface Rekt { x: number; y: number; w: number; h: number }
 const siteKrubba = (s: State, k: string) => { for (const r of [...foretagBord.krubbaRum(s), ...fahusUtanKrubba(s)]) { const q = siteInne(s, k, r); if (q) return q; } return undefined; };
 // en station i rummet r (en rads plats: stationen står i det rum regeln ger, och finns inget rum med plats står den inte där)
 export const iRummet = (s: State, k: string, r: Rum | undefined) => r && siteInne(s, k, r);
-export const stationSite = (s: State, k: string, p?: Person) => iPlatsMinne(`${k}|${p?.id ?? ''}`, () => sokSite(s, k, p));
-// medan f körs ger samma fråga om en plats (q) samma svar utan att söka igen: för projektvalet, som frågar om p kan göra
-// projektet (kan) och sedan var (uppgift) utan att något i byn ändras emellan (bastaProjekt i projekt.ts). Utanför söks det varje gång
-let platsMinne: Map<string, unknown> | undefined;
-export function medPlatsMinne<T>(f: () => T): T {
-  if (platsMinne) return f();
-  platsMinne = new Map();
-  try { return f(); } finally { platsMinne = undefined; }
-}
-export function iPlatsMinne<T>(q: string, f: () => T): T {
-  if (!platsMinne) return f();
-  if (!platsMinne.has(q)) platsMinne.set(q, f());
-  return platsMinne.get(q) as T;
-}
+export const stationSite = (s: State, k: string, p?: Person) => iPlatsMinne(s, `${k}|${p?.id ?? ''}`, () => sokSite(s, k, p));
+// samma fråga om en plats (q) ger samma svar utan att söka igen så länge inget i byn ändras (medFragor i fraga.ts): projektvalet frågar
+// om p kan göra projektet (kan) och sedan var (uppgift). Utanför söks det varje gång
+export const iPlatsMinne = <T>(s: State, q: string, f: () => T): T => iFraga(s, `plats ${q}`, f);
 // platsen (steg 16.3.158): sjukstugans bädd och skåp först (mobler.ts), utom för den som bygger åt sig själv (forEget), sedan fältet
 // plats på stationens rad, som får den allmänna platsen som argument; utan fältet står stationen på den allmänna platsen
 const sokSite = (s: State, k: string, p?: Person) => (p && forEget(s, p, k) ? undefined : moblerKrok.stugaSite(s, k)) ?? (d => d?.plats ? d.plats(s, k, p, () => allmanPlats(s, k, p)) : allmanPlats(s, k, p))(stationDef(k));

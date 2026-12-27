@@ -20,6 +20,7 @@ import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
+import { LAGET, fragaNr, iFraga } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -329,7 +330,15 @@ export function lagerVakt(s: State) {
 // stored, slagFinns), hämtningen, bärandet och platsen där något läggs frågar alla här. Kartan räknas om när vattnet, isen, väggarna,
 // stationerna eller lägrets mitt ändras (vattnet ändrar byggV, touch i byggnad.ts)
 const narKartor = new WeakMap<State, { vt: Uint8Array; b: number; r: number; x: number; y: number; is: boolean; nas: Uint8Array; solid: Uint8Array; v: Uint8Array }>();
+let narFraga = 0, narSvar: Uint8Array | undefined; // kartan medan samma fråga pågår (fraga.ts)
 function narKarta(s: State): Uint8Array {
+  const nr = fragaNr(s);
+  if (nr && nr === narFraga) return narSvar!;
+  const v = narKartaNu(s);
+  if (nr) { narFraga = nr; narSvar = v; }
+  return v;
+}
+function narKartaNu(s: State): Uint8Array {
   const f = lagretsMitt(s), r = stationRutor(s).n, b = s.byggV ?? 0, vt = vattenNu(s), is = isKost(s) !== undefined;
   let c = narKartor.get(s);
   if (!c || c.vt !== vt || c.b !== b || c.r !== r || c.x !== f.x || c.y !== f.y || c.is !== is) {
@@ -360,6 +369,7 @@ function narSumma(s: State): Summa {
   if (!v) return av;
   const c = narSummor.get(s);
   if (c && c.av === av && c.v === v) return c.ny;
+  const na = (_s: State, a: Stack) => v[key(Math.floor(a.x), Math.floor(a.y))]! > 0; // kartan är redan hämtad
   if (av.lagrade.every(a => na(s, a)) && av.ute.every(a => na(s, a))) { narSummor.set(s, { av, v, ny: av }); return av; } // allt går att nå, som nästan alltid
   const ny: Summa = { st: av.st, n: {}, w: {}, ag: new Map(), lagrade: av.lagrade.filter(a => na(s, a)), ute: av.ute.filter(a => na(s, a)), finns: new Set(), per: new Map() };
   for (const [k, l] of av.per) { const m = l.filter(a => na(s, a)); if (!m.length) continue; ny.per.set(k, m); ny.finns.add(k); if (m.some(a => a.dold)) ny.finns.add(DOLD_I[k]); }
@@ -989,6 +999,7 @@ export function slagFinns(s: State, k: string) {
 // det som väljs och planeras (valet av arbete, vad som ska hämtas och var) ser hela förrådet, också mitt i ett arbete
 // (vid: platsen för arbetet, där det som burits dit i flera vändor ligger utanför lagret: det räknas med, hamtning.ts)
 let vidPlats: { x: number; y: number } | undefined;
+LAGET.push(() => nara || vidPlats || aven ? undefined : ''); // i räckhåll, vid ett arbete och med det under vattnet är en annan fråga (fraga.ts)
 export function iHelaForradet<T>(f: () => T, vid?: { x: number; y: number }): T { const f0 = nara, v0 = vidPlats; nara = undefined; vidPlats = vid; try { return f(); } finally { nara = f0; vidPlats = v0; } }
 const vidArbetetStackar = (s: State, k: string) => { const g = lagerRutor(s); return stackarAv(s, k).filter(a => !lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a) && na(s, a)); };
 const vidArbetet = (s: State, k: string) => { let n = 0; for (const a of vidArbetetStackar(s, k)) n += a.n; return n; };
@@ -2041,7 +2052,8 @@ function tillBygge(s: State) {
 }
 // det som ligger utanför förrådet och ska bäras in, per slag (steg 16.3.578): det byn vill ha in (villHaIn) och har plats för (inneSpot)
 // och som går att nå (garAttNa, och inte i sjön eller i en vägg), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
-export function attBaraIn(s: State): Record<string, number> {
+export const attBaraIn = (s: State): Record<string, number> => iFraga(s, 'attBaraIn', () => attBaraInNu(s));
+function attBaraInNu(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
   const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(); let occ: Occ | undefined;
   const hamtas = living(s).flatMap(p => p.task ? kastHamtar(p.task) : []);

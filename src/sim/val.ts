@@ -107,6 +107,7 @@ import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
+import { iFraga, medFragor } from './fraga';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -1300,7 +1301,8 @@ const POANGRADER = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, A
 // (arbetarI i kassa.ts); är den mer värd så görs den åt hen (tj)
 // slag = det raden med en chans dragit, v = det raden valde, när den vägts om för omvägen till facklan (steg 16.3.206)
 interface Vagd { r: Arbete; x: number; sc: number; tj?: Tjanst; slag?: number; v?: Val }
-function vinnare(c: Ctx, rader: Arbete[]): Vagd[] {
+const vinnare = (c: Ctx, rader: Arbete[]): Vagd[] => medFragor(c.s, () => vinnareNu(c, rader)); // poängen ändrar inget i byn, så det flera rader frågar efter räknas en gång
+function vinnareNu(c: Ctx, rader: Arbete[]): Vagd[] {
   const ut: Vagd[] = [];
   let ledig = false;
   for (const r of rader) {
@@ -1772,7 +1774,8 @@ function somMat(ut: Record<string, number>, k: string, n: number) {
 // Det som hämtats ur förrådet till ett arbete är inte på väg in. Den som flyttar högar (fältet flyttar) har det hen bär på väg in: det som
 // lyftes i förrådet räknas som det räknades där, så att förrådet inte ser mindre ut medan högen flyttas (steg 16.3.578)
 const INGET: Record<string, number> = {};
-function pavagHos(s: State, q: Person, barBara = false): Record<string, number> {
+const pavagHos = (s: State, q: Person, barBara = false): Record<string, number> => iFraga(s, `pavag${q.id}${barBara ? 'b' : ''}`, () => pavagHosNu(s, q, barBara));
+function pavagHosNu(s: State, q: Person, barBara: boolean): Record<string, number> {
   const t = q.task, d = t && ACTS[t.act];
   if (!t || !d || !(d.behov || d.arbete && d.ger || d.flyttar) || t.hamta || t.hamtad || t.site) return INGET;
   const bar = loadOf(t); if (t.urForradet) return bar;

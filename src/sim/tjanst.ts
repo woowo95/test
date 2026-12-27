@@ -5,6 +5,7 @@
 // uppgiften finns, prövas raderna inne i iTjanst (vinnare i val.ts).
 // Filen importerar bara typer, så att lager.ts och behov.ts kan läsa den
 import type { Person, State } from './typer';
+import { LAGET } from './fraga';
 
 // det valet behöver veta: ägaren, företaget, dess hus och namn, och raderna i ARBETEN som hör till företaget
 export interface Tjanst { ag: number; f: number; hus?: number; namn: string; arbeten: readonly string[] }
@@ -13,6 +14,7 @@ export const tjanstKrok: { av: (s: State, p: Person) => Tjanst | undefined } = {
 
 // det som prövas just nu för p: arbetet åt en annan (t), eller hens eget (utan t)
 let prov: { p: Person; t?: Tjanst } | undefined;
+LAGET.push(() => prov ? `|${prov.p.id}${prov.t ? `:${prov.t.ag}:${prov.t.f}` : ''}` : '|'); // (fraga.ts)
 export function iTjanst<T>(p: Person, t: Tjanst | undefined, f: () => T): T { const p0 = prov; prov = { p, t }; try { return f(); } finally { prov = p0; } }
 export const tjanstNu = (p: Person) => prov?.p === p ? prov.t : undefined;
 // den p arbetar åt, eller undefined när arbetet är hens eget
