@@ -129,14 +129,14 @@ SCENARIER.hyllorforst = {
 
 SCENARIER.forradshus = {
   lang: true,
-  text: 'Fyller förrådet fler rutor än förrådshusen rymmer bygger byn ett förrådshus (steg 10.2.67). Golvet blir en lagerplats under tak, där det som ligger ruttnar och slits mindre, och maten bärs in dit',
+  text: 'Fyller förrådet fler rutor än förrådshusen rymmer bygger byn ett förrådshus (steg 10.2.67). Golvet blir en lagerplats under tak, där det som ligger ruttnar och slits mindre. Huset får den sort som har flest högar utan plats (steg 16.1.168), och den sorten bärs in dit: maten när det är maten som saknar mest plats',
   kor: () => {
     const s = createState(6, START);
     klockan(s);
     byggare(s);
     planBuild(s); const sov = byggKlart(s);
     const tak = homeless(s) === 0;
-    const forr = mostUrgent(s);
+    const forr = mostUrgent(s), matby = cloneState(s);
     // förrådet fyller många rutor utan tak (steg 10.2.67): det byn vill ha under tak mot vad förrådshusen rymmer
     for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.put(s, k, 60);
     const nu = mostUrgent(s);
@@ -148,19 +148,33 @@ SCENARIER.forradshus = {
     // som spelet frågar: inga sovplatser i husets rum, och ingen har sin sovplats där
     const iH = (i: number | undefined) => !!h && i !== undefined && i % W >= h.x && i % W < h.x + h.w && Math.floor(i / W) >= h.y && Math.floor(i / W) < h.y + h.h;
     const sover = !!h && gridOf(s).rooms.every(r => r.hus !== h.id || !sovplatser(s, r)) && !living(s).some(p => iH(bedTile(s, p)));
-    // en vanlig by: förrådshuset byggs när maten börjat ruttna, och maten flyttas in
+    // samma by, men det är maten som saknar mest plats när huset blir klart: då blir det matens förråd, och maten bärs in (steg 16.1.168)
+    for (const k of ['bar', 'rotter', 'kott', 'svamp', 'fisk', 'rovor']) SIM.setAmount(matby, k, 60); // bredvid lagret, där det räknas som förråd utan plats
+    let mh: ReturnType<typeof byggKlart>, brist: SIM.LagerSort | undefined;
+    for (let k = 0; k < 4 && mh?.fn !== 'forrad'; k++) { planBuild(matby); brist = SIM.bristSort(matby); mh = byggKlart(matby); }
+    const mz = () => zonesOf(matby).find(q => q.hus === mh?.id), mSort = mz()?.slag;
+    const matInne = () => { const z = mz(); return z ? pilesOf(matby).filter(a => isFood(a.k) && inZone(z, a.x, a.y)).length : 0; }, matFore = matInne();
+    kor(matby, 2);
+    const matIn = matInne() - matFore;
+    // en vanlig by: förrådshuset byggs när det som ligger ute tar skada, och sorten huset fick bärs in. Vilken sort det blir beror på vad
+    // byn har flest högar av utan plats, ofta veden, så provet räknar högarna av husets sort som kommit in sedan huset blev klart
     // (den första av några byar där det händer inom 30 dygn, 30 år i spelet, fyra veckor i verkligheten). Bara ungefär
     // var tredje by bygger ett förrådshus så tidigt, så byarna är valda bland dem som gjort det med god marginal; med
     // byar som var nära gränsen (dygn 39 av 40) avgjorde minsta ändring någon annanstans om provet gick igenom
-    let byggt = 0, iHuset = 0;
+    let byggt = 0, iHuset = 0, sort: string | undefined;
     for (const seed of [16839, 80191, 1001]) { // valda igen i steg 9.9.4 bland byarna i npm run hus som byggt förrådshuset tidigt (dygn 4, 5 och 6); by 9, 16 och 4 gjorde det inte längre inom 30 dygn
       const v = createState(seed, START);
-      byggt = 0; iHuset = 0;
+      byggt = 0; iHuset = 0; const fore = new Map<number, number>(); // husets högar när det blev klart
       for (let dygn = 0; dygn < 30 && !(byggt && iHuset); dygn++) kor(v, 24, v => {
-        const f = housesOf(v).find(q => q.fn === 'forrad' && q.klar);
-        if (f && !byggt) byggt = v.now;
-        const fz = zonesOf(v).find(q => q.hus === f?.id);
-        if (f && fz) iHuset = Math.max(iHuset, pilesOf(v).filter(a => isFood(a.k) && inZone(fz, a.x, a.y)).length);
+        for (const f of housesOf(v)) { // alla byns förrådshus: vart och ett har sin sort
+          const fz = f.fn === 'forrad' && f.klar ? zonesOf(v).find(q => q.hus === f.id) : undefined;
+          if (!fz) continue;
+          if (!byggt) byggt = v.now;
+          const n = pilesOf(v).filter(a => SIM.allows(fz, a.k) && inZone(fz, a.x, a.y)).length;
+          if (!fore.has(f.id)) fore.set(f.id, n);
+          const nya = n - fore.get(f.id)!;
+          if (nya > iHuset) { iHuset = nya; sort = fz.slag; }
+        }
       });
       if (byggt && iHuset) break;
     }
@@ -169,7 +183,8 @@ SCENARIER.forradshus = {
       [`när maten ruttnar är förrådshuset det mest akuta (${nu?.fn ?? 'inget'})`, nu?.fn === 'forrad'],
       ['förrådshusets golv blir byns viktigaste lagerplats, under tak', h?.fn === 'forrad' && inne],
       ['ingen sover i förrådshuset', sover],
-      [`i en vanlig by byggs ett förrådshus (dygn ${byggt ? ((byggt - START) / DAY).toFixed(0) : '–'}, lika många år i spelet) och maten bärs in (${iHuset} stackar)`, byggt > 0 && iHuset > 0],
+      [`när maten saknar mest plats (${brist ?? 'ingen sort'}) blir huset matens förråd (${mSort ?? 'allt'}) och maten bärs in (${matIn} högar på två timmar)`, mh?.fn === 'forrad' && brist === 'mat' && mSort === 'mat' && matIn > 0],
+      [`i en vanlig by byggs ett förrådshus (dygn ${byggt ? ((byggt - START) / DAY).toFixed(0) : '–'}, lika många år i spelet) och det som huset är till för (${sort ?? 'allt'}) bärs in (${iHuset} högar)`, byggt > 0 && iHuset > 0],
     ];
   },
 };
