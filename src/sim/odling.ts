@@ -1139,13 +1139,13 @@ const staketSet = new WeakMap<State, { n: number; set: Set<number> }>();
 export const harStaket = (s: State, i: number) => { const l = s.staket ?? []; let c = staketSet.get(s); if (!c || c.n !== l.length) staketSet.set(s, c = { n: l.length, set: new Set(l) }); return c.set.has(i); };
 // rutorna runt fältet (utanför det, på land) som ska ha staket
 export function staketRutor(s: State, f: Falt) {
-  const egna = new Set(faltRutor(f)), t = getMap(s.seed).tiles, ut: number[] = [];
+  const egna = new Set(faltRutor(f)), t = getMap(s.seed).tiles, ut = new Set<number>();
   for (const i of egna) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = i % W + dx, y = Math.floor(i / W) + dy, j = y * W + x;
-    if (!inMap(x, y) || egna.has(j) || t[j] === T.Vatten || ut.includes(j)) continue;
-    ut.push(j);
+    if (!inMap(x, y) || egna.has(j) || t[j] === T.Vatten) continue;
+    ut.add(j);
   }
-  return ut.sort((a, b) => a - b);
+  return [...ut].sort((a, b) => a - b);
 }
 export const faltInhagnat = (s: State, f: Falt) => staketRutor(s, f).every(i => harStaket(s, i));
 // nästa staketruta p sätter: runt det av familjens fält där staketet är värt mest (varde: staketVarde i teknikvarde.ts), när hen kan

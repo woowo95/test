@@ -9,10 +9,11 @@ import { fargKrok } from './fargkrok';
 import { FALLOR } from './fisk';
 import { ALDER, ageOf, living } from './folk';
 import { stationBrist } from './forradsmal';
+import { iFraga } from './fraga';
 import { ACTS } from './handlingar';
 import { amountOf } from './lager';
 import { GRODOR, faltOf } from './odling';
-import { PROJEKT, viktNu } from './projekt';
+import { PROJEKT, raknarBrist, viktNu } from './projekt';
 import { RECEPT } from './recept';
 import { DJURARTER, GORS } from './redskap';
 import { SAKER, gruppOf } from './saker';
@@ -157,7 +158,9 @@ export function garAttGora(s: State) {
   return { kravs, klar, kanByggas, satten, kan, actGar, projektGar, uppgiftGar, kanTeknik };
 }
 // det projektet är värt för den som väntar på något: vikten utan det den ärver (det som väntar på det räknas självt) gånger bristen
-export const vantarVarde = (s: State) => minne(k => { const d = PROJEKT[k], b = d.station ? stationBrist(s, d.arbete!.k as StationSlag, true) : d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });
+// Räknas en gång per fråga för alla som frågar
+export const vantarVarde = (s: State) => iFraga(s, `vantarVarde${raknarBrist() ? ' raknas' : ''}`, () => vantarVardeNu(s));
+const vantarVardeNu = (s: State) => minne(k => { const d = PROJEKT[k], b = d.station ? stationBrist(s, d.arbete!.k as StationSlag, true) : d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });
 // en rad per brist, så att lädret av nio sorters hudar räknas en gång: projektet som är värt mest
 export function perBrist(ks: readonly string[], varde: (k: string) => number) {
   const per = new Map<string, { k: string; v: number }>();

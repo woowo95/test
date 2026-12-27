@@ -806,6 +806,7 @@ arbetsKrok.varde = sakensVarde;
 // utan att den sparas, så att ingen börjar ett andra bord samma timme. Slöjdbänkens brist frågar själv efter bristen i det som görs
 // där (koKrok.vid): medan en brist räknas (raknas) svarar bristNu med klockans förra tal, så att frågan inte går runt
 let raknas = false;
+export const raknarBrist = () => raknas; // frågor som minns ett svar ur bristNu har det i sin nyckel
 const bristRakna = (s: State, k: string) => {
   const fore = raknas;
   raknas = true;
