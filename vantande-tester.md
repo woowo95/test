@@ -350,3 +350,10 @@ Till v549, ur körningarna före v548:
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där djur jagas eller vargar slåss: hur långt bort varje djur märker jägaren och hur det tål skador). Scenarierna djurmod, djuregenskaper, individer, jaktval och vargstold är gröna.
 - `smyg` är grönt i 8 av 8 slumpföljder sedan flocken flyr åt det håll där den kommer längst från faran (gruppFlyr i src/sim/djur.ts, före 4 av 8). Hararna och flockarterna flyr därför andra vägar vid kartans kant, stränder och stängsel, vilket syns i `samma`. `vargbett` är rött i följd 1 och 5 av 8, likadant före steget.
 - `harflykt` kraschar likadant före steget (0dc15ace9): i försök 33 och 39 av 40 blir jaktens byte ett annat djur än en hare, och provet slår då upp en harflock som inte finns. I de 34 försök som gäller en hare håller alla kontrollerna.
+
+## Steg 16.3.521 En station som saknas värderas efter hela kön
+
+- Kör `npm run likhet` (steget ber om den) och `npm run samma` i testrundan för v549. Skillnader väntas i alla byar: slaktbänken, bakugnen, kokgropen, rökeriet, blästerugnen, skrivpulpeten, grillen och bryggkaret byggs när något väntar vid dem och inte bara för att de saknas.
+- Scenarierna saknadko, kostation, stationsbrist, stationsvarde och blaster är gröna. Kör också bakugn, rokeri, grill, brygga, bryggbrist, stationsteknik och stationsforsok (inte körda här).
+- `slaktbank` är rött på steget i följd 0 och grönt i följd 1–3, och var grönt före det: provet väntar att en bänk som plockats isär byggs igen, men i den följden ligger inget djur och väntar. Provgranskaren avgör ändringen; när den är inlagd och grön tas den här raden bort.
+- Till fasens Balans: i de sparade testbyarna 1 (dygn 10 och 40) gick bristen på de stationer byn saknar från 1 till mellan 0 och 0,33, utom rökeriet i den äldre byn (0,75). Mät när byarna bygger dem och kommer på teknikerna, före och efter. Grillen värderas efter det råa som måste grillas inom timmen (KO i `src/sim/matlagning.ts`), som är lite i en by som äter upp sin fisk.
