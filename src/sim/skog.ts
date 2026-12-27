@@ -219,8 +219,11 @@ export function overHus(s: State, k: Stock) {
   return hus.length > 0 && stockRutor(k).some(i => { const x = i % W, y = Math.floor(i / W); return hus.some(h => iHusRek(h, x, y)); });
 }
 // stammarna som går att ta hand om: inte de som ligger där ingen når dem, i en översvämning eller ett stängt rum (garAttNa i lager.ts). Det som är på väg in
-// (stockLager), det som väljs och det som huggs frågar alla här
-export const stockarNas = (s: State) => stocks(s).filter(k => garAttNa(s, k.x, k.y));
+// (stockLager), det som väljs och det som huggs frågar alla här. En stam som ligger på en ruta ingen kan stå på, som en vägg, tas från rutan
+// bredvid (steg 16.3.550)
+const stamNas = (s: State, k: Stock) => garAttNa(s, k.x, k.y) || GRANNAR.some(([dx, dy]) => inMap(k.x + dx, k.y + dy) && garAttNa(s, k.x + dx, k.y + dy));
+const GRANNAR = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
+export const stockarNas = (s: State) => stocks(s).filter(k => stamNas(s, k));
 export const stockOverHus = (s: State) => stockarNas(s).find(k => k.ved > 0 && overHus(s, k));
 // stammen p själv fällt och som inte är huggen än (steg 9.2.87): hela trädet tas om hand innan nästa fälls
 // den fällda stammen blir virke när byn saknar det och stammen räcker, annars ved: valet för alla som tar hand om en stam (steg 13.10.26)

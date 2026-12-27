@@ -20487,6 +20487,33 @@ SCENARIER.valvag = {
   },
 };
 
+SCENARIER.bankvag = {
+  lang: true,
+  text: 'Steg 16.3.574: också platsen vid en station är en plats hen ska kunna gå till. Byns slöjdbänk, där facklorna görs, står i ett hus utan dörr och byn saknar facklor: ingen väljer den bänken, och ingen väljer facklan gång på gång. Står en till ute tas den. Har huset en dörr tas bänken där inne',
+  kor: () => {
+    const prov = (dorr: boolean, ute = false) => {
+      const s = SIM.createState(3, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
+      s.stationer = SIM.stationerOf(s).filter(t => !SIM.stationDef(t.k)?.gor.includes('fackla')); s.ting = SIM.tingOf(s).filter(t => t.k !== 'fackla'); for (const k of ['grenar', 'naver'] as const) SIM.setAmount(s, k, 60);
+      const e = SIM.eldXY(s, s.fire), nar = SIM.nasbara(SIM.groundOf(s), e.x + 0.5, e.y + 1.5), fri = (x: number, y: number) => { for (let j = -1; j < 7; j++) for (let i = -1; i < 7; i++) if (nar[(y + j) * SIM.W + x + i] !== 1 || SIM.isStored(s, x + i, y + j)) return false; return true; };
+      const plats = (fran: number) => { for (let r = fran; r < 40; r++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = Math.floor(e.x + dx! * r), y = Math.floor(e.y + dy! * r); if (x > 2 && y > 2 && x < SIM.W - 9 && y < SIM.H - 9 && fri(x, y)) return { x, y }; } return undefined; };
+      const at = plats(10); if (!at) return undefined;
+      const bank = (x: number, y: number) => { const t = { id: s.nextId++, k: 'flatarbank', x, y, kvar: 0 } as SIM.Station; s.stationer!.push(t); SIM.touch(s); return t; };
+      husPa(s, at.x, at.y, 6, 5, true, dorr ? {} : { dorr: -1 }); const inne = bank(at.x + 2, at.y + 1), u = ute ? plats(18) : undefined, till = u && bank(u.x + 2, u.y + 2);
+      const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, v = SIM.vidStation(inne), tar = SIM.stationFor(s, 'fackla', p);
+      const n = raknaVal(s, () => kor(s, 24)).get('fackla') ?? 0;
+      return { gar: SIM.kanGaTill(s, p, v.x, v.y), tar: !tar ? 'ingen' : tar === inne ? 'den i huset' : tar === till ? 'den ute' : 'en annan', n };
+    };
+    const utan = prov(false), tva = prov(false, true), med = prov(true);
+    if (!utan || !tva || !med) return [['platsen för huset finns', false]];
+    return [
+      [`utan dörr går det inte att komma till bänken (${utan.gar}), och ingen tar den (${utan.tar})`, !utan.gar && utan.tar === 'ingen'],
+      [`och ingen väljer facklan gång på gång (som mest ${utan.n} val av en person på en timme)`, utan.n <= 5],
+      [`står en till ute tas den (${tva.tar})`, tva.tar === 'den ute'],
+      [`med en dörr tas bänken i huset (${med.gar}, ${med.tar})`, med.gar && med.tar === 'den i huset'],
+    ];
+  },
+};
+
 SCENARIER.kastburet = {
   text: 'Steg 3.7.3 och 8.7.4: ett spjut som ligger i någon annans börda kan ägaren inte kasta. Det ligger kvar i bördan och hamnar inte också på marken. Ett spjut ägaren har i handen landar på marken',
   kor: () => {

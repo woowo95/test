@@ -6,6 +6,7 @@ import { H, W, inMap, type State } from './typer';
 import { nasbara, stoppar } from './vag';
 import { groundOf, tileOf } from './mark';
 import { blocked, freeNear, gridOf } from './byggnad';
+import { eldPlats } from './karta';
 import { stationRutor } from './stationer';
 import { isKost } from './is';
 
@@ -36,6 +37,8 @@ export function nasVid(s: State, x: number, y: number) {
 export function garTill(s: State, fran: Punkt) { let n: Uint8Array | undefined; return (x: number, y: number) => (n ??= nasFran(s, fran))[tileOf(x, y)]! > 0; }
 // kan den som står på fran gå till (x, y)?
 export const kanGaTill = (s: State, fran: Punkt, x: number, y: number) => nasFran(s, fran)[tileOf(x, y)]! > 0;
+// kan p gå till sitt arbete där? Den som själv är avskuren från elden går rakt över, som i gången (walk i steg.ts)
+export function garTillArbete(s: State, p: Punkt, at: Punkt) { const e = eldPlats(s); return kanGaTill(s, p, at.x, at.y) || !kanGaTill(s, p, e.x, e.y); }
 // den lediga platsen vid (x, y), som freeNear, när den går att nå från fran; annars den närmaste som går att nå, var den än ligger, och
 // helst en som duger
 export function nabarNara(s: State, fran: Punkt, x: number, y: number, duger?: (x: number, y: number) => boolean): Punkt {

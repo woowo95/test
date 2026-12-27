@@ -29,6 +29,7 @@ import { SAKER, isTool, viktOf } from './saker';
 import { kvHaller, nyKvalitet } from './kvalitet';
 import { kunnaFart, kunnaVikt } from './kunna';
 import { groundOf, stationPaMarken, tileOf } from './mark';
+import { garTillArbete } from './nabar';
 import { FOREST } from './vag';
 import { brasaMal, nyEld } from './brasor';
 import { vidEld } from './eld';
@@ -759,10 +760,10 @@ export function mattaAt(s: State, x: number, y: number) {
 }
 // är rutan en plats vid ett bord (en stubbe)?
 export const sittAt = (s: State, x: number, y: number) => !!s.stationer?.length && x >= 0 && y >= 0 && x < W && stationRutor(s).sitt.has(Math.floor(y) * W + Math.floor(x));
-// den färdiga station där handlingen görs, om byn har en. Med p: bara en station där det finns plats åt p (steg 4.5.3.6)
+// den färdiga station där handlingen görs, om byn har en. Med p: bara en station där det finns plats åt p (steg 4.5.3.6) och som p kan gå till (steg 16.3.574)
 // Finns flera går hen till den där satsen väntar på att elden tänds igen, och sist till en som ska bort (steg 16.3.450)
 export function stationFor(s: State, act: Act, p?: Person) {
-  const kan = (t: Station) => isKlar(t) && helStation(s, t) && !!stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p)); // bara en hel station (steg 9.4.2)
+  const kan = (t: Station) => isKlar(t) && helStation(s, t) && !!stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p) && garTillArbete(s, p, vidStation(t))); // bara en hel station (steg 9.4.2)
   let b: Station | undefined, br = Infinity;
   for (const t of stationerOf(s)) {
     if (!stationDef(t.k)?.gor.includes(act)) continue;
