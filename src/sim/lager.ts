@@ -884,7 +884,7 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
     const vill = ute ? villDel(s, a) : a; // bara deras del som vill ha in den lyfts (pickUp)
-    if (helt(vill.n) < 1) return undefined;
+    if (!vill.n || vill.n < a.n && helt(vill.n) < 1) return undefined; // en del mindre än en hel sak kan ingen lyfta (ett redskaps n är dess skick)
     const fam = agarFamilj(s, a.ag, a.n);
     if (fam && arHemma(s, k, fam, x, y)) return undefined;
     const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
