@@ -2640,17 +2640,21 @@ SCENARIER.snickarbank = {
     const d = stationDef('snickarbank'), tek = TEKNIK.find(t => t.id === 'snickarbank');
     const s = createState(1, START); klockan(s); tandEld(s);
     byggare(s); planBuild(s); const A = byggKlart(s);
-    for (const q of s.people) q.tek = { ...q.tek, snickarbank: 1, klyvplats: 1, timmervagg: 1, yxa: 1 };
-    setFood(s, 400); setAmount(s, 'ved', 80); setAmount(s, 'virke', 4); setAmount(s, 'plankor', 4);
+    for (const q of s.people) q.tek = { ...q.tek, snickarbank: 1, klyvplats: 1, timmervagg: 1, yxa: 1, kniv: 1, rep: 1, kruka: 1, ortkok: 1, bage: 1, skold: 1, slade: 1 };
+    setFood(s, 400); setAmount(s, 'ved', 80);
+    // byn har användning för bänken: den kan skölden, bågen och kälken, som bara görs där (en station är värd det som väntar på den, steg
+    // 16.3.456), och materialet finns hela tiden. Den som har lite att göra där och ont om virke väntar med den (Förbättra är aldrig tom, steg 16.3.448)
+    const fyll = () => { for (const [k, n] of Object.entries({ virke: 10, plankor: 4, rep: 8, ben: 6, skinn: 4, grenar: 30, flinta: 10 })) if (amountOf(s, k) < n) setAmount(s, k, n); };
+    fyll();
     s.rovarVila = s.now; // inga rövare som tar plankorna (provet gäller bänken)
     let h = 0;
     const banken = () => stationerOf(s).find(t => t.k === 'snickarbank' && isKlar(t));
-    while (!banken() && h < 96) { kor(s, 1); h++; }
+    while (!banken() && h < 96) { fyll(); kor(s, 1); h++; }
     const t = banken(), inne = !!t && !!A && stationRum(s, t)?.hus !== undefined;
     return [
       [`tekniken kräver klyvplatsen och kommer i hantverket (${tek?.krav.join(', ')}; ${tek?.omr.join(', ')})`, !!tek && tek.krav.includes('klyvplats') && tek.omr.includes('hantverk')],
       ['bänken står inne och har en sittplats', !!d?.inne && !!d?.sitt],
-      [`byn bygger en snickarbänk när den kan (${t ? `efter ${h} timmar` : 'aldrig'}) och den står inne`, !!t && inne],
+      [`byn bygger en snickarbänk när den kan och har användning för den (${t ? `efter ${h} timmar` : 'aldrig'}) och den står inne`, !!t && inne],
       ...traSaker(),
     ];
   },
