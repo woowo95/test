@@ -340,4 +340,6 @@ Till v549, ur körningarna före v548:
 ## Steg 16.3.519 Allt vilt undviker byn som den är nu
 
 - Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där rådjur, vildsvin och fåglar jagas, fångas eller syns: flockarna står på nya platser i alla byar från dag ett). Hararna står på samma platser som förut.
-- Scenarierna viltplats, djurlager, skymningsbete, gropvilt, radjur, vildsvin, faglar och kaninbyn är gröna. `gropplats` är rött: provets uppställning hittar ingen plats långt från alla stora djur när flockarna står på nya platser. Provgranskaren avgör ändringen av provet; kör sedan gropplats igen.
+- Scenarierna viltplats, djurlager, skymningsbete, gropvilt, radjur, vildsvin, faglar, kaninbyn, falldjur, fagelbestand, djurantal och vargradjur är gröna.
+- `gropplats` och `jaktval` är röda på steget och var gröna före det. Flockarna står på nya platser, och provens uppställningar passar inte där: gropplats hittar ingen ruta 60 rutor från alla stora djur, och i jaktval sitter en annan hare en halv ruta från jägaren. Provgranskaren avgör ändringarna av proven; kör dem sedan igen.
+- Inte körda, men de använder flockarnas platser: `barnjakt`, `chanstid`, `jaktkast`, `jaktmal`, `levandekort`, `malmomrade`, `motvind`, `slungstenar`, `smabett`, `smyg`, `tornadodjur`, `varnatanke` och `viltbestand`.
