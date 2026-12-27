@@ -119,16 +119,10 @@ Kvar från 16.1:
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
 
-## När varld (v548) slås ihop med r163-hop2: uppgraderingarna måste numreras om
-
-- Görs i samma ihopslagning som tar in varld, först när v548 är publicerad och dess nummer ligger fast. v548 sparar byar med sina egna nummer (nu 85, banret på hela rutor), och r163-hop2 har redan 85–104 till annat. Uppgraderingen kör bara nummer som är högre än byns, så hop2:s skulle hoppas över på Björns by.
-- Räkna fram flytten ur varlds högsta nummer då: hop2:s uppgraderingar från 85 flyttas så långt att den första hamnar närmast efter det, också där proven och `SVAMP_V` nämner numren. Varlds egna behålls. Banrets uppgradering är då dubbel men gör inget andra gången.
-- Provet laddar en by som sparats av den publicerade v548 och en från v547, och visar att varje uppgradering på hop2 körs exakt en gång på båda. Publicera inte v549 innan det är grönt.
-- Grenar som slås ihop efter det får sina nummer flyttade på samma sätt i sin ihopslagning.
-
 ## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
-- Likheten på omgång 2 (d81efbf6, 720 timmar): by 3 (med resa), 5 och 9 är lika. By 7 är inte körd (nästan två timmar) och körs på den sista omgången före testrundan, liksom `npm run strid`.
+- Likheten på helheten (08536401: omgång 2, varld med v548 och 16.3.557, 558, 565, 570, 598, 601 och 604; 720 timmar): by 3 (med resa), 5 och 9 är lika. By 7 (nästan två timmar) och `npm run strid` körs på den sista omgången före testrundan.
+- Uppgraderingarna av sparade byar på r163-hop2 är numrerade 86–107 efter v548. En gren som slås ihop efter det får sina nummer flyttade till 108 och uppåt.
 - forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - stridplats: grön sedan 16.3.477 (37b67352). Provet är ändrat av en provgranskare: den som är på väg till sin nästa motståndare räknas inte som långt från den, men den som står still eller går av och an gör det.
 - Från alla korta på ce12ee93 (1 476 gröna, 17 röda). Fyra var fel uppställda och är rättade (stanga, kista, helskala, karrad), och djurethalls var ett fel i spelet som är rättat. Kvar, jämfört med f4bd5176 (före r163-kunskap) i fyra andra slumpföljder:
@@ -137,16 +131,10 @@ Kvar från 16.1:
   - Gröna i den vanliga slumpföljden under omgång 2, men inte körda i andra följder än: kudde, linstart, verkstad, verkstadshylla, utlager, stalle och flagga. De var slumpkänsliga förut: blir ett rött i testrundan, kör `npm run foljder` på det före och efter 97b129ed.
 - kalkesten: rött i ungefär hälften av slumpföljderna, också före ihopslagningen 97b129ed. Byn bygger hus och trägolv och lägger ingen sten. Byggs i 16.3.595.
 - handlarlast: rött med rätta i en del slumpföljder. Handlarens karta kommer ur intet. Rättas i 16.3.600.
-- resbrist: rött i 2 av 4 slumpföljder. I en av dem dödas den enda som känner till målet av en björn. Provets uppställning rättas (16.3.557). Efter 16.3.552 är också raden om säckarna röd i den vanliga följden: byn utan ryktet om målet syr lika många säckar (2) som den med. Den är grön på r163-kunskap ensam, så följderna före och efter 16.3.552 jämförs på ihopslagningen.
-- lyxplats: raden om att arbetet för veden börjar vid platsen är röd efter 16.3.552 (0 mot 0). Den räknar få händelser (1 till 8 på r163-kunskap ensam), så det kan vara slump. Jämförs i följder på samma sätt som resbrist.
-- baner: rött i 3 av 4 slumpföljder på omgång 2, på gränsen på tre dygn. En provgranskare avgör om gränsen är fel.
-- lagerminne: rött med rätta. En väckt by kan ha en buske på en ruta som var röjd, och då hamnar högen bredvid. Rättat i 7aa4c17d på r163-relation, kommer i omgång 3.
-- fulltlagermat: slumpkänsligt. Ett nytt prov är provgranskat och kommer i omgång 3 (05019271 på r163-relation).
-- vapenhot: rött också före 16.3.593 och 16.3.598 (e9ebc596). Den hotade byn gör vapen men jagar och fiskar ändå, och raden om byn i fred faller också. Inte utrett.
-- framme: rött i 3 av 4 slumpföljder. Provet räknar också mat till andra gäster än färdens. Provet rättas (16.3.558).
+- lyxplats: röd tills 16.3.612. Utan yxa går byn efter ved till nävern om och om igen och får bara grenar, långt över taket. Provets jämförelserad görs om i samma steg.
+- vapenhot, kravsredskap, slaktredskap, torkandras, andrasfisk, valmaterial och baner: röda här, rättade på r163-hop2-helhet (sista omgången). I valmaterial är raden om varda kvar röd tills 16.3.613.
 - hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
 
-- kravsredskap: slumpkänsligt, och rött i den vanliga följden på omgång 2: spaden görs efter 88 timmar och gropen hinner inte grävas inom 96 (fyra dygn, fyra år i spelet). Jämförs i följder före och efter 16.3.552. Med 16.3.540 (10cf7592) var den vanliga följden och frö 2 och 6 gröna. I frö 3 görs spaden inte inom 96 timmar (fyra dygn, fyra år i spelet). Raden om kolmilan är röd i frö 3–5, men den räknar med en myr med malm som finns på kartan i frö 1 och prövar troligen inget när också den kartan byts.
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
 
 ## Fasens Balans: iakttagelser från provgranskningen
