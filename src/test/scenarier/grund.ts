@@ -2544,11 +2544,12 @@ SCENARIER.radjur = {
     const flydde = !efter || Math.hypot(efter.x - nara.x, efter.y - nara.y) > Math.hypot(r0.x - nara.x, r0.y - nara.y) + 2;
     // jakten: många försök från samma läge, med spjut och med stenar
     const p0 = living(s0).find(q => SIM.ageOf(q, s0.now) >= 16)!;
-    const prova = (verktyg: string | undefined, n: number, styrka?: number) => {
+    const prova = (verktyg: string | undefined, n: number, styrka?: number, rem = false) => {
       const ut = { fallt: 0, radmal: 0, del: 0, hel: 0 };
       const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       if (styrka !== undefined) p.pot = { ...p.pot, styrka };
       p.tek = { ...p.tek, kniv: 1 }; SIM.newTing(s, 'kniv', 1, p.id);
+      if (rem) SIM.newTing(s, 'axelrem_kaninskinn', 1, p.id).bar = p.id;
       for (let i = 0; i < n; i++) {
         s.now = t0;
         const tk = jaktFran(s, p, verktyg, r0, { stackar: [] });
@@ -2562,10 +2563,10 @@ SCENARIER.radjur = {
       }
       return ut;
     };
-    // spjutet landar på marken efter kastet (steg 8.7.4), så en stark jägare orkar ofta bära hem rådjuret: den svaga styckar det
+    // jägaren tar upp spjutet före rådjuret: den starka har det på axeln i axelremmen (steg 7.1.2) och båda händerna till bytet, och den svaga styckar det
     const sv = cloneState(s0), svp = SIM.byId(sv, p0.id)!; svp.pot = { ...svp.pot, styrka: 1 }; svp.tek = { ...svp.tek, kniv: 1 }; SIM.newTing(sv, 'kniv', 1, svp.id);
     const svt = { act: 'jakt', phase: 'do', tx: svp.x, ty: svp.y, until: sv.now + HOUR, carry: 0, items: { radjur: 1 } } as SIM.Task; SIM.styckaFallt(sv, svp, svt, 'radjur'); const svagDel = svt.items?.radjurdel ?? 0;
-    const spjut = prova('flintspjut', 150), sten = prova(undefined, 60), stark = prova('flintspjut', 150, 20);
+    const spjut = prova('flintspjut', 150, 10), sten = prova(undefined, 60), stark = prova('flintspjut', 150, 20, true); // en jägare med vanlig styrka, och en stark
     // slakten
     const s = createState(3, START);
     const q = living(s).find(x => SIM.ageOf(x, s.now) >= 16)!;
@@ -2582,7 +2583,7 @@ SCENARIER.radjur = {
       [`med spjut fälls rådjur (${spjut.fallt} av 150)`, spjut.fallt > 0],
       [`med stenar jagas inga rådjur (${sten.radmal})`, sten.radmal === 0],
       [`den som inte orkar bära det helt styckar det (${svagDel} delar i händerna)`, svagDel > 0],
-      [`den starka bär hem rådjuret helt (${stark.hel} hela, ${stark.del} styckade)`, stark.hel > 0],
+      [`den starka med spjutet på axeln bär hem rådjuret helt (${stark.hel} hela, ${stark.del} styckade)`, stark.hel > 0 && !stark.del],
       [`slakten gav ${fick}`, amountOf(s, 'radjurkott') >= 4 && amountOf(s, 'ben') === 2 && amountOf(s, 'radjursskinn') === 1 && amountOf(s, 'talg') === 2],
     ];
   },
