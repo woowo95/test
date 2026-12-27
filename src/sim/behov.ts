@@ -1192,7 +1192,7 @@ export function bynNytta(s: State, k: string): StyckVarde {
   return { ...grund, en: (n, andra) => fattas - n >= 1 - 1e-9 ? Math.max(v, grund.en(n, andra)) : grund.en(n, andra) };
 }
 export const bynKvar = (s: State, k: string, i: number) => bynNytta(s, k).en(-i);
-export const bynBehov = (s: State, k: string) => bynNytta(s, k).en(0);
+export const bynBehov = (s: State, k: string) => iFraga(s, `bynBehov ${k}`, () => bynNytta(s, k).en(0));
 // så många av k som byn tar emot innan det blir över (steg 12.1.48): samma gräns som bynOver säljer från (behalla eller bufferten),
 // så att det som just köpts inte är överskott. Saknar byn saken helt tas minst en. Redskapen köps ett i taget (handel.ts)
 // valt = det som redan valts i samma köp, per behov (steg 12.1.217): det dras från bristen innan nästa slag får sitt antal, som när byn säljer

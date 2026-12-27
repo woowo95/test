@@ -38,7 +38,8 @@ foretagBord.varuEgen = (s, fam) => affarer(s).some(f => vill(s, f) && fam.some(q
 satBrist({ varubord: s => Math.min(1, affarer(s).filter(f => vill(s, f)).length / Math.max(1, hushall(s))) }); // som ett hushåll som saknar det (steg 16.1.156)
 // ---------- det som är till salu ----------
 export interface HyllVara { k: string; n: number; x: number; y: number; t?: Ting; tillbaka?: true /* bärs från varubordet till förrådet (steg 15.1.99) */ }
-export function hyllan(s: State, f: Foretag): HyllVara[] {
+export function hyllan(s: State, f: Foretag): readonly HyllVara[] { return iFraga(s, `hyllan${f.id}`, () => hyllanNu(s, f)); }
+function hyllanNu(s: State, f: Foretag): HyllVara[] {
   const ut: HyllVara[] = [], r = new Set(rutor(s, f).map(q => q.y * W + q.x));
   if (!r.size) return ut;
   for (const a of stacksOf(s)) if (r.has(a.y * W + a.x) && garAttNa(s, a.x, a.y)) { const n = Math.floor(arAgd(a, f.ag) + 1e-9); if (n >= 1) ut.push({ k: a.k, n, x: a.x, y: a.y }); }

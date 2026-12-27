@@ -6,7 +6,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { freeTools, ledigtTing } from './agande';
 import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
-import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
+import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFulltFor, overflow, type Zone } from './lager';
 import { arbetsRuta, groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
@@ -337,7 +337,7 @@ function stubbHinderNu(s: State): StubbHinder[] {
   let hb: Map<number, number> | undefined, fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
-    if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(k => lagerFullt(s, k)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
+    if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(lagerFulltFor(s)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
     return b;
   };
   return kvar.map(k => {

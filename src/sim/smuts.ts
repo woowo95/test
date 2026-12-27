@@ -202,19 +202,19 @@ export function toaInfo(s: State, f: Flack) {
 // Ser hen blod eller en toa-hög inne i byn (steg 3.6.10) blir humöret sämre
 export function akel(s: State, p: Person) {
   if (p.task?.act === 'sova' || p.task?.act === 'toa') return; // den som själv är på toa störs inte av smutsen
-  const syns = smutsPunkter(s), R = SMUTS.ser;
-  if (syns.length && syns.some(q => Math.abs(q.x - p.x) <= R && Math.abs(q.y - p.y) <= R && Math.hypot(q.x - p.x, q.y - p.y) <= R)) tanke(p, 'blodSmuts', s.now, { v: SMUTS.synHumor, tid: SMUTS.synTim * HOUR });
+  const R = SMUTS.ser;
+  if (smutsPunkter(s, (x, y) => Math.abs(x - p.x) <= R && Math.abs(y - p.y) <= R && Math.hypot(x - p.x, y - p.y) <= R).length) tanke(p, 'blodSmuts', s.now, { v: SMUTS.synHumor, tid: SMUTS.synTim * HOUR });
   if (!s.flackar?.length) return;
   if (toaNara(s, tileOf(p.x, p.y)) > SMUTS.akel) tanke(p, 'akelSmuts', s.now, { v: SMUTS.akelHumor, tid: SMUTS.akelTim * HOUR });
   // en toahög inomhus (steg 11.1.73): den som är i rummet eller sover där äcklas mer än av en hög ute i byn
   // toahögarna som syns räknas först, och sovplatsen bara när det finns någon (steg 15.1.182)
   const inne = flackarOf(s).filter(f => f.k === 'toa' && flackNu(f, s.now) > SMUTS.akel);
-  if (!inne.length) return;
+  if (!inne.length || !toaIRum(inne, gridOf(s).rooms)) return; // ligger ingen i något rum behövs inte sovplatsen
   const i = tileOf(p.x, p.y), har = roomAt(s, i % W, Math.floor(i / W)), b = bedTile(s, p), sov = b === undefined ? undefined : roomAt(s, b % W, Math.floor(b / W));
   if ((har || sov) && toaIRum(inne, [har, sov])) tanke(p, 'akelToa', s.now, { v: SMUTS.akelHumor * SMUTS.toaInne, tid: SMUTS.akelTim * HOUR });
 }
 // en toahög som syns (starkare än SMUTS.akel) på golvet i något av rummen
-function toaIRum(inne: readonly Flack[], rum: (ReturnType<typeof roomAt>)[]) {
+function toaIRum(inne: readonly Flack[], rum: readonly (ReturnType<typeof roomAt>)[]) {
   for (const f of inne) for (const r of rum) if (r && r.tiles.includes(f.i)) return true;
   return false;
 }
@@ -232,14 +232,15 @@ function blodRutor(s: State) {
   blodCache.set(s, c = { hr, b: s.blod, blod });
   return blod;
 }
-export function smutsPunkter(s: State) {
+// syns: bara punkterna den som frågar ser, prövat före områdets avstånd, som kostar mer
+export function smutsPunkter(s: State, syns: (x: number, y: number) => boolean = () => true) {
   const h0 = Math.floor(s.now / HOUR) * HOUR, punkter: { x: number; y: number }[] = [];
-  for (const g of blodOf(s)) if (blodNu(g, Math.max(h0, g.t)) > SMUTS.blodSyns && utanforByn(s, Math.floor(g.x), Math.floor(g.y)) <= SMUTS.byn) punkter.push({ x: g.x, y: g.y });
+  for (const g of blodOf(s)) if (syns(g.x, g.y) && blodNu(g, Math.max(h0, g.t)) > SMUTS.blodSyns && utanforByn(s, Math.floor(g.x), Math.floor(g.y)) <= SMUTS.byn) punkter.push({ x: g.x, y: g.y });
   for (const f of flackarOf(s)) {
     const x = f.i % W, y = Math.floor(f.i / W);
-    if (f.k === 'toa' && flackNu(f, Math.max(h0, f.t)) > SMUTS.akel && utanforByn(s, x, y) <= SMUTS.byn) punkter.push({ x: x + 0.5, y: y + 0.5 });
+    if (f.k === 'toa' && syns(x + 0.5, y + 0.5) && flackNu(f, Math.max(h0, f.t)) > SMUTS.akel && utanforByn(s, x, y) <= SMUTS.byn) punkter.push({ x: x + 0.5, y: y + 0.5 });
   }
-  for (const a of s.stackar ?? []) if ((a.k === 'slaktrens' || a.k === 'vaxtrest') && a.n >= 1 && utanforByn(s, a.x, a.y) <= SMUTS.byn) punkter.push({ x: a.x + 0.5, y: a.y + 0.5 }); // resterna i byn (steg 9.7.5)
+  for (const a of s.stackar ?? []) if ((a.k === 'slaktrens' || a.k === 'vaxtrest') && a.n >= 1 && syns(a.x + 0.5, a.y + 0.5) && utanforByn(s, a.x, a.y) <= SMUTS.byn) punkter.push({ x: a.x + 0.5, y: a.y + 0.5 }); // resterna i byn (steg 9.7.5)
   return punkter;
 }
 // maten på rutan (x, y) ruttnar fortare i en blodfläck eller på eller bredvid en toa-hög (steg 3.6.10): så här många gånger

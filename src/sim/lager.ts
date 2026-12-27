@@ -1558,7 +1558,7 @@ export const utanForlustNu = (s: State) => s.utanPlats?.f ?? 0;
 const sparrad = (s: State, z: Zone, x: number, y: number, tradLedigt = false) => (!tradLedigt && (z.rojs && groundOf(s).trees[key(x, y)] >= FOREST || arBuske(groundOf(s), key(x, y)))) || stubbeOn(s, x, y);
 export const lagerFullt = (s: State, k: string) => lagerFulltFor(s)(k);
 // samma fråga för många slag i rad medan inget flyttas: varje lagerplats räknas en gång och varje slag en gång
-function lagerFulltFor(s: State) {
+export function lagerFulltFor(s: State) {
   const zs = zonesOf(s), upptagen = upptagnaRutor(things(s)), ledig = new Map<Zone, boolean>(), svar = new Map<string, boolean>();
   const harLedig = (z: Zone) => { let v = ledig.get(z); if (v === undefined) ledig.set(z, v = ledigaI(s, z, upptagen, true) > 0); return v; };
   return (k: string) => { let v = svar.get(k); if (v === undefined) svar.set(k, v = !zs.some(z => allows(z, k) && harLedig(z))); return v; };
