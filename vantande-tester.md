@@ -343,3 +343,8 @@ Till v549, ur körningarna före v548:
 - Scenarierna viltplats, djurlager, skymningsbete, gropvilt, radjur, vildsvin, faglar, kaninbyn, falldjur, fagelbestand, djurantal och vargradjur är gröna.
 - `gropplats` och `jaktval` är gröna efter provgranskarens ändringar av uppställningarna. Också gröna: chanstid, jaktkast, jaktmal, levandekort, malmomrade, motvind, slungstenar, smabett, smyg, varnatanke, viltbestand, vapenhot, jakthem, redskap, oxkon, kaninjakt och arbete.
 - `barnjakt` och `tornadodjur` är röda på steget och var gröna före det. Flockarna står på nya platser, och uppställningarna passar inte där: i barnjakt finns ett rådjur inom håll på 9 av 12 platser, och tornadodjur hittar bara 7 av 10 byar med fri mark kring det första rådjuret. Provgranskaren avgör ändringarna av proven; när de är inlagda och gröna tas den här raden bort.
+
+## Steg 16.3.520 De vilda djurens mod och tålighet följer arten
+
+- Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där djur jagas eller vargar slåss: hur långt bort varje djur märker jägaren och hur det tål skador). Scenarierna djurmod, djuregenskaper, individer, jaktval och vargstold är gröna.
+- `smyg` är rött i ungefär varannan slumpföljd både före och efter steget (4 av 8 gröna i båda): en hare i kartans hörn kan komma närmare jägaren när flocken flyr åt sidan längs kanten. Provgranskaren avgör ändringen av provet; när den är inlagd och grön tas den här raden bort. `vargbett` är rött i följd 1 och 5 av 8, likadant före steget.
