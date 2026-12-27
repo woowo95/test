@@ -38,7 +38,7 @@ import { SJUK, insjukna } from './sjukdom';
 import { smutsigtAtit } from './smuts';
 import { budHindrar } from './kyrka';
 import { VATTENKARL, bynsKarl, karlBehov } from './vattenho';
-import { torrVed, torrtOm } from './blotved';
+import { blottOm, torrVed, torrtOm } from './blotved';
 
 // ---------- behovsstegen ----------
 // När någon behöver något går hen stegen i ordning: först sitt eget, sedan ett byte med någon i närheten (byten nedan),
@@ -592,12 +592,13 @@ export const tillHands = (s: State, p: Person, k: string) => iBordan(p, k) + Mat
 // som behövs och hur mycket av varje som sparas (annars eldReserv() i forradsmal.ts)
 // torr = materialet som ska vara torrt (veden till kolmilan, steg 16.3.559): det blöta räknas inte
 export interface Recept { av: Record<string, number>; verktyg?: string; spar?: (m: string) => number; torr?: string }
-export const saknatAv = (s: State, p: Person, av: Record<string, number>, extra = (_m: string) => eldReserv(s, _m), torr?: string) => Object.entries(av).find(([m, n]) => getable(s, p, m) < n + (iBordan(p, m) >= n ? 0 : extra(m)) - 1e-9 || torr === m && !harTorrt(s, p, m, n) && !torkarForst(s, p, m, n))?.[0];
+export const saknatAv = (s: State, p: Person, av: Record<string, number>, extra = (_m: string) => eldReserv(s, _m), torr?: string) => Object.entries(av).find(([m, n]) => getable(s, p, m) < n + (iBordan(p, m) >= n ? 0 : extra(m)) - 1e-9 || torr === m && !harTorrt(s, p, m, n) && !torrtVantar(s, p, m, n))?.[0];
 // har byn, eller p i det hen bär, n av slaget k som är torrt? Samma fråga när arbetet börjar (harIn i brann.ts) och när projektet
 // säger vad det saknar (steg 16.3.559). Det hen bär ligger inte i någon hög och blir inte blött
 export const harTorrt = (s: State, p: Person, k: string, n: number) => torrVed(s, k) + iBordan(p, k) >= n;
-// det blöta byn har hinner torka på kortare tid än arbetet att skaffa det torra som fattas (varde.ts): då väntar projektet
-const torkarForst = (s: State, p: Person, k: string, n: number) => { const f = n - torrVed(s, k) - iBordan(p, k); return torrtOm(s, k, f) <= f * grundvarde(k) / ARBETE; };
+// arbetet att skaffa det torra som fattas (varde.ts) är inte mödan värt när det blöta byn har hinner torka på kortare tid, eller när det
+// nya hinner bli blött i regnet innan allt är hämtat (blotved.ts): då väntar projektet
+const torrtVantar = (s: State, p: Person, k: string, n: number) => { const f = n - torrVed(s, k) - iBordan(p, k), arbete = f * grundvarde(k) / ARBETE; return torrtOm(s, k, f) <= arbete || blottOm(s, k) < arbete; };
 // materialet till ett redskap efter receptet (saker.ts: skaffa.av), till ens eget arbete: hur mycket av varje som togs
 export function takeRecipe(s: State, p: Person, k: string) {
   const av: Record<string, number> = {};

@@ -2,7 +2,7 @@ import { balans } from './balans';
 import { roofed } from './byggnad';
 import { KROPP } from './folk';
 import { heatAt } from './eld';
-import { amountOf, blotAv, blotaHogar, stacksOf } from './lager';
+import { amountOf, blotAv, blotaHogar, dropSpot, stacksOf } from './lager';
 import { HOUR_S, State } from './typer';
 import { nederbord, temperature, vaderNu } from './vader';
 import { stationerOf } from './stationer';
@@ -34,13 +34,15 @@ export const BLOTVED = balans('blotved', {
 // så stor del av torkningen en blöt hög hinner per timme när den torkar: fortare under tak och nära elden, långsammare när det är kallt
 const torkVarme = (s: State) => Math.max(BLOTVED.kallMin, Math.pow(2, (temperature(s) - BLOTVED.varmFran) / BLOTVED.varmPer));
 const torkTakt = (s: State, a: { x: number; y: number }, tak: boolean, varm: number) => (tak ? BLOTVED.takFart : 1) * (heatAt(s, a.x + 0.5, a.y + 0.5) > KROPP.eldNara ? BLOTVED.eldFart : 1) * varm / BLOTVED.torkTim;
+// så många timmar i det regn eller den snö som faller tills en hög ute är blöt
+const vatTim = (s: State) => vaderNu(s).sno ? BLOTVED.snoTim : BLOTVED.regnTim;
 export function stepBlotVed(s: State, dtSec: number) {
-  const h = dtSec / HOUR_S, nb = nederbord(s), sno = vaderNu(s).sno, varm = torkVarme(s);
+  const h = dtSec / HOUR_S, nb = nederbord(s), vat = vatTim(s), varm = torkVarme(s);
   for (const a of stacksOf(s)) {
     if (a.k !== 'ved') continue;
     const tak = roofed(s, a.x, a.y);
     if (nb && !tak) {
-      a.vat = (a.vat ?? 0) + h / (sno ? BLOTVED.snoTim : BLOTVED.regnTim); a.tork = undefined;
+      a.vat = (a.vat ?? 0) + h / vat; a.tork = undefined;
       if (a.vat >= 1) { a.blot = 1; a.vat = undefined; }
       continue;
     }
@@ -62,3 +64,6 @@ export function torrtOm(s: State, k: string, n: number) {
   for (const q of tid) if ((n -= q.n) <= 1e-9) return q.t;
   return Infinity;
 }
+// ... och så många timmar det som läggs in av slaget k nu är torrt, som vädret är: utan slut när det är uppehåll eller när det
+// läggs under tak (steg 16.3.559)
+export const blottOm = (s: State, k: string) => { if (!nederbord(s)) return Infinity; const q = dropSpot(s, k); return roofed(s, q.x | 0, q.y | 0) ? Infinity : vatTim(s); };
