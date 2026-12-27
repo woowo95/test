@@ -820,12 +820,14 @@ SCENARIER.vakt = {
     g.warm = SIM.KROPP.farligt / 2; g.task = { ...g.task!, act: 'vakt', until: q.now }; SIM.chooseTask(q, g);
     const fryser = akt(g);
     // antalet vakter följer hotet (steg 10.1.20): en by som sett vargar, eller nyss haft rövare, har fler på posten än en lugn natt
+    // byn går fram till kvällen utan anfall, som ovan: ställs klockan bara fram räknar världen ikapp timmarna, och en flock kan komma fram just då
+    const kvall = SIM.cloneState(s); for (let i = 0; i < 48 && new Date(kvall.now).getHours() !== 22; i++) kor(kvall, 0.5, k => utanFarder(k));
     const antal = (hot: (h: SIM.State) => void) => {
-      const h = SIM.cloneState(s); klockan(h, 22); h.vargar = undefined; h.rovarVila = undefined;
-      for (const x of living(h)) { x.varsel = undefined; Object.assign(x, { health: 1, sjuk: undefined, skador: [], hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9 }); x.task = undefined; } // alla friska och lediga
+      const h = SIM.cloneState(kvall); h.vargar = undefined; h.rovarVila = undefined;
+      for (const x of living(h)) { x.varsel = undefined; Object.assign(x, { health: 1, sjuk: undefined, skador: [], hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, somn: 0.9 }); x.task = undefined; } // alla friska, utsövda och lediga
       hot(h);
       const t = SIM.vaktHot(h);
-      let n = 0; kor(h, 4, k => { n = Math.max(n, living(k).filter(x => x.task?.act === 'vakt').length); });
+      let n = 0; kor(h, 4, k => { utanFarder(k); n = Math.max(n, living(k).filter(x => x.task?.act === 'vakt').length); });
       return { n, hot: t };
     };
     const lugn = antal(() => undefined), medVarg = antal(h => { h.vargar = [{ id: 1, vargar: [1, 2, 3], x: 5, y: 5, mx: 5, my: 5, gar: h.now + 4 * SIM.HOUR, hunger: 0.5, gor: 'stryker', sedd: h.now } as SIM.Vargflock]; }), efterRan = antal(h => { h.rovarVila = h.now; });

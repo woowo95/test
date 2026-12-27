@@ -3359,7 +3359,7 @@ SCENARIER.strid8 = {
     SIM.newTing(s, 'bage', 1, p.id); const utanPilar = SIM.personKampe(s, p, 1, 0, 1, 1).vapen !== 'bage';
     p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } }; const medPilar = SIM.personKampe(s, p, 1, 0, 1, 1).vapen; // pilarna hen bär (Person.ammo, s151-fix1c): pilarna i förrådet skjuter hen inte med
     // skölden i en strid: många slag, färre träffar
-    const kamp = (skold: boolean) => { let tr = 0; for (let i = 0; i < 60; i++) { const a = { id: 1, namn: 'A', sida: 0 as const, st: { styrka: 12, uthallighet: 14, mod: 15, smidighet: 10, skicklighet: 12 }, vapen: 'kniv' as const, klader: [], fart: 1, x: 3, y: 3 }, b = { ...a, id: 2, namn: 'B', sida: 1 as const, x: 4, skold }; const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 8, h: 8, kampar: [a, b] }, i * 31 + 7)); tr += st.logg.filter(r => r.a === 1 && r.h === 'traff').length; } return tr; };
+    const kamp = (skold: boolean) => { let tr = 0, slag = 0; for (let i = 0; i < 60; i++) { const a = { id: 1, namn: 'A', sida: 0 as const, st: { styrka: 12, uthallighet: 14, mod: 15, smidighet: 10, skicklighet: 12 }, vapen: 'kniv' as const, klader: [], fart: 1, x: 3, y: 3 }, b = { ...a, id: 2, namn: 'B', sida: 1 as const, x: 4, skold }; const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 8, h: 8, kampar: [a, b] }, i * 31 + 7)); tr += st.logg.filter(r => r.a === 1 && r.h === 'traff').length; slag += st.kampar[0]!.slag; } return tr / slag; }; // träffar per slag: den som har skölden står längre, så striden blir längre
     const k0 = kamp(false), k1 = kamp(true);
     // rikedomen väger mest, försvaret högst en femtedel
     s.rovarVila = s.now; const direkt = SIM.efterAnfall(s); s.rovarVila = s.now - 30 * 86400000; const sent = SIM.efterAnfall(s);
@@ -3374,7 +3374,7 @@ SCENARIER.strid8 = {
       [`rustningen räknas när den är på (${utan} → ${med}), och tar smidighet (${sm0.toFixed(1)} → ${pa.st.smidighet.toFixed(1)})`, !utan && med && pa.st.smidighet < sm0],
       ['skölden räknas', !!hs],
       [`bågen tas bara med pilar (${medPilar})`, utanPilar && medPilar === 'bage'],
-      [`skölden tar slag (${k0} → ${k1} träffar)`, k1 < k0],
+      [`skölden tar slag (${(100 * k0).toFixed(1)} → ${(100 * k1).toFixed(1)} % av slagen träffar)`, k1 < k0 * 0.9],
       [`skyddet efter ett anfall avtar med tiden (${direkt.toFixed(2)} → ${sent.toFixed(2)})`, direkt < 0.1 && sent > 0.9],
       [`två flockar går samtidigt (${tva})`, tva],
     ];
