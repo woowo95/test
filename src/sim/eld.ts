@@ -319,6 +319,7 @@ export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== unde
 // letas saken bland stenarna? Då har den ett mål i ACTS.samla.mal med ett skäl för den som letar
 export const letas = (k: string): k is LetaSak => !!(ACTS.samla.mal as Record<string, { skal?: string } | undefined>)[k]?.skal;
 // vad stenarna ska till
+export const stenTillBygget = (s: State) => !ringenSaknas(s) && brasaStenMal(s) <= 0 && byggVantar(s, 'sten') > 0; // inte till en eld, utan till stenfoten (steg 16.3.404)
 export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : brasaStenMal(s) > 0 ? ' till en lägereld' : byggVantar(s, 'sten') > 0 ? ' till en stenfot' : '';
 // skälet för den som letar efter k (steg 16.1.95): målets rad i ACTS.samla.mal och vad det ska till (till, annars stenarnas).
 // Valet skriver det, och turen skriver om det när den som letar byter mål (taskStep i steg.ts)
