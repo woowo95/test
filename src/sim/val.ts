@@ -1301,7 +1301,7 @@ const POANGRADER = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, A
 // (arbetarI i kassa.ts); är den mer värd så görs den åt hen (tj)
 // slag = det raden med en chans dragit, v = det raden valde, när den vägts om för omvägen till facklan (steg 16.3.206)
 interface Vagd { r: Arbete; x: number; sc: number; tj?: Tjanst; slag?: number; v?: Val }
-const vinnare = (c: Ctx, rader: Arbete[]): Vagd[] => medFragor(c.s, () => vinnareNu(c, rader)); // poängen ändrar inget i byn, så det flera rader frågar efter räknas en gång
+function vinnare(c: Ctx, rader: Arbete[]): Vagd[] { return medFragor(c.s, () => vinnareNu(c, rader)); } // poängen ändrar inget i byn, så det flera rader frågar efter räknas en gång
 function vinnareNu(c: Ctx, rader: Arbete[]): Vagd[] {
   const ut: Vagd[] = [];
   let ledig = false;
@@ -1775,7 +1775,7 @@ function somMat(ut: Record<string, number>, k: string, n: number) {
 // Det som hämtats ur förrådet till ett arbete är inte på väg in. Den som flyttar högar (fältet flyttar) har det hen bär på väg in: det som
 // lyftes i förrådet räknas som det räknades där, så att förrådet inte ser mindre ut medan högen flyttas (steg 16.3.578)
 const INGET: Record<string, number> = {};
-const pavagHos = (s: State, q: Person, barBara = false): Record<string, number> => iFraga(s, `pavag${q.id}${barBara ? 'b' : ''}`, () => pavagHosNu(s, q, barBara));
+function pavagHos(s: State, q: Person, barBara = false): Record<string, number> { return iFraga(s, `pavag${q.id}${barBara ? 'b' : ''}`, () => pavagHosNu(s, q, barBara)); }
 function pavagHosNu(s: State, q: Person, barBara: boolean): Record<string, number> {
   const t = q.task, d = t && ACTS[t.act];
   if (!t || !d || !(d.behov || d.arbete && d.ger || d.flyttar) || t.hamta || t.hamtad || t.site) return INGET;
@@ -1800,7 +1800,7 @@ const anar = (s: State, p: Person) => p.varsel ? varselSamla(s, p) : 0;
 const underByns = (s: State, p: Person, k: Resurs, bar = 0) => { const R = FORRADSMAL[k], a = s.delning?.andel ?? 1; return r3(R.haller(s)) * R.bynsAndel(s) + bar * a < buffert(s, k, anar(s, p)) * a; };
 // det som är på väg in av resursen k (pavagIn), i dygn som det räcker (radens behov säger slagen och vad ett av dem fyller); barBara =
 // bara det de redan bär (turenFyllt)
-const pavagDygn = (s: State, p: Person, k: Resurs, barBara = false) => iFraga(s, `pavagDygn${p.id} ${k}${barBara ? ' b' : ''}`, () => pavagDygnNu(s, p, k, barBara));
+function pavagDygn(s: State, p: Person, k: Resurs, barBara = false) { return iFraga(s, `pavagDygn${p.id} ${k}${barBara ? ' b' : ''}`, () => pavagDygnNu(s, p, k, barBara)); }
 function pavagDygnNu(s: State, p: Person, k: Resurs, barBara: boolean) {
   return pavagIn(s, p, h => iResurs(k, h), barBara) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
 }
@@ -1875,7 +1875,7 @@ export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.
 // under den och sjunker över den mjukt mot byns del av lyxtaket (resursKvar), gånger omtanken om byn (steg 10.5.2). Familjen har
 // sin för det den äger (radens famDygn), resten gånger radens egenFull, wFam växer
 // under den och är noll över den. dygn = förrådets dygn, mer = p:s aning om en hård vinter
-export const jagVikt = (s: State, p: Person, k: Resurs, dygn: number, mer: number) => iFraga(s, `jag${p.id} ${k} ${dygn} ${mer}`, () => jagViktNu(s, p, k, dygn, mer));
+export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number) { return iFraga(s, `jag${p.id} ${k} ${dygn} ${mer}`, () => jagViktNu(s, p, k, dygn, mer)); }
 function jagViktNu(s: State, p: Person, k: Resurs, dygn: number, mer: number) {
   const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;

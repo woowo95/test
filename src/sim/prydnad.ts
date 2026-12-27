@@ -1,4 +1,5 @@
 import { GRANNAR4, Person, State, Task } from './typer';
+import { iFraga } from './fraga';
 import { tingNas } from './lager';
 import { balans } from './balans';
 import { type Bit, type Hus, MATERIAL, bitAt, bitsOf, housesOf, husById, inneIHus, roomAt, touch, type Rum } from './byggnad';
@@ -43,7 +44,8 @@ export const PRYDNADER: Record<string, PrydnadDef> = {
 };
 export interface PrydPlats { k: string; b: Bit; hus: number; r: Rum; brist: number; spot: { x: number; y: number } }
 // platserna utan prydnad i färdiga hus, med rummet innanför och brist = rummets brist på finhet, när den är över 0
-export function prydPlatser(s: State): PrydPlats[] {
+export function prydPlatser(s: State): readonly PrydPlats[] { return iFraga(s, 'prydPlatser', () => prydPlatserNu(s)); }
+function prydPlatserNu(s: State): PrydPlats[] {
   const ut: PrydPlats[] = [];
   for (const h of housesOf(s)) {
     if (!h.klar) continue;

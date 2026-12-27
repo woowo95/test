@@ -2052,7 +2052,7 @@ function tillBygge(s: State) {
 }
 // det som ligger utanför förrådet och ska bäras in, per slag (steg 16.3.578): det byn vill ha in (villHaIn) och har plats för (inneSpot)
 // och som går att nå (garAttNa, och inte i sjön eller i en vägg), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
-export const attBaraIn = (s: State): Record<string, number> => iFraga(s, 'attBaraIn', () => attBaraInNu(s));
+export function attBaraIn(s: State): Record<string, number> { return iFraga(s, 'attBaraIn', () => attBaraInNu(s)); }
 function attBaraInNu(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
   const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(); let occ: Occ | undefined;

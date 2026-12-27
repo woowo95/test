@@ -71,7 +71,7 @@ const platsFor = (s: State, f: Foretag, x: number, y: number, k: string) => {
   return Math.floor(rymdPa(s, x, y, k) - har.reduce((n, a) => n + a.n, 0) + 1e-9);
 };
 // hur gärna byborna vill ha slaget: de som saknar det gånger värdet
-export const efterfragat = (s: State, ag: number): ReadonlyMap<string, number> => iFraga(s, `efterfragat${ag}`, () => efterfragatNu(s, ag));
+export function efterfragat(s: State, ag: number): ReadonlyMap<string, number> { return iFraga(s, `efterfragat${ag}`, () => efterfragatNu(s, ag)); }
 function efterfragatNu(s: State, ag: number): Map<string, number> {
   const m = new Map<string, number>();
   const fam = ag > 0 ? familjOf(s, ag) : [];

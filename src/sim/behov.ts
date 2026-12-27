@@ -8,6 +8,7 @@ import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
 import { State, Person, Task, HOUR, DAY, MIN, fragMinne } from './typer';
+import { iFraga } from './fraga';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
@@ -1121,7 +1122,7 @@ export function personPart(s: State, p: Person): Part {
 // det byn behåller av materialet k när den byter: bufferten i förrådsmålen (villHaAv), utsädet (steg 10.2.32) och det ett system har
 // bruk för (varubruk.ts, steg 16.3.459). Noll: inget i byn behöver det
 const behalla = (s: State, k: string) => Math.max(arMaterial(k) ? villHaAv(s, k) : 0, utsadeKrok.av(s, k), varubruk(s, k));
-export const bynsDel = (s: State, k: string) => Math.max(0, helt(villageAmount(s, k))); // allt som ägs av någon räknas bort (steg 15.1.18)
+export const bynsDel = (s: State, k: string) => iFraga(s, `bynsDel ${k}`, () => Math.max(0, helt(villageAmount(s, k)))); // allt som ägs av någon räknas bort (steg 15.1.18)
 function bynNod(s: State, b: Behov) { let n = 0; for (const j of b.slag) n += amountOf(s, j) * perOf(b, j); return { har: n, behover: living(s).reduce((a, q) => a + b.kvar(s, q), 0) }; }
 // det av slaget k som ägarna i ager har tillsammans, i hela saker: byn, och de delar av budgeten som räknas som byns (budget.ts)
 const delarnas = (s: State, k: string, ager: readonly number[]) => ager.reduce((n, id) => n + (id === BYN ? bynsDel(s, k) : Math.max(0, helt(ownsId(s, id, k)))), 0);
@@ -1155,7 +1156,7 @@ function saknarGrupp(s: State, g: string, alla = false) {
   return (alla ? c.alla : c.m).get(g) ?? 0;
 }
 // en grupp utan eget mål vill byn inte ha något av: den behövs bara när någon saknar ett (steg 16.3.459)
-export const villGrupp = (s: State, g: string) => REDSKAPMAL[g]?.(s) ?? 0;
+export const villGrupp = (s: State, g: string) => iFraga(s, `villGrupp ${g}`, () => REDSKAPMAL[g]?.(s) ?? 0);
 // hur många av byns lediga redskap i gruppen som är över när var och en som saknar ett fått sitt (granskaren efter 16.3): ett redskap
 // som byn äger används av den som arbetar utan ett eget, så det säljs inte till handlaren medan en bybo saknar det. Målet (REDSKAPMAL)
 // räknar alla redskap i byn, också bybornas egna, och därför prövas båda

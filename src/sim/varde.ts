@@ -21,6 +21,7 @@ import { Ting, allaTing, iAndras, innehallAv, tingOf } from './agande';
 import { kvVarde } from './kvalitet';
 import { Bit, Hus, MATERIAL, bitsOf, housesOf } from './byggnad';
 import { State } from './typer';
+import { iFraga } from './fraga';
 import { balans } from './balans';
 import { KLADMATERIAL } from './klader';
 
@@ -175,7 +176,8 @@ export function rikedom(s: State) { const r = rikedomDelar(s); return r.forrad +
 
 // ---------- var och ens förmögenhet (steg 3.2.1) ----------
 // egen: vad var och en äger (andelar i förrådet, redskap och egna hus); byn: det gemensamma, byns rikedom minus det som är någons
-export function formogenheter(s: State) {
+export function formogenheter(s: State) { return iFraga(s, 'formogenheter', () => formogenheterNu(s)); }
+function formogenheterNu(s: State) {
   const egen = agarVarde(s, grundvarde);
   const lagg = (id: number, v: number) => egen.set(id, (egen.get(id) ?? 0) + v);
   for (const t of tingOf(s)) for (const ag of new Set([t.agare, innehallAv(t)])) if (ag) lagg(ag, agtVarde(t, ag));
