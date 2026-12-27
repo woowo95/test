@@ -83,7 +83,7 @@ export const FORRAD = balans('forrad', {
   behovTomt: 3.2, behovMax: 3.5, // vikten av ett tomt förråd under Försörjning, och den högsta vikten
   // mat: förrådets dygn dämpar vikten ner till Min när förrådet räcker så länge byn vill (bufferten) ...
   matDygn: 4, matMin: 0.4, // bufferten för maten i dygn: där behovet nått ner till Min (steg 13.8.4)
-  matSnart: 1, // maten för så här många dygn äts innan den behöver en lagerplats: den fattas byn, också när lagret är fullt (steg 16.3.641)
+  matSnart: 1, // maten för så här många dygn fattas byn också när lagret är fullt (steg 16.3.641)
   matEgenFull: 0.5, // spärren för den egna maten (steg 13.9.6): raden för egen mat är full vid så stor del av familjens buffert
   matMatt: 2, matMinMatt: 0.04, // ... och sedan vidare ner till MinMatt vid taket, Matt gånger bufferten: då upphör matarbetet nästan (steg 3.10.9)
   vedDygn: 3, vedMin: 0.15, // ... och för ved (steg 13.8.4)
@@ -142,7 +142,7 @@ export interface Forradsmal {
   dygn: number; // förrådets dygn räknas mot så här många (gånger försiktigheten) ...
   min: number; // ... och vid bufferten väger behovet så här mycket
   matt: number; // lyxtaket: så här många gånger bufferten
-  snart?: number; // så många dygn av resursen används innan den behöver en lagerplats (maten): det som fattas av det räknas också när lagret är fullt (fyllmatt i val.ts, steg 16.3.641)
+  snart?: number; // det som fattas av så många dygn av resursen räknas också när lagret är fullt (maten, fyllmatt i val.ts, steg 16.3.641)
   minMatt: number; // vid taket väger behovet så här lite
   pabud: Pabud; // ledarens påbud om förrådet (styre.ts)
   egenFull?: number; // spärren för den egna maten (steg 13.9.6): så stor del av familjens buffert är gränsen

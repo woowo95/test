@@ -1814,8 +1814,8 @@ interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: numb
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
 // några bördor till behöver ingen räkna
 const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + 1000, v.by ? [] : familjOf(s, p.id), v); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
-// det av resursen r som ligger utanför förrådet och går att nå, i resursens enhet
-const uteUtanPlats = (s: State, r: Resurs) => iResurs(r, stacksOf(s).reduce<Record<string, number>>((h, a) => { if (!isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) h[a.k] = (h[a.k] ?? 0) + a.n; return h; }, {}));
+// det av resursen r som ligger utanför förrådet och går att nå, i resursens enhet: ett djur räknas som maten det blir (somMat)
+const uteUtanPlats = (s: State, r: Resurs) => iResurs(r, stacksOf(s).reduce<Record<string, number>>((h, a) => { if (!isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) somMat(h, a.k, a.n); return h; }, {}));
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {
   const k = t.hamtar, ut: Fyllmatt[] = [];
   if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
@@ -1824,11 +1824,11 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
   const per = Math.max(1e-9, FORRADSMAL[r].perDygn(s)), har = FORRADSMAL[r].nu(s) + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
   const nu = FORRADSMAL[r].nu(s), en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
   // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593).
-  // Det som fattas för den närmaste tiden (radens snart, steg 16.3.641) hinner ätas innan det behöver en lagerplats, så det räknas också när lagret är fullt.
+  // Det som fattas för den närmaste tiden (radens snart, steg 16.3.641) fattas byn också när lagret är fullt: det som då läggs utanför får lagret att växa, och äts när det burits in.
   // Det frågas bara av arbetet vid en plats (resurs), där slaget är känt när turen väljs: veden blir grenar, ved eller torv efter redskapet (withTools)
   if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
     const at = direktAtgang(s, p, FORRADSMAL[r].behov()) / per;
-    // Det räknas mot det som redan ligger ute utan plats, så att högen där aldrig blir större än så
+    // Det räknas mot det som redan ligger ute utan plats, så att ingen går ut när högen där räcker så länge
     const snart = (FORRADSMAL[r] as Forradsmal).snart ?? 0, snartTak = har < snart ? snart - uteUtanPlats(s, r) / per : 0;
     if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at, snartTak) });
     return ut;
