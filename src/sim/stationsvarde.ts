@@ -18,7 +18,7 @@ import { stenensVarde } from './byggplan';
 import { stenFordon } from './byggsten';
 import { foodDays } from './ekonomi';
 import { woodDays } from './eld';
-import { BARA, actAv, garAttGora, gerAv, minne, perBrist, redskapTill, utanStation, vantarVarde, type GarAttGora, type Om } from './gargora';
+import { BARA, actAv, garAttGora, gerAv, minne, perBrist, utanStation, vantarVarde, type GarAttGora, type Om } from './gargora';
 import { PROJEKT, PROJEKT_LIST, stationsTid } from './projekt';
 import { GORS } from './redskap';
 import { SAKER, gruppOf } from './saker';
@@ -52,10 +52,10 @@ function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, num
 export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 | 4 }
 export function stationsVantar(s: State, G = garAttGora(s), fraga: StationsFraga = {}): Record<string, StationsVantar[]> { return medFragor(s, () => stationsVantarNu(s, G, fraga)); }
 function stationsVantarNu(s: State, G: GarAttGora, { st: bara, tek, dygn = dygnKvar(s) }: StationsFraga): Record<string, StationsVantar[]> {
-  const { klar, kanByggas, satten, kan, projektGar } = G;
+  const { klar, kanByggas, kravs, kan, projektGar } = G;
   const varde = vantarVarde(s);
   const kunna: Om | undefined = tek && { id: `kan ${tek.join()}`, tek };
-  const garAlls = minne(k => projektGar(k, kunna)), kravs = minne(k => [redskapTill(actAv(k)), ...satten(k).map(q => q.av)]);
+  const garAlls = minne(k => projektGar(k, kunna));
   const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, ...dygn, m => kan(m, 1));
   for (const st of STATION_LIST) {
     if (bara && !bara.includes(st) || harStation(s, st)) continue;

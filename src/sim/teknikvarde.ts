@@ -34,14 +34,16 @@ interface Vantar { ger: readonly string[]; tek: readonly string[]; o: Oppnar }
 // ett system per rad: det som byn saknar och kan göra när någon kan tekniker som ingen kan i dag. vag = teknikerna i kedjan av krav till
 // t som ingen kan, med t sist, eller inget när någon kan t eller byn inte kan komma på den än
 type Vag = (t: string) => readonly string[] | undefined;
-export const TEKBRUK: Record<string, (s: State, vag: Vag, G: GarAttGora, brist: Record<string, number>) => Vantar[]> = {
+// teknikerna någon i byn kan komma på nu. Bara det de öppnar räknas
+type Nara = ReadonlySet<string>;
+export const TEKBRUK: Record<string, (s: State, vag: Vag, G: GarAttGora, brist: Record<string, number>, nara: Nara) => Vantar[]> = {
   projekt: projektenVantar,
-  hus: (s, vag) => [...new Set(Object.values(MATERIAL).flatMap(M => [M.tek, M.klina]))].flatMap(t => avTek(t && vag(t), () => husTeknikVarde(s, t!))),
-  hage: (s, vag) => avTek(vag(RECEPT.staket.tek), () => [vardeDel(s, PROJEKT.hage, hageFattas(s))]),
-  staket: (s, vag) => avTek(vag(RECEPT.staket.tek), () => faltOf(s).map(f => staketDel(s, f))),
-  fagelskramma: (s, vag) => avTek(vag(RECEPT.fagelskramma.tek), () => faltOf(s).map(f => skrammaDel(s, f))),
+  hus: (s, vag, _G, _brist, nara) => [...new Set(Object.values(MATERIAL).flatMap(M => [M.tek, M.klina]))].flatMap(t => avTek(nara, t && vag(t), () => husTeknikVarde(s, t!))),
+  hage: (s, vag, _G, _brist, nara) => avTek(nara, vag(RECEPT.staket.tek), () => [vardeDel(s, PROJEKT.hage, hageFattas(s))]),
+  staket: (s, vag, _G, _brist, nara) => avTek(nara, vag(RECEPT.staket.tek), () => faltOf(s).map(f => staketDel(s, f))),
+  fagelskramma: (s, vag, _G, _brist, nara) => avTek(nara, vag(RECEPT.fagelskramma.tek), () => faltOf(s).map(f => skrammaDel(s, f))),
 };
-const avTek = (tek: readonly string[] | '' | undefined, f: () => Oppnar[]): Vantar[] => tek ? f().map(o => ({ ger: tek, tek, o })) : [];
+const avTek = (nara: Nara, tek: readonly string[] | '' | undefined, f: () => Oppnar[]): Vantar[] => tek && tek.some(t => nara.has(t)) ? f().map(o => ({ ger: tek, tek, o })) : [];
 
 // det skyddet runt eller på fältet är värt, på samma skala som projekten: det av skörden som djuren annars väntas ta (skadeVantas i
 // odling.ts) är det som står på spel (PROJEKT_TAL.spel per silver), och kostnaden är det som är kvar att göra. Ett tomt fält har inget att skydda
@@ -60,7 +62,7 @@ const skrammaDel = (s: State, f: Falt): Oppnar => harSkramma(s, f) ? [0, 0] : [f
 // linet rötas. En station är värd det som bara går att göra vid den (stationsvarde.ts). Det byn inte saknar i dag frågas i byn som den
 // vore om en av de vuxna kunde teknikerna, för en del vill byn ha först då (tygets plagg när någon kan väva). Den byn är en kopia med
 // egna minnen, så inget av det syns i den riktiga. Det som inte har något recept men skaffas med ett arbete (virket) frågas som material
-function projektenVantar(s: State, vag: Vag, G: GarAttGora, brist: Record<string, number>): Vantar[] {
+function projektenVantar(s: State, vag: Vag, G: GarAttGora, brist: Record<string, number>, nara: Nara): Vantar[] {
   const gar = (k: string, om?: Om) => G.satten(k).length ? G.projektGar(k, om) : !!SAKER[k] && G.kan(k, Infinity, om);
   const alla = TEKNIK.map(t => t.id).filter(t => vag(t)?.length), kanda: Om = { id: 'kan', tek: alla };
   // de tekniker projektet k väntar på: de som användes när alla var kända, utan dem det går lika bra utan
@@ -85,6 +87,7 @@ function projektenVantar(s: State, vag: Vag, G: GarAttGora, brist: Record<string
   }
   const vem = living(s).find(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), ut: Vantar[] = [], dygn = dygnKvar(s);
   for (const { tek, ks } of per.values()) {
+    if (!tek.some(t => nara.has(t))) continue;
     const stationer = st.filter(q => q.tek.every(t => tek.includes(t)));
     const s2: State = { ...s, people: s.people.map(p => p === vem ? { ...p, tek: { ...p.tek, ...Object.fromEntries(tek.map(x => [x, 1])) } } : p) };
     delaRutnat(s, s2); delaMark(s, s2); delaUttag(s, s2); delaKartor(s, s2); sammaVikter(s, s2); // samma hus och vikter, och marken och det plockade som det är nu
@@ -112,7 +115,7 @@ export function teknikVarden(s: State, brist = bristAlla(s)): Record<string, Opp
   if (!nara.size) return ut;
   const vagar = new Map(TEKNIK.map(t => { const v = tekVag(t, kan); return [t.id, v.length && v.every(x => oppen(s, x)) ? v.map(x => x.id) : undefined] as const; }));
   const kvar = new Map(TEKNIK.map(t => [t.id, t.tid * (1 - Math.max(...byar.map(p => p.tek?.[t.id] ?? 0)))]));
-  for (const { ger, tek, o: [v, k] } of Object.values(TEKBRUK).flatMap(f => f(s, t => vagar.get(t), G, brist))) for (const t of ger) {
+  for (const { ger, tek, o: [v, k] } of Object.values(TEKBRUK).flatMap(f => f(s, t => vagar.get(t), G, brist, nara))) for (const t of ger) {
     if (!(v > 0) || !nara.has(t)) continue;
     const andra = tek.reduce((n, x) => n + (x === t ? 0 : kvar.get(x)!), 0) * ARBETE;
     (ut[t] ??= []).push([Math.round(v * 1000) / 1000, Math.round((k + andra) * 1000) / 1000]);
