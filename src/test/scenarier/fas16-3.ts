@@ -20805,6 +20805,47 @@ SCENARIER.valmaterial = {
     ];
   },
 };
+// den skadade och hjälparen vid ett sår (steg 16.3.613)
+SCENARIER.sammasar = {
+  text: 'Steg 16.3.613 (Själv eller andra; Hämta eller stanna): den skadade och hjälparen turas inte om att trycka på samma sår. Den skadade släpper när hjälparen tar över och håller stilla så länge hjälparen är kvar. Finns det nål, sena och mossa hämtar hjälparen det medan den skadade trycker själv, syr så att blödningen stoppas, och nästa behandling börjar. Går hjälparen därifrån trycker den skadade själv igen',
+  kor: () => {
+    const MINUT = 60e3;
+    const prov = (fro: number) => {
+      const s = SIM.createState(fro, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
+      const [h, q] = living(s).filter(r => SIM.ageOf(r, s.now) >= 18) as [SIM.Person, SIM.Person]; s.people = [h, q]; SIM.changed(s);
+      for (const k of ['mossa', 'remsa', 'rep']) SIM.setAmount(s, k, 0); h.skill.lakekonst = 10;
+      const c = SIM.eldXY(s, s.fire), frisk = (r: SIM.Person) => Object.assign(r, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, health: 1 });
+      const at = SIM.freeNear(s, c.x + 2.5, c.y + 2.5); for (const r of [h, q]) { frisk(r); r.task = undefined; } q.x = at.x; q.y = at.y; h.x = at.x + 1; h.y = at.y;
+      SIM.skada(s, q, 'bal', 'sticksar', 0.7, 'olycka', ''); const w = q.skador![0]!;
+      let sjalv = 0, utan = 0, n = 0, till = 0, fore = w.tr; // sjalv: minuterna den skadade trycker, till: hur många gånger hjälparen tar över
+      const minut = (m: number, varje: () => void) => { for (let i = 0; i < m; i++) { for (const r of [h, q]) frisk(r); SIM.step(s, 60); if (w.tr === h.id && fore !== h.id) till++; fore = w.tr; varje(); } };
+      const val = raknaVal(s, () => minut(60, () => { if (till) { n++; if (w.tr === q.id) sjalv++; if (w.tr === undefined) utan++; } })).get('varda') ?? 0;
+      const forst = { till, sjalv, utan, n, val, still: !!q.task?.hallsStill };
+      // nålen, senan och mossan finns: hjälparen hämtar dem, och den skadade trycker så länge
+      SIM.addTool(s, 'nal', h).agare = SIM.BYN; SIM.put(s, 'rep', 4, {}); SIM.put(s, 'mossa', 4, {}); SIM.changed(s);
+      let sydd = -1, forband = -1, m2 = 0; minut(40, () => { m2++; if (sydd < 0 && w.b === 0) sydd = m2; if (forband < 0 && w.f) forband = m2; });
+      return { forst, sydd, forband, b: w.b };
+    };
+    // hjälparen går därifrån och väljer annat
+    const gar = (fro: number) => {
+      const s = SIM.createState(fro, START); klockan(s, 10); tandEld(s); setMat(s, { bar: 200 });
+      const [h, q] = living(s).filter(r => SIM.ageOf(r, s.now) >= 18) as [SIM.Person, SIM.Person]; s.people = [h, q]; SIM.changed(s);
+      const c = SIM.eldXY(s, s.fire), at = SIM.freeNear(s, c.x + 2.5, c.y + 2.5); for (const r of [h, q]) { Object.assign(r, { rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, health: 1 }); r.task = undefined; } q.x = at.x; q.y = at.y; h.x = at.x + 1; h.y = at.y;
+      SIM.skada(s, q, 'bal', 'sticksar', 0.7, 'olycka', ''); const w = q.skador![0]!;
+      for (let i = 0; i < 5; i++) SIM.step(s, 60);
+      const forut = w.tr === h.id && !!q.task?.hallsStill; const bort = SIM.freeNear(s, at.x > SIM.W / 2 ? at.x - 45 : at.x + 45, at.y); h.x = bort.x; h.y = bort.y; h.task = undefined; const t0 = s.now; // längre bort än man går för att vårda (HALSA.vardR)
+      let efter = -1; for (let i = 0; i < 10 && efter < 0; i++) { SIM.step(s, 60); if (w.tr === q.id) efter = (s.now - t0) / MINUT; }
+      return { forut, efter };
+    };
+    const a = [1, 2, 5].map(prov), b = [1, 2, 5].map(gar), alla = (f: (r: ReturnType<typeof prov>) => unknown) => a.map(f).join(', ');
+    return [
+      [`hjälparen tar över en gång på en timme (${alla(r => r.forst.till)}), och sedan trycker den skadade inte själv (${alla(r => `${r.forst.sjalv} av ${r.forst.n} min`)}) och ingen släpper såret (${alla(r => r.forst.utan)} min)`, a.every(r => r.forst.till === 1 && r.forst.n >= 50 && r.forst.sjalv === 0 && r.forst.utan === 0)],
+      [`den skadade håller stilla (${alla(r => r.forst.still)}), och ingen väljer vården gång på gång (${alla(r => r.forst.val)} val på en timme)`, a.every(r => r.forst.still && r.forst.val <= 10)],
+      [`när nålen, senan och mossan finns stoppas blödningen (efter ${alla(r => r.sydd)} min) och förbandet läggs (efter ${alla(r => r.forband)} min)`, a.every(r => r.sydd > 0 && r.b === 0 && r.forband > 0)],
+      [`har hjälparen gått därifrån trycker den skadade själv igen (${b.map(r => `höll stilla ${r.forut}, tryckte efter ${r.efter.toFixed(1)} min`).join(', ')})`, b.every(r => r.forut && r.efter > 0 && r.efter <= 3)],
+    ];
+  },
+};
 SCENARIER.valvag = {
   lang: true,
   text: 'Steg 16.3.574: valet av aktivitet tar bara en plats hen kan gå till, vilken handling det än är. Den mörkaste platsen i byn, där en fackla ska sättas upp, ligger i ett hus utan dörr: ingen väljer den gång på gång. Har huset en dörr går platsen att nå',

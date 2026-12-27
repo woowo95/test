@@ -166,6 +166,8 @@ export interface Task {
   utanFackla?: 1; // hen hämtar ingen fackla till det här: det görs där hen redan står, eller är en fara som inte väntar (facklaVal i ljus.ts)
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
   stilla?: number; // står still på vägen till den tiden: ett moment vid en plats på vägen, som sköljningen vid vattnet (steg 16.3.104)
+  hallsStill?: 1; // varda: den skadade håller stilla medan en annan trycker på hens sår (steg 16.3.613, halsa.ts)
+  tryck?: 1; // varda: behandlingarna är gjorda och hen trycker vidare på såret (steg 16.3.613, halsa.ts)
   vg?: string[]; // varda: behandlingarna som gjorts under vården, en i taget (steg 15.1.104, halsa.ts)
   leder?: number[]; // valla: djuren som leds i repet till hagen och går bredvid (steg 16.3.116, ledMed i hage.ts)
   tillbaka?: true; // stallaFram: varan bärs från varubordet tillbaka till ägarens förråd (steg 15.1.99, affar.ts)
