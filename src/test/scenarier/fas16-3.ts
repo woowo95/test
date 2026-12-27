@@ -12395,7 +12395,8 @@ SCENARIER.torstlarm = {
       rastar();
       try {
         while (s.now - t0 < 4 * HOUR) {
-          sta(); for (const p of folk) p.gavSig = s.now; // alla har nyss gett upp
+          f.rast = { x: at[0]!.x, y: at[0]!.y }; s.rovareFler = undefined; // hen är ensam och står verkligen kvar: annars går hen mot sin gamla rastplats varje minut, och de andra klanernas gäng kommer
+          sta(); for (const p of living(s)) if (!p.gast) { p.gavSig = s.now; p.pot.mod = 0.1; } // alla har nyss gett upp och är rädda, också de som flyttat in
           const fore = new Map(folk.map(p => [p.id, p.torst])); SIM.step(s, 60);
           if (SIM.flockStrid(s, f)) strid = true;
           for (const p of folk) if (SIM.alive(p)) { if (p.torst > fore.get(p.id)! + 0.2) druckit.add(p.id); if (p.task?.act === 'gomma') gomt.add(p.id); minst = Math.min(minst, p.health); }

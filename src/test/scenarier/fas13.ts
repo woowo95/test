@@ -2754,7 +2754,7 @@ SCENARIER.overmakt = {
       const acts = new Set<string>(), roller = de.map(p => SIM.rollVid(s, p, 'rovare')); let moter = false, strid = false;
       korTills(s, () => !s.rovare, 300, () => {
         if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
-        for (const p of de) { if (p.task) acts.add(p.task.act); if (p.task?.act === 'forsvar' && p.task.vantar === false) moter = true; }
+        for (const p of de) { if (p.task) acts.add(p.task.act); if (p.task?.act === 'forsvar' && p.task.vantar === false && f.folk.length === n) moter = true; } // bara mot hela gänget: är det på väg hem och mindre väger de om (steg 16.3.531)
         if (SIM.kartStrider(s).some(q => q.efter?.typ === 'rovare')) strid = true;
       });
       return { acts: [...acts], roller, moter, strid, over: n * SIM.stridsvardeAv({ st: SIM.MITTKROPP, vapen: 'hand', klader: [] }) / Math.max(0.5, de.reduce((a, p) => a + SIM.stridsvarde(s, p), 0)) };
