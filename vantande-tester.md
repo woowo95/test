@@ -280,7 +280,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 ## Steg 16.3.612 Redskapet görs före materialet (ändrar byarna)
 
 - `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där ett projekt saknar ved: utan ledig yxa görs yxan med projektets värde, och går det inte väntar projektet i stället för att folk samlar grenar eller gräver torv. Inget sparat fält ändras.
-- blotmila: röd i den vanliga slumpföljden sedan steget, och redan före i SLUMP=1 och 2. Raden om regnet räknar all ved i förrådet, också den från träden som fälls där långhuset och fälten ska vara; till kolet höggs bara 2 ved. Lämnad till provgranskaren (provfel).
+- blotmila: provet är ändrat av en provgranskare (9c2641d67) och grönt i fyra slumpföljder. Raden om regnet räknar nu bara veden och tiden som går till kolet, inte veden från träden som fälls där långhuset och fälten ska vara.
 
 ## Steg 16.3.613 Den skadade och hjälparen turas inte om att trycka (ändrar byarna)
 
