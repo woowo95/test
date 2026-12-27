@@ -1615,7 +1615,8 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
   const hamta = hamtas(sak);
   if (!hamta) return false;
   if (hamta.leta) {
-    if (letarNu(c.s, { sok: sak, at: tjanstNu(c.p)?.ag } as Task) !== sak) return false; // samma fråga som framme (rundaRutaIn i steg.ts), annars går hen dit och hem igen (steg 16.3.632)
+    // i arbetet åt ett företag letar man framme bara efter det som fattas ägaren (letarNu): är det något annat går hen inte, annars vänder hen genast (steg 16.3.632)
+    const at = tjanstNu(c.p)?.ag; if (at !== undefined && letarNu(c.s, { sok: sak, at } as Task) !== sak) return false;
     if (radFull(c.s, c.p, 'leta')) return false; // så många som raden leta ger plats åt, efter värdet (steg 13.8.6)
     return arbeta(c, 'samla', letaSkal(c.s, sak as LetaSak, till), { leta: sak as LetaSak });
   }
