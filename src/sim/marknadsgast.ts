@@ -37,7 +37,7 @@ import type { VarldRad } from './radtal';
 import { grundvarde } from './varde';
 import { viktOf } from './saker';
 import { tingOf } from './agande';
-import { ansvarar, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
+import { ansvarar, brukAv, bytaMed, DELA, gar, payable, perOf, personPart, saknarNu } from './behov';
 import { gastHemIgen } from './foretagsgast';
 import { gastFritidSteg } from './gastvardag';
 import type { TalkEvent } from './samtal';
@@ -69,12 +69,12 @@ function packa(r: VarldRad, rand: () => number, ta: boolean): Pack {
   return ut;
 }
 const silverAv = (r: VarldRad) => Math.min(Math.floor(r.tal.silver), Math.max(MGAST.minst, Math.floor(r.tal.silver / Math.max(1, r.tal.folk) * MGAST.silver)));
-// den sak i packningen som fyller det p saknar (k: en sak eller ett behov i BRUK)
-function iPacken(k: string, har: (q: string) => number): string | undefined {
+// den sak i packningen som fyller det p saknar (k: en sak eller ett behov i BRUK), av mat bara den p äter (steg 16.3.618)
+function iPacken(s: State, p: Person, k: string, har: (q: string) => number): string | undefined {
   const b = brukAv(k).behov?.();
   if (!b) return har(k) >= 1 ? k : undefined;
   let bast: string | undefined;
-  for (const q of b.slag) if (har(q) >= 1 && (!bast || grundvarde(q) > grundvarde(bast))) bast = q;
+  for (const q of b.slag) if (har(q) >= 1 && (!bast || grundvarde(q) > grundvarde(bast)) && gar(s, p, b, q)) bast = q;
   return bast;
 }
 
@@ -90,7 +90,7 @@ export function gastVinst(s: State, r: VarldRad, folk: Person[], over: Map<numbe
   const lagg = (p: Person, v: number) => { gast += v / 2; by.set(p.id, (by.get(p.id) ?? 0) + v / 2); };
   const bytare = folk.filter(p => ansvarar(s, p)); // ett barn byter inte (steg 15.1.40)
   for (const p of bytare) for (const k of saknarNu(s, p)) {
-    const q = iPacken(k, x => (kvar[x] ?? 0) > 1e-9 ? 1 : 0);
+    const q = iPacken(s, p, k, x => (kvar[x] ?? 0) > 1e-9 ? 1 : 0);
     if (!q) continue;
     const del = Math.min(1, kvar[q]!); kvar[q]! -= del;
     lagg(p, slagVarde(k) * (DELA.saknar - DELA.over) * del);
@@ -150,7 +150,7 @@ marknadKrok.byt = (s, p, g) => {
   if (!ansvarar(s, p) || !g.gast) return undefined;
   const G = torgPart(s, g), P = personPart(s, p), varor = g.gast.varor ?? {};
   for (const k of saknarNu(s, p)) {
-    const sak = iPacken(k, q => varor[q] ?? 0);
+    const sak = iPacken(s, p, k, q => varor[q] ?? 0);
     if (!sak) continue;
     const r = brukAv(k), b = r.behov?.(), n = Math.min(Math.floor(varor[sak]), Math.max(1, Math.ceil(r.saknar(s, p, k) / (b ? perOf(b, sak) : 1) - 1e-9)));
     if (n >= 1 && bytaMed(s, P, G, [{ k: sak, n }], { minst: 1, fara: 0, typ: 'marknad', utom: b ? b.slag : [sak] }) > 0) { count(s, 'marknadGastSalt'); return 'byte'; }

@@ -21264,3 +21264,80 @@ SCENARIER.gavaater = {
     ];
   },
 };
+
+SCENARIER.matkop = {
+  text: 'Steg 16.3.618 (Behovsstegen, i fliken Människan): den som köper mat till sig själv köper mat hen äter. Affären, en granne och en gäst på marknaden har fläsk, som köparens tro förbjuder, och bröd: den hungriga köper brödet. Finns bara fläsk köper hen inget, och den utan tron köper det. Fläsket hen redan har räknas inte som mat. Det går fortfarande att köpa för den som säljer vidare: som betalning och för byn',
+  kor: () => {
+    type Sort = 'affar' | 'granne' | 'marknad';
+    const NEJ = 'svinkott', JA = 'brod';
+    // köparen k är hungrig och har silver. Den som säljer (sort) har varorna, och alla andra sover. tro: k:s tro förbjuder kött
+    const by = (sort: Sort, varor: string[], tro: boolean) => {
+      const { s, p, f, r, vux } = foretagBy(['affar'], 0), W = SIM.W, k = vux[0]!, sal = vux.find(q => q !== k && !SIM.familjOf(s, k.id).includes(q))!;
+      s.marknad = undefined; if (sort !== 'affar') s.foretag = [];
+      for (const q of SIM.living(s)) for (const m of [...SIM.FOOD, 'silver']) { const n = SIM.ownsAmount(s, q, m); if (n > 0) SIM.use(s, undefined, m, n, true, q.id); }
+      for (const m of SIM.FOOD) SIM.setAmount(s, m, 0);
+      SIM.laggIn(s, 'silver', 200, k.id); const rik = vux.find(q => q !== k && q !== sal)!; SIM.laggIn(s, 'torrkott', 400, rik.id); // en by med mat hos en som sover och inte säljer: ingen svält, som häver budet
+      for (const q of SIM.living(s)) { q.tro = undefined; q.partner = undefined; q.hunger = 1; q.bruk = undefined; q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; }
+      s.tron = [{ id: 1, grundare: p.id, gnamn: p.name, t: s.now, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(p.x), y: Math.floor(p.y), namn: 'Rösternas väg', bud: [{ id: 'matForbud', v: 'kott', t: s.now }] } as SIM.Tro];
+      if (tro) { k.tro = 1; k.troStyrka = 100; }
+      k.hunger = 0.1; k.task = undefined;
+      for (const [a, b] of [[k, sal], [sal, k], [k, p], [p, k]] as const) SIM.getRel(s, a, b).op = 20;
+      s.samlaGer = { mat: { v: 2000, h: 10 } };
+      let g: SIM.Person | undefined;
+      if (sort === 'affar') {
+        const d0 = r.tiles.find(t => !s.stationer!.some(q => Math.abs(q.x - t % W) < 3 && Math.abs(q.y - Math.floor(t / W)) < 2) && r.tiles.includes(t + 1))!, x = d0 % W, y = Math.floor(d0 / W);
+        s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x, y, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
+        varor.forEach((v, i) => s.stackar!.push({ x: x + i, y, k: v, n: 40, c: 1, ag: { [p.id]: 40 } }));
+        k.x = r.tiles[0]! % W + 0.5; k.y = Math.floor(r.tiles[0]! / W) + 0.5; f.pris = { affar: 0.3 };
+      } else if (sort === 'granne') {
+        for (const v of varor) SIM.laggIn(s, v, 60, sal.id);
+        sal.x = k.x + 1; sal.y = k.y; sal.task = undefined;
+      } else {
+        const m = SIM.bynsMitt(s), kl = SIM.klanerOf(s).filter(q => q.rad !== undefined && SIM.kantMot(s, q.id))[0]!; kl.inst = 40;
+        s.marknad = { x: m.x, y: m.y, t: s.now - SIM.HOUR, slut: s.now + 4 * SIM.HOUR, lust: {}, byten: 0 };
+        g = SIM.nyMarknadsgast(s, kl, s.marknad)!; g.x = m.x + 1; g.y = m.y; g.gast!.fas = 'pratar'; g.gast!.varor = Object.fromEntries(varor.map(v => [v, 5])); g.gast!.kop = {};
+        k.x = m.x; k.y = m.y;
+      }
+      SIM.changed(s); if (sort === 'affar') { p.task = undefined; SIM.foretagTimme(s); }
+      return { s, p, f, k, sal, g };
+    };
+    type By = ReturnType<typeof by>;
+    const har = ({ s, k }: By, m: string) => SIM.iHelaForradet(() => SIM.ownsAmount(s, k, m)) + (k.task?.act === 'bara' ? k.task.items?.[m] ?? 0 : 0); // med det hen bär hem från affären
+    // köparen väljer köpet själv (kopval) och gör det: vid disken, eller framme hos grannen eller gästen på marknaden
+    const kop = (sort: Sort, varor: string[], tro: boolean, f0: (b: By) => void = () => {}) => {
+      const b = by(sort, varor, tro), { s, p, f, k, sal, g } = b; f0(b);
+      const n0 = har(b, NEJ), j0 = har(b, JA), v = SIM.kopval(s, k, 'mat');
+      if (v?.kund) {
+        const o = SIM.stallIKo(s, k, v.kund); k.x = o.spot.x; k.y = o.spot.y; k.task = { act: 'koaDisk', phase: 'do', tx: k.x, ty: k.y, until: s.now + SIM.HOUR, carry: 0, why: '', ref: f.id } as SIM.Task;
+        p.task = { act: 'betjana', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: f.id } as SIM.Task; SIM.betjanaKlar(s, p, p.task);
+      } else if (g) { if (v?.marknad) for (let i = 0; i < 3; i++) SIM.marknadKrok.byt(s, k, g); // bytet på marknaden
+      } else if (v?.k) SIM.iHelaForradet(() => SIM.bytHosKlar(s, k, { act: 'bytHos', phase: 'do', tx: k.x, ty: k.y, until: s.now, carry: 0, why: '', ref: sal.id, tool: v.k } as SIM.Task));
+      return { nej: har(b, NEJ) - n0, ja: har(b, JA) - j0 };
+    };
+    const SORT: [Sort, string][] = [['affar', 'i affären'], ['granne', 'av grannen'], ['marknad', 'av gästen på marknaden']], ut: [string, boolean][] = [];
+    for (const [sort, namn] of SORT) {
+      const bada = kop(sort, [NEJ, JA], true), bara = kop(sort, [NEJ], true), utan = kop(sort, [NEJ], false), eget = kop(sort, [NEJ, JA], true, b => SIM.laggIn(b.s, NEJ, 60, b.k.id));
+      ut.push([`${namn} finns fläsk och bröd: den hungriga köper bröd (${bada.ja}) och inget fläsk (${bada.nej})`, bada.ja > 0 && bada.nej === 0]);
+      ut.push([`${namn} finns bara fläsk: hen köper inget (${bara.nej}), och den utan tron köper det (${utan.nej})`, bara.nej === 0 && utan.nej > 0]);
+      ut.push([`${namn}: den som redan har fläsk men inget hen äter köper bröd (${eget.ja})`, eget.ja > 0 && eget.nej === 0]);
+    }
+    // marknadsbesöket (marknadByt): gästens dyraste mat är den förbjudna, och lusten räknar bara maten köparen äter
+    const torg = (varor: string[], tro: boolean) => {
+      const b = by('marknad', varor, tro), { s, k, g } = b, r = s.varld!.rader!.find(q => q.nr === SIM.klanById(s, g!.gast!.klan)!.rad)!;
+      const vinst = SIM.iHelaForradet(() => SIM.gastVinst(s, r, [k], new Map(), Object.fromEntries(varor.map(v => [v, 1]))).gast);
+      SIM.marknadKrok.byt(s, k, g!);
+      return { vinst, nej: har(b, NEJ), ja: har(b, JA) };
+    };
+    const DYR = [NEJ, 'bar'], t1 = torg([NEJ], true), t2 = torg([NEJ], false), t3 = torg([NEJ, JA], true), t4 = (() => { const b = by('marknad', DYR, true); SIM.marknadKrok.byt(b.s, b.k, b.g!); return { nej: har(b, NEJ), bar: har(b, 'bar') }; })();
+    ut.push([`på marknaden byter hen inte till sig gästens fläsk (${t1.nej}) och väntar sig inget av det (${t1.vinst}); den utan tron gör det (${t2.nej}, ${t2.vinst.toFixed(1)})`, t1.nej === 0 && t1.vinst === 0 && t2.nej > 0 && t2.vinst > 0]);
+    ut.push([`har gästen också bröd eller bär byter hen till sig det (${t3.ja} bröd, ${t4.bar} bär), fast fläsket är värt mer än bären (${SIM.grundvarde(NEJ).toFixed(1)} mot ${SIM.grundvarde('bar').toFixed(1)})`, t3.ja > 0 && t3.nej === 0 && t4.bar > 0 && t4.nej === 0 && SIM.grundvarde(NEJ) > SIM.grundvarde('bar')]);
+    // att sälja vidare: hen tar emot fläsk som betalning, och köper det av grannen för byn, som saknar mat
+    const b1 = by('granne', [NEJ], true), over = SIM.nyttaAv(b1.s, b1.k, NEJ).en(0);
+    SIM.laggIn(b1.s, 'skinn', 6, b1.k.id);
+    const betalt = SIM.iHelaForradet(() => SIM.bytaMed(b1.s, SIM.personPart(b1.s, b1.sal), SIM.personPart(b1.s, b1.k), [{ k: 'skinn', n: 2 }], { minst: 1, fara: 0, typ: 'prov', utom: SIM.SAK_LIST.filter(m => m !== NEJ), behov: SIM.DELA.saknar })), fick = har(b1, NEJ);
+    const b2 = by('granne', [NEJ], true); SIM.setAmount(b2.s, 'silver', 0); SIM.put(b2.s, 'silver', 100);
+    const forByn = SIM.iHelaForradet(() => SIM.bytaMed(b2.s, SIM.bynPart(b2.s, b2.k.x, b2.k.y, b2.k), SIM.personPart(b2.s, b2.sal), [{ k: NEJ, n: 5 }], { behov: SIM.DELA.saknar, minst: 1, fara: 0, typ: 'prov', utom: [NEJ] }));
+    ut.push([`för den som säljer vidare är fläsket värt som överflöd (${over}): hen tar det som betalning (${fick}) och köper det för byn (${forByn})`, over === SIM.DELA.over && betalt > 0 && fick > 0 && forByn > 0]);
+    return ut;
+  },
+};

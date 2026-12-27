@@ -294,6 +294,10 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt (gåvor och byten av den maten), och där någon hungrig bara har familjens mat eller fryser med bara familjens ved: hen saknar den inte längre i `BRUK` och byter inte till sig mer. Inget sparat fält ändras.
 
+## Steg 16.3.618 Den som köper mat till sig själv köper mat hen äter (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt: köpen i affären, av grannen, på marknaden och av handlaren, och bytena, värderar maten hen inte äter som överflöd, och hen köper mat också när hen bara har sådan. Hur mycket en grannby vinner på marknaden räknar inte heller med den. Inget sparat fält ändras.
+
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
 - Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.

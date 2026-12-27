@@ -202,8 +202,8 @@ const BEHOV = () => behovLista ??= [MAT, VED];
 // det p själv har och får ta för behovet (farTaSjalv i lager.ts: samma fråga som hämtningen, ätandet och elden ställer), och det i budgetens matdelar som hen får äta ur
 // (Maten genom budgeten, steg 16.3.579)
 export const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
-// p använder slaget k för behovet (Behov.gar): samma fråga om det p har, det p ber om, byter till sig och får (steg 16.3.615)
-const gar = (s: State, p: Person, b: Behov, k: string) => !b.gar || b.gar(s, p, k);
+// p använder slaget k för behovet (Behov.gar): samma fråga om det p har, det p ber om, byter till sig, får (steg 16.3.615) och köper (steg 16.3.618)
+export const gar = (s: State, p: Person, b: Behov, k: string) => !b.gar || b.gar(s, p, k);
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
 // utan familjens: det p har innan hen tar av familjen
 function hasFor(s: State, p: Person, b: Behov, utan?: 'familjen') {
@@ -1084,7 +1084,8 @@ const behalls = (s: State, p: Person, b: Behov) => b.id === 'mat' ? Math.max(b.k
 export function nyttaAv(s: State, p: Person, k: string): StyckVarde {
   const r = brukAv(k), b = r.behov?.();
   if (b) {
-    const own = ownFor(s, p, b), per = perOf(b, k), behover = b.behover(s, p), vill = behalls(s, p, b), nod = behover ? DELA.saknar * (1 + b.fara(s, p)) : 0;
+    if (!gar(s, p, b, k)) return { id: k, per: 1, en: () => DELA.over }; // maten p inte äter fyller inget behov: en vara som andra kan ha bruk för (steg 16.3.618)
+    const own = ownFor(s, p, b, p), per = perOf(b, k), behover = b.behover(s, p), vill = behalls(s, p, b), nod = behover ? DELA.saknar * (1 + b.fara(s, p)) : 0;
     return { id: b.id, per, en: (n, andra = 0) => { const har = own + n * per + andra; return behover && har < b.minst ? nod : har < vill - 1e-9 ? 1 : DELA.over; } };
   }
   const saknar = r.saknar(s, p, k), id = isTool(k) ? `grupp:${gruppOf(k)}` : k;
