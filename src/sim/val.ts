@@ -32,7 +32,7 @@ import { LARMHOT, ROLLACT } from './roller';
 import { bjornjaktFonster, bjornjaktVal } from './bjorn';
 import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
-import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
+import { brandHetta, brandKrok, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, rivalFlit } from './ekonomi';
 import { iNaturen, ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
@@ -949,6 +949,9 @@ const varuVikt = (s: State, ag: number, B: typeof MAT) => { if (!s.foretag?.leng
 // vikten på raderna egenMat och egenVed: det egna behovet eller det som fattas av varorna, det största (samma sak fyller båda), gånger
 // den del som blir ens egen. I arbetet åt ett företag bara varorna (steg 16.3.440)
 const egetBehov = (c: Ctx, B: typeof MAT, eget: number) => { const salj = varuVikt(c.s, agareFor(c.p), B), e = tjanstNu(c.p) ? 0 : eget; return { vikt: Math.max(salj, e) * egenDel(c.s, c.p), salj: salj > e }; };
+// skyddar p sig redan mot det hot som valet tar före branden (raden skydd)? Då avbryter elden inte (soker i brand.ts): hen hade valt samma
+// sak igen, om och om igen. Den som sover eller arbetar avbryts som annars och väljer sedan
+brandKrok.skyddForst = (s, p) => !!p.task?.hot && !hotVags(s, p) && skyddMot(s, p) === p.task.hot;
 export const ARBETEN: readonly Arbete[] = [
   // 1 Fara: vargar är nära (steg 3.7.15), en tornado kommer (steg 3.8.4), det brinner (steg 3.8.5) eller vattnet stiger (steg 3.8.7)
   // den som brinner släcker sig själv först, och de som står nära hjälper hen före allt annat (steg 6.4.16)

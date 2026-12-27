@@ -1791,6 +1791,36 @@ SCENARIER.fangebrand = {
   },
 };
 
+SCENARIER.gomeld = {
+  env: { BALANS: 'rovare.kampeFran=-9' }, // den vuxna som sover är säkert en som vill försvara byn
+  text: 'Steg 3.8.5: brinner det nära medan rövare kommer gäller samma ordning när elden avbryter som när hen väljer. Den som gömmer sig för rövarna i huset sitter kvar och väljer inte om gång på gång, och utan rövare avbryter elden den som arbetar, så att hen släcker eller går undan',
+  kor: () => {
+    // en by med ett hus, och en eld d rutor från p som brinner hela tiden. Med rövare vet p om dem och om elden
+    const lage = (barn: boolean, rovare: boolean, d: number, sover = false) => {
+      const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60);
+      const p = barn ? nyInvanare(s, 'k', 2) : SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, rum = SIM.gridOf(s).rooms.find(r => r.hus === SIM.housesOf(s)[0]!.id)!, i = rum.tiles[0]!;
+      p.x = i % SIM.W + 0.5; p.y = Math.floor(i / SIM.W) + 0.5; for (const q of SIM.living(s)) Object.assign(q, { hunger: 1, rest: 1, toa: 1, social: 1, warm: 1, torst: 1 });
+      if (rovare) { SIM.rovarnaKommer(s, 6, true); for (const id of s.rovare!.folk) { const r = SIM.gastAv(s, id)!; r.x = p.x + 25; r.y = p.y; } }
+      const larm = () => {
+        const eld = Math.floor(p.y) * SIM.W + Math.floor(p.x) + d; // elden är lika nära var i huset hen än gömmer sig
+        s.brand = { t: s.now, x: eld % SIM.W, y: Math.floor(eld / SIM.W), kalla: 'gnista', r: [[eld, s.now, s.now + SIM.HOUR, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0, hot: 1 } as unknown as SIM.State['brand'];
+        p.larm = { ...p.larm, brand: { t: s.now, vad: 'brand', storlek: 1, led: 0 }, ...(rovare ? { rovare: { t: s.now, vad: 'rovare', storlek: 6, led: 0, om: [s.rovare!.id] } } : {}) };
+      };
+      p.task = sover ? { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '', dark: !SIM.isLight(s.now) } as SIM.Task : undefined; const uppgift = () => p.task as SIM.Task | undefined, sedda = new Set<SIM.Task>(), n: Record<string, number> = {}, slut = s.now + 10 * SIM.MIN;
+      while (s.now < slut && SIM.alive(p) && (!rovare || s.rovare)) { larm(); SIM.step(s, 1); const u = uppgift(); if (u && !sedda.has(u)) { sedda.add(u); n[u.act] = (n[u.act] ?? 0) + 1; } }
+      return n;
+    };
+    const visa = (n: Record<string, number>) => Object.entries(n).map(([k, x]) => `${k} ${x}`).join(', ') || 'inget', antal = (n: Record<string, number>) => Object.values(n).reduce((a, x) => a + x, 0);
+    const gomd = lage(true, true, 1), barnet = lage(true, false, 1), vuxen = lage(false, false, 4), sovande = lage(false, true, 1, true);
+    return [
+      [`barnet som gömmer sig för rövarna medan det brinner nära väljer högst fem gånger på tio minuter (${visa(gomd)})`, (gomd.gomma ?? 0) > 0 && antal(gomd) <= 5],
+      [`utan rövare går barnet undan från elden (${visa(barnet)})`, (barnet.flyEld ?? 0) > 0],
+      [`utan rövare släcker den vuxna (${visa(vuxen)})`, (vuxen.slacka ?? 0) > 0],
+      [`den som sover i huset när rövarna kommer väcks genast av elden bredvid (${visa(sovande)})`, antal(sovande) > 0 && !sovande.sova],
+    ];
+  },
+};
+
 SCENARIER.fangkruka = {
   env: { BALANS: 'fangelse.bryt=100' }, // fången bryter sig inte ut: rymningen prövas i rovarrymmer och fangelse
   lang: true,
