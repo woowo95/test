@@ -20753,3 +20753,32 @@ SCENARIER.hungerfamilj = {
     ];
   },
 };
+
+// maten i en by med 200 dygns rum i lagret: byns egen (byns) och en rik familjs (rik), i dygn av hela byns förbrukning, och andelen byn delar
+SCENARIER.jagtak = {
+  text: 'Steg 16.3.593: lyxtaket för maten och veden räknas per jag, som bufferten (Förråden, i fliken Människan). När en rik familjs mat fyller förrådet över taket vill byn ändå ha in sin egen mat, och går ut efter den, tills byn har sin del av taket; den rika familjens mat bärs inte in över familjens del. Har byn själv nått taket går ingen, och är allt byns blir taket som förut. Veden räknas likadant, och valet och inbärningen får samma svar',
+  kor: () => {
+    const ut: Koll[] = [];
+    for (const [r, k, sak] of [['mat', 'torrkott', 'maten'], ['ved', 'ved', 'veden']] as const) {
+      const lage = (byns: number, rik: number, andel: number) => {
+        const s = SIM.createState(6, START); klockan(s, 11); tandEld(s); setMat(s, {}); SIM.setAmount(s, 'ved', 0); SIM.setAmount(s, 'grenar', 0); SIM.setAmount(s, 'torv', 0);
+        const z = SIM.zonesOf(s)[0]!; z.w = 6; z.h = 5; SIM.touch(s); SIM.changed(s);
+        Object.defineProperty(s, 'delning', { get: () => ({ andel }), set: () => undefined, enumerable: true, configurable: true });
+        const v = vuxna(s), agare = v[0]!, andra = v.find(q => !SIM.isFamily(agare, q))!, tak = SIM.lyxtak(s, r), en = () => SIM.FORRADSMAL[r].perDygn(s), n = (d: number) => Math.ceil(d * tak * en() / (SIM.FORRADSMAL[r].behov().per?.[k] ?? 1));
+        if (byns) SIM.put(s, k, n(byns)); if (rik) SIM.put(s, k, n(rik), { [agare.id]: n(rik) }); SIM.changed(s); s.arbBehov = undefined; SIM.arbetsTimme(s);
+        const rum = (vems: SIM.Vems) => SIM.jagRum(s, r, vems), by = SIM.villHaIn(s, k, SIM.BYNS), egen = SIM.villHaIn(s, k, { by: false, ids: [agare.id] });
+        // samma fråga som valet ställer och som den som bär in ställer: rummet är noll precis när saken inte bärs in
+        const lika = [SIM.BYNS, { by: false, ids: [agare.id] }, SIM.vemsTur(s, andra)].every(w => rum(w) > 0 === SIM.villHaIn(s, k, w));
+        return { by, egen, lika, rum: rum(SIM.BYNS), nu: SIM.FORRADSMAL[r].nu(s), tak: SIM.lyxtak(s, r) };
+      };
+      const rik = lage(0.1, 3, 1), full = lage(1.2, 3, 1), bara = lage(0.5, 0, 1), delad = lage(0.05, 3, 0.5), delFull = lage(0.7, 3, 0.5);
+      const f = (q: typeof rik) => `${q.nu.toFixed(1)} dygn mot taket ${q.tak.toFixed(1)}, rum för byns ${q.rum.toFixed(1)}`;
+      ut.push([`${sak}: en rik familj äger det mesta (${f(rik)}). Byns egen bärs in (${rik.by}), familjens inte (${rik.egen})`, rik.nu > rik.tak && rik.by && !rik.egen && rik.rum <= rik.tak]);
+      ut.push([`${sak}: har byn själv nått taket bärs ingen in (${f(full)}: ${full.by})`, !full.by && !full.egen]);
+      ut.push([`${sak}: är allt byns är rummet det som fattas upp till taket (${f(bara)})`, Math.abs(bara.rum - (bara.tak - bara.nu)) < 1e-9 && bara.by]);
+      ut.push([`${sak}: delar byn hälften är dess del av taket hälften (en tjugondel av taket: rum ${delad.rum.toFixed(1)}, sju tiondelar: ${delFull.rum.toFixed(1)})`, delad.by && !delFull.by && !delad.egen]);
+      ut.push([`${sak}: valet och inbärningen får samma svar`, [rik, full, bara, delad, delFull].every(q => q.lika)]);
+    }
+    return ut;
+  },
+};

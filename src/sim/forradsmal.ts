@@ -413,21 +413,48 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
     jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
   }));
 }
+// vems något är när förrådet frågas om det vill ha det: byns (by), och de personer som äger resten
+export interface Vems { by: boolean; ids: readonly number[] }
+export const BYNS: Vems = { by: true, ids: [] };
+export const vemsAv = (n: number, ag?: Record<number, number>): Vems => {
+  if (!ag) return BYNS;
+  const ids = Object.keys(ag).map(Number).filter(o => o > 0 && ag[o]! > 1e-9);
+  return { by: n - ids.reduce((a, o) => a + ag[o]!, 0) > 1e-9, ids };
+};
+// det p skaffar: byn får den del den delar (delning.ts), och p resten
+export const vemsTur = (s: State, p: Person): Vems => { const a = s.delning?.andel ?? 1; return { by: a > 0, ids: a < 1 ? [p.id] : [] }; };
+// Rummet kvar för maten eller veden för dem det gäller, i dygn av hela byns förbrukning. Bufferten och lyxmålet räknas per jag (Förråden, steg
+// 6.2.20): byn har sin del (andelen den delar) för det byn äger, som matTal, och familjen resten för det den äger. Under sin buffert vill var och
+// en ha in mer, vad de andra än har. Mot lyxmålet fyller de samma lagerplatser, så där gäller också platsen som är kvar när allt räknas. Det
+// största rummet gäller, och är hela förrådet under taket får allt plats, vems det än är. Äger byn allt är det lyxtaket minus det som finns.
+// Valet (fyllmatt i val.ts) och inbärningen (villHaIn, lager.ts) frågar båda här
+export function jagRum(s: State, r: Resurs, vems: Vems, extra = 0) {
+  return iHelaForradet(() => {
+    const R: Forradsmal = FORRADSMAL[r], nu = R.nu(s), a = s.delning?.andel ?? 1, buf = buffert(s, r, extra), kvar = platsDygn(s, r) - nu;
+    // jagets dygn på samma skala som hela byns: det den äger delat på dess del
+    const rum = (dygn: number) => Math.max(buf - dygn, Math.min(R.matt * buf - dygn, kvar));
+    let ut = lyxtak(s, r, extra) - nu;
+    if (vems.by && a > 0) ut = Math.max(ut, rum(nu * R.bynsAndel(s) / a));
+    if (a < 1) for (const id of vems.ids) { const f = familjOf(s, id); ut = Math.max(ut, rum(R.famDygn(s, f) / (1 - a)) * f.length / Math.max(1, living(s).length)); }
+    return ut;
+  });
+}
 // är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Ett material har sitt eget tak (materialTak, också
 // grenarna, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det som saknar förrådsmål har inget tak. Samma fråga
 // för alla saker. Det som är över taket bärs inte in och räknas inte till förrådet, utom materialet som också är en resurs: grenarna är
 // bränsle och bärs in över sitt eget tak så länge veden är under sitt (villHaIn, steg 16.3.480)
-export function overTaket(s: State, k: string) {
+// vems: de det gäller (jagRum). Maten och veden räknas per jag, så att en rik familjs mat inte stänger förrådet för byn (steg 6.2.20)
+export function overTaket(s: State, k: string, vems: Vems = BYNS) {
   if (k in MATERIALMAL) return overTak(s, k as Materialslag);
-  if (bransleOf(k) > 0) return woodDays(s) >= lyxtak(s, 'ved'); // bränslet som inte är tändmaterial (ved och torv, steg 16.3.122)
-  if (isFood(k)) return foodDaysAll(s) >= lyxtak(s, 'mat');
+  if (bransleOf(k) > 0) return jagRum(s, 'ved', vems) <= 0; // bränslet som inte är tändmaterial (ved och torv, steg 16.3.122)
+  if (isFood(k)) return jagRum(s, 'mat', vems) <= 0;
   return false;
 }
 // resursen (maten eller veden) som slaget k är: grenarna är ett material, och bränsle
 export const resursAv = (k: string) => (Object.keys(FORRADSMAL) as Resurs[]).find(r => FORRADSMAL[r].behov().slag.includes(k));
 // bärs k in i förrådet och läggs där det räknas (steg 16.3.480)? Det som är under sitt tak, och materialet som också är en resurs så
 // länge resursen är under sitt lyxtak: grenarna som ligger ute är ved byn går efter
-export const villHaIn = (s: State, k: string) => { if (!overTaket(s, k)) return true; const r = k in MATERIALMAL ? resursAv(k) : undefined; return !!r && FORRADSMAL[r].nu(s) < lyxtak(s, r); };
+export const villHaIn = (s: State, k: string, vems: Vems = BYNS) => { if (!overTaket(s, k, vems)) return true; const r = k in MATERIALMAL ? resursAv(k) : undefined; return !!r && jagRum(s, r, vems) > 0; };
 // är materialet under bufferten (ett behov), eller vid eller över taket (ingen plockar det)? Det man bär räknas med
 // så många av slaget k byn vill ha i förrådet (steg 10.2.12): bufferten ur förbrukningen, i hela saker
 export const villHaAv = (s: State, k: Materialslag) => Math.ceil(materialBuffert(s, k) - 1e-9);

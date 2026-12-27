@@ -161,7 +161,7 @@ import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { startStation, tillbehorDef, baraFramme, baraKlar, isarKlar, slappStation, stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
-import { fangKrokForrad, fattasAv, forbrukTimme, forradAv, materialBuffert, materialTak, ostKrok, overTaket, tandBuffert, tandSlag, underBuffert, villHaAv } from './forradsmal';
+import { fangKrokForrad, fattasAv, forbrukTimme, forradAv, materialBuffert, materialTak, ostKrok, overTaket, vemsTur, tandBuffert, tandSlag, underBuffert, villHaAv } from './forradsmal';
 import { notis } from './notiser';
 import { kokadI, stepKrukor } from './kruka';
 import { ar_vatska, karRymmer, fyllLampa, fyllVatska, karSomBlirLedig, krukSaknas, krukSlag, ledigFor, taVatskaFran, teFaktor, vatskaAv, type VatskaId } from './vatskor';
@@ -1327,7 +1327,7 @@ function hemMedLast(s: State, p: Person, tk: Task) {
 function passetKlart(s: State, p: Person, tk: Task) {
   const r = tk.res;
   // mellan bördorna frågas förrådet igen: turen är klar när tändmaterialet räcker, när det turen hämtar nått sitt tak, eller när ingen full börda till får plats (turenKlar, steg 16.3.585), också om passet har tid kvar
-  const racker = tk.tandmat ? !tinderShort(s) : tk.at === undefined && (!!tk.hamtar && overTaket(s, tk.hamtar) || turenKlar(s, p, tk)); // byns tak gäller inte det som hämtas åt ett företag (tk.at)
+  const racker = tk.tandmat ? !tinderShort(s) : tk.at === undefined && (!!tk.hamtar && overTaket(s, tk.hamtar, vemsTur(s, p)) || turenKlar(s, p, tk)); // byns tak gäller inte det som hämtas åt ett företag (tk.at)
   if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now) && !racker) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
   else p.task = undefined;
 }

@@ -33,7 +33,7 @@ import { bjornjaktFonster, bjornjaktVal } from './bjorn';
 import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
 import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
-import { foodDays, foodDaysAll, rivalFlit } from './ekonomi';
+import { foodDays, rivalFlit } from './ekonomi';
 import { iNaturen, ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, VED, woodDays, brinnerNara } from './eld';
@@ -68,7 +68,7 @@ import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from '.
 const lekText = (s: State) => snoPaMarken(s) > 0 ? 'Är barn och leker i snön' : 'Är barn och leker';
 import { samlingKrok } from './kallelse';
 import { varselSamla } from './motgang';
-import { varuBrist, foretagBrist, FORRAD, FORRADSMAL, TROSKEL, buffert, paVagDygn, lyxtak, platsNu, resursAv, materialTimme, eldReserv, villHaAv } from './forradsmal';
+import { varuBrist, foretagBrist, FORRAD, FORRADSMAL, TROSKEL, buffert, paVagDygn, lyxtak, platsNu, jagRum, vemsTur, resursAv, materialTimme, eldReserv, villHaAv } from './forradsmal';
 import { stallaVal, stallaTid } from './affar';
 import { behovAv, saknarNu } from './behov';
 import { anstVilja, betjanVal, erbjudandet, stallIKo, KASSA, type Erbjudande } from './kassa';
@@ -866,8 +866,8 @@ export const FORBATTRA: readonly ForbRad[] = [
   // förråden mot taket: behovet över bufferten (dag: wBy och wWood sjunker mot taket) gånger lusten för det bästa arbetet
   { id: 'fyllaMat', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'mat' ? d.best : d.rad.mat.act, M = FORRADSMAL.mat;
-    // mot taket räknas också maten som inte håller (foodDaysAll): så räknar taket, medan bufferten bara räknar det som håller
-    const b = buffert(c.s, 'mat'), alla = foodDaysAll(c.s) + pavagDygn(c.s, c.p, 'mat'), w = alla > b ? Math.min(d.wFood, mjuktTak(alla, b, lyxtak(c.s, 'mat'), M.min, M.minMatt)) : d.wFood; // matens vikt (steg 15.1.211)
+    // mot taket räknas också maten som inte håller (foodDaysAll), per jag (jagRum): så räknar taket, medan bufferten bara räknar det som håller
+    const b = buffert(c.s, 'mat'), tak = lyxtak(c.s, 'mat'), alla = tak - jagRum(c.s, 'mat', vemsTur(c.s, c.p)) + pavagDygn(c.s, c.p, 'mat'), w = alla > b ? Math.min(d.wFood, mjuktTak(alla, b, tak, M.min, M.minMatt)) : d.wFood; // matens vikt (steg 15.1.211)
     return { sc: w * d.rad.mat.sc / VAL.forbLust * turVikt(c, { act }), gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${rackerTid(d.fd)}`, { fyller: true }) };
   } },
   { id: 'fyllaVed', fylla: true, kand: (c, d) => {
@@ -1809,7 +1809,7 @@ interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: numb
 // så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
 // några bördor till behöver ingen räkna
-const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number) => { const h = platsHemma(s, k, vag / en + 1000, (s.delning?.andel ?? 1) > 0 ? [] : familjOf(s, p.id)); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, lyxtak(s, r) - FORRADSMAL[r].nu(s))); };
+const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + 1000, v.by ? [] : familjOf(s, p.id), v); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {
   const k = t.hamtar, ut: Fyllmatt[] = [];
   if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
@@ -1824,7 +1824,7 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
     if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna)) + at });
     return ut;
   }
-  ut.push({ ...matt, tak: Math.min(lyxtak(s, r, anar(s, p)), platsNu(s, r)) });
+  ut.push({ ...matt, tak: Math.min(nu + jagRum(s, r, vemsTur(s, p), anar(s, p)), platsNu(s, r)) }); // upp till taket per jag (jagRum)
   return ut;
 }
 // så fullt räknar den som väljer turen med att förrådet blir, med det de andra har på väg in (fyller i uppgiften). Avrundat uppåt, för
@@ -1887,9 +1887,10 @@ export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: numbe
   const nod = b * (R.egenFull ?? 1), jag = R.jagDygn(s, p), wJag = jag < nod ? FORRAD.behovTomt - jag / nod * (FORRAD.behovTomt - R.min) : 0;
   const wFam = fam < malFam ? under(fam, malFam) : 0;
   // den egna vikten: personens eller familjens, den största, och dygnen den räknas med
-  // och hur tomt förrådet är, byns och det egna: 1 när inget finns kvar, 0 vid bufferten
+  // och hur tomt förrådet är, hela byns och det egna: 1 när inget finns kvar, 0 vid bufferten. Nöden (nodVikt) är att byn är utan mat, inte att
+  // familjerna äger den: byns eget behov av den (wBy) är som förut, men då räknas det vad en timme ger
   const tomt = (x: number, mal: number) => x < mal ? clamp(1 - x / mal, 0, 1) : 0;
-  return { delas, by, harBy, malBy, takBy, wBy, tomBy: tomt(by, malBy), fam, wFam, jag, wJag, wEgen: Math.max(wJag, wFam), egen: wJag >= wFam ? jag : fam, tomEgen: wJag >= wFam ? tomt(jag, nod) : tomt(fam, malFam) };
+  return { delas, by, harBy, malBy, takBy, wBy, tomBy: tomt(dygn, b), fam, wFam, jag, wJag, wEgen: Math.max(wJag, wFam), egen: wJag >= wFam ? jag : fam, tomEgen: wJag >= wFam ? tomt(jag, nod) : tomt(fam, malFam) };
 }
 // hur mycket mer maten väger när en timme ger lite (steg 16.3.581): ger = det en timme i det bästa matarbetet ger mot en rik trakt (1), tom =
 // hur tomt förrådet är. Vid bufferten räknas hela skillnaden: ger en timme lite kan maten vänta. Den som inget har måste äta ändå, så ju
