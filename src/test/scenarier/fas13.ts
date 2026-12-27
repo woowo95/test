@@ -1370,15 +1370,27 @@ SCENARIER.raddarader = {
 
 // steg 13.8.4: det mjuka taket utan undantag
 SCENARIER.mjukttak = {
-  text: 'Steg 13.8.4: det mjuka taket utan undantag. Bufferten för maten räcker 4 dygn och för veden 3, taket är dubbelt så stort, grenar och hö hämtas allt mer sällan över taket men inte aldrig, grenarna från en stam bärs hem allt mer sällan ju mer byn har, sten och lera har ingen buffert utan hämtas till ett projekt, och ingen rad skickar alla till maten vid svält',
+  text: 'Steg 13.8.4: det mjuka taket utan undantag. Bufferten för maten räcker 4 dygn och för veden 3, taket är dubbelt så stort, grenar och hö hämtas allt mer sällan ju närmare taket byn är och inte alls vid taket, grenarna från en stam bärs hem allt mer sällan ju mer byn har, sten och lera har ingen buffert utan hämtas till ett projekt, och ingen rad skickar alla till maten vid svält',
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setFood(s, 30); SIM.setAmount(s, 'ved', 300);
     const p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
     const bm = SIM.onskatDygn('mat', 0), bv = SIM.onskatDygn('ved', 0), tm = SIM.lyxtak(s, 'mat') / SIM.buffert(s, 'mat'), tv = SIM.lyxtak(s, 'ved') / SIM.buffert(s, 'ved');
-    // grenarna över taket: poängen på Förbättra sjunker men blir aldrig noll
+    // grenarna från bufferten till taket: poängen på Förbättra sjunker mjukt, och vid taket är turen värd noll (Förråden, steg 16.3.585). Grenarna är
+    // också bränsle: är veden över sitt tak är turen värd noll så snart grenarna har sin egen buffert. Snittet av 8 frågor, för varje har sitt brus
     const tak = SIM.materialTak(s, 'grenar');
-    const fylla = (n: number) => { SIM.setAmount(s, 'grenar', n); return SIM.forbattraKandidater(s, p).find(k => k.id === 'fylla_grenar')?.sc ?? 0; };
-    const g = [0.5, 1, 2, 4].map(f => fylla(Math.ceil(tak * f)));
+    const fylla = (ved: number, del: number) => {
+      SIM.setAmount(s, 'ved', ved); SIM.setAmount(s, 'grenar', Math.ceil(tak * del)); let n = 0;
+      for (let i = 0; i < 8; i++) n += SIM.forbattraKandidater(s, p).find(k => k.id === 'fylla_grenar')!.sc / 8;
+      return n;
+    };
+    const bufDel = SIM.materialBuffert(s, 'grenar') / tak, under = [bufDel * 0.5, (1 + bufDel) / 2, 0.9].map(d => fylla(10, d)), over = [1, 2, 4].map(d => fylla(10, d)), mycketVed = [bufDel * 0.5, (1 + bufDel) / 2].map(d => fylla(300, d));
+    SIM.setAmount(s, 'ved', 300);
+    const hoTak = SIM.materialTak(s, 'torrgras'), hoBuf = SIM.materialBuffert(s, 'torrgras') / hoTak, ho = [hoBuf * 0.5, (1 + hoBuf) / 2, 0.9, 1, 2].map(d => {
+      SIM.setAmount(s, 'torrgras', Math.ceil(hoTak * d)); let n = 0;
+      for (let i = 0; i < 8; i++) n += SIM.forbattraKandidater(s, p).find(k => k.id === 'fylla_torrgras')!.sc / 8;
+      return n;
+    });
+    const mjukt = (x: number[]) => x[1]! < 0.7 * x[0]! && x[2]! < 0.7 * x[1]! && x[2]! > 0; // tydligt mindre för varje steg, mer än bruset
     // grenarna från en stam
     const t = { act: 'hugga', phase: 'do', tx: 0, ty: 0, until: s.now, carry: 0, why: '' } as unknown as SIM.Task;
     const med = [1, 2, 4].map(f => { SIM.setAmount(s, 'grenar', Math.ceil(tak * f)); return SIM.grenarMed(s, t); });
@@ -1390,7 +1402,9 @@ SCENARIER.mjukttak = {
     const fara = SIM.ARBETEN.some(a => a.id === 'fara');
     return [
       [`utan påbud räcker bufferten för maten ${bm} dygn och för veden ${bv} (år i spelet), och taken är ${tm} och ${tv} gånger bufferten`, bm === 4 && bv === 3 && Math.abs(tm - 2) < 1e-9 && Math.abs(tv - 2) < 1e-9],
-      [`grenarna hämtas allt mer sällan över taket men inte aldrig (poäng vid halva, hela, dubbla och fyrdubbla taket: ${g.map(x => x.toFixed(3)).join(', ')})`, g[0] >= g[1] && g[1] > g[2] && g[2] > g[3] && g[3] > 0],
+      [`grenarna hämtas allt mer sällan ju närmare taket byn är (poäng vid halva bufferten, mitt emellan och nio tiondelar av taket: ${under.map(x => x.toFixed(3)).join(', ')}), och vid taket och över det är turen värd noll (${over.map(x => x.toFixed(3)).join(', ')})`, mjukt(under) && over.every(x => x === 0)],
+      [`höet likadant (${ho.map(x => x.toFixed(3)).join(', ')})`, mjukt(ho) && ho[3] === 0 && ho[4] === 0],
+      [`med mycket ved hämtas grenar bara till sin egen buffert (${mycketVed.map(x => x.toFixed(3)).join(', ')})`, mycketVed[0]! > 0 && mycketVed[1] === 0],
       [`grenarna från en stam följer med allt mer sällan (vid taket, dubbla och fyrdubbla: ${med.map(x => x.toFixed(2)).join(', ')})`, med[0] === 1 && med[1] < 1 && med[2] < med[1] && med[2] > 0],
       [`sten och lera har ingen buffert av förbrukningen (${sten}, ${lera}), grenarna har (${gren}), och stenen till ett projekt hämtas (${stenProjekt})`, sten < 50 && lera < 50 && gren === 50 && stenProjekt >= 7],
       ['ingen rad skickar alla vuxna till maten och veden vid svält och kyla', !fara],

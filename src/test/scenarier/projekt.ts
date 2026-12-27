@@ -153,7 +153,7 @@ SCENARIER.fullaforrad = {
   // byn delar all mat hela provet (steg 15.2.10): andelen räknas om varje timme ur rikedomen (delning.ts), och en by som kan alla
   // tekniker är så rik att den bara delar en åttondel. Då är byns buffert en åttondel av hela och familjerna fyller sin egen
   env: { BALANS: 'delning.rik=1000000000' },
-  text: 'Förråden till taket (steg 6.2.15, mjukt tak i steg 10.2.4): på Förbättra fylls förråden mellan bufferten och taket i FORRADSMAL, och över taket allt mer sällan; en by med fulla förråd arbetar vidare mot nästa teknik. I en by som kan alla tekniker och inte saknar något projekt (projektens brist sätts till noll under provet, och vedens buffert halveras och taket sänks till bufferten, så att det ryms i lagret, alla har en sovplats under tak och byn delar all mat) fyller ingen på maten eller veden under en arbetsdag (8 timmar) när förråden nått taken, ingen samlar grenar eller hö över taket, och de vuxna får fritid. I samma by vars förråd bara når bufferten fylls de',
+  text: 'Förråden till taket (steg 6.2.15, mjukt tak i steg 10.2.4): på Förbättra fylls förråden mellan bufferten och taket i FORRADSMAL, allt mer sällan ju närmare taket, och inte alls vid det; en by med fulla förråd arbetar vidare mot nästa teknik. I en by som kan alla tekniker och inte saknar något projekt (projektens brist sätts till noll under provet, och vedens buffert halveras och taket sänks till bufferten, så att det ryms i lagret, alla har en sovplats under tak och byn delar all mat) fyller ingen på maten eller veden under en arbetsdag (8 timmar) när förråden nått taken, ingen samlar grenar eller hö över taket, och de vuxna får fritid. I samma by vars förråd bara når bufferten fylls de',
   lang: true,
   kor: () => {
     const brist = PROJEKT_LIST.map(k => PROJEKT[k].brist), egen = PROJEKT_LIST.map(k => PROJEKT[k].egen), ved = SIM.FORRADSMAL.ved as { matt: number; dygn: number }, vedMatt = ved.matt, vedDygn = ved.dygn;
@@ -204,19 +204,22 @@ SCENARIER.fullaforrad = {
       const nasta = SIM.TEKNIK.find(x => { const sp = { ...en.tek }; for (const q of tek.people) if (q.tek) delete q.tek[x.id]; const ok = !!SIM.tekArbete(tek, en, a => SIM.WORK.includes(a)); if (!ok) for (const q of tek.people) q.tek = { ...(q.tek ?? {}), [x.id]: sp[x.id] ?? 1 }; return ok; });
       oppen ??= nasta; if (nasta) { const sett = new WeakSet<object>(); kor(tek, 8, v => { for (const q of living(v)) if (vuxen(q, v) && q.task && !sett.has(q.task)) { sett.add(q.task); if (/Kanske kommer/.test(q.task.why ?? '') || q.task.act === 'forsok') tekUpp++; } }); }
       }
-      // grenarna och höet mot taket (steg 13.8.4): samma mjuka kurva som maten och veden, så över taket väljs turen allt mer
-      // sällan men slutar inte tvärt. Poängen för raden fylla_grenar vid bufferten, taket och dubbla taket, medel av 200 dragningar av bruset
-      const tak = fyll(true), tq = living(tak).find(q => vuxen(q, tak))!;
-      const fyllPoang = (n: number) => { setItems(tak, { grenar: Math.ceil(n) }); let sum = 0; for (let i = 0; i < 200; i++) sum += SIM.forbattraKandidater(tak, tq).find(x => x.id === 'fylla_grenar')?.sc ?? 0; return sum / 200; };
-      const bG = SIM.materialBuffert(tak, 'grenar'), tG = Math.max(bG + 1, SIM.materialTak(tak, 'grenar')), kurva = [fyllPoang(bG), fyllPoang(tG), fyllPoang(2 * tG)];
+      // grenarna mot taket (steg 13.8.4 och 16.3.585): en tur är värd det som fattas upp till taket, så den väljs allt mer sällan ju närmare
+      // taket byn är, och vid taket är den värd noll. Grenarna är också bränsle, så veden är under sitt tak här (byn vid bufferten); med full
+      // ved hämtas de bara till sin egen buffert (mjukttak). Poängen för raden fylla_grenar, medel av 200 dragningar av bruset
+      const tak = fyll(false), tq = living(tak).find(q => vuxen(q, tak))!;
+      ved.matt = vedMatt; ved.dygn = vedDygn; SIM.setAmount(tak, 'ved', 1); SIM.arbetsTimme(tak); // vedens vanliga mål och nästan ingen ved, så att det är grenarnas eget tak som mäts
+      const fyllPoang = (n: number) => { setItems(tak, { grenar: Math.ceil(n) }); let sum = 0; for (let i = 0; i < 200; i++) sum += SIM.forbattraKandidater(tak, tq).find(x => x.id === 'fylla_grenar')!.sc; return sum / 200; };
+      const bG = SIM.materialBuffert(tak, 'grenar'), tG = Math.max(bG + 1, SIM.materialTak(tak, 'grenar')), kurva = [fyllPoang(bG / 2), fyllPoang((bG + tG) / 2), fyllPoang(tG), fyllPoang(2 * tG)], vedVidTak = (setItems(tak, { grenar: Math.ceil(tG) }), SIM.woodDays(tak)), vedTak = SIM.lyxtak(tak, 'ved');
+      ved.matt = 1; ved.dygn = vedDygn / 2; // provets mål igen
       const pf = prov(full), ph = prov(halv);
       const fri = (v: State) => v.stat?.fullaForrad ?? 0;
       return [
-        // det mjuka taket (steg 10.2.4): över taket fyller man sällan på, men det tar inte slut tvärt
+        // det mjuka taket (steg 10.2.4): över taket fyller man sällan på
         [`i den fulla byn fyller man sällan på maten eller veden (${pf.matVed} uppgifter av ${pf.alla}), i byn vid bufferten fylls förråden (${ph.mer})`, pf.matVed <= pf.alla * 0.15 && ph.mer > 0],
         [`i byn vars förråd ligger mellan bufferten och taket fylls maten eller veden på (steg 15.2.10: ${ph.matVed} uppgifter av ${ph.alla})`, ph.matVed > 0],
         [`en by med fulla förråd arbetar vidare mot nästa teknik (${oppen?.namn ?? 'ingen öppen teknik'}: ${tekUpp} uppgifter i arbetet där den kan komma, i fyra byar)`, !!oppen && tekUpp > 0],
-        [`grenarna fylls allt mer sällan över taket men inte aldrig (poängen ${kurva.map(x => x.toFixed(3)).join(' → ')} vid bufferten, taket och dubbla taket; ${pf.overTak + ph.overTak} turer över taket)`, kurva[0] > kurva[1] && kurva[1] > kurva[2] && kurva[2] > 0],
+        [`grenarna fylls allt mer sällan ju närmare taket byn är, och inte alls vid det (poängen ${kurva.map(x => x.toFixed(3)).join(' → ')} vid halva bufferten, mellan bufferten och taket, vid taket och vid dubbla taket; ${pf.overTak + ph.overTak} turer över taket)`, vedVidTak < vedTak && kurva[1] > 0 && kurva[1] < 0.7 * kurva[0] && kurva[2] === 0 && kurva[3] === 0],
         // också byn vid bufferten når taken under dagen när den fyllt på, så antalen jämförs inte (steg 6.2.21)
         [`de vuxna i den fulla byn får fritid när inget finns kvar att göra (${fri(full)} gånger; ${fri(halv)} i byn vid bufferten när den fyllt på)`, fri(full) > 0],
       ];
@@ -360,10 +363,11 @@ function slaktVal(o: { kniv?: boolean; flinta?: number; eld?: boolean; ved?: num
   setAmount(s, 'flinta', o.flinta ?? 10); if (o.ved === 0) for (const k of SIM.bransleSlag()) setAmount(s, k, k === 'grenar' ? 1 : 0); // en gren till skaftet
   if (o.kniv) addTool(s, 'kniv', p); if (o.borr) { addTool(s, 'bagborr', p); p.tek = { ...p.tek, bagborr: 1 }; }
   timmen(s);
-  const ut = { slakt: 0, gor: 0, val: 0, poang: 0, dygn: SIM.vantarTim(s, 'kniv'), eldTim: SIM.tandTim(s, 'flinta'), kan: vuxna(s).some(q => SIM.canMake(s, q, 'kniv')), yxa: SIM.eldReserv(s, 'flinta') };
+  const ut = { slakt: 0, gor: 0, letar: 0, skal: '', val: 0, poang: 0, dygn: SIM.vantarTim(s, 'kniv'), eldTim: SIM.tandTim(s, 'flinta'), kan: vuxna(s).some(q => SIM.canMake(s, q, 'kniv')), yxa: SIM.eldReserv(s, 'flinta') };
   for (let i = 0; i < rond; i++) for (const q of vuxna(s)) {
     for (const r of living(s)) r.task = undefined;
     SIM.chooseTask(s, q); const t = q.task as SIM.Task | undefined; ut.val++;
+    if (t?.act === 'samla' && t.sok === 'flinta' && / till kniv/.test(t.why ?? '')) { ut.letar++; ut.skal ||= t.why!; } // flintan till kniven (steg 16.3.632)
     if (t && TILL_SLAKT.test(t.why ?? '')) { if (t.act === 'slakta') ut.slakt++; else if (t.act === 'kniv') ut.gor++; ut.poang = Math.max(ut.poang, t.poang ?? 0); }
     SIM.tidyTools(s);
   }
@@ -383,6 +387,7 @@ SCENARIER.slaktredskap = {
     const sum = (a: readonly number[]) => a.reduce((b, c) => b + c, 0), tim = x.map(q => q.utan.filter(v => v >= 10).length), djur = x.map(q => q.djur.filter((v, h) => v >= 10 || q.utan[h]! >= 10).length), vantat = x.filter((_q, i) => djur[i]! >= 2), mat = sum(x.map(q => q.mat)) / x.length, sprid = 1.09;
     const med = slaktVal({ kniv: true }), utan = slaktVal({}), inga = slaktVal({ vilt: 0 });
     const en = slaktVal({ flinta: 1 }), slackt = slaktVal({ flinta: 1, eld: false }), slut = slaktVal({ flinta: 1, ved: 0 }), borr = slaktVal({ flinta: 1, eld: false, borr: true });
+    const noll = slaktVal({ flinta: 0 }), nollUtan = slaktVal({ flinta: 0, vilt: 0 }), nollKniv = slaktVal({ flinta: 0, kniv: true });
     // samma by lever två timmar, alla lediga från början: vem som gör kniven och vem som slaktar, och hur många som gör en samtidigt
     // ensam: bara en väljer och de andra vilar, så att det syns att den som gjort kniven sedan slaktar med den (annars tar den som väljer först kniven).
     // I 40 följder gjorde hen det i 38 med steget och i 11 utan; de andra hann inte på två timmar. Därför minst åtta av tio
@@ -412,6 +417,7 @@ SCENARIER.slaktredskap = {
       [`den som är ensam om att välja gör kniven och slaktar sedan själv med den i minst åtta av tio följder, efter ${e.map(q => q.min?.toFixed(0) ?? 'aldrig').join(', ')} minuter (${e.map(q => q.sjalv ? 'ja' : 'nej').join(', ')})`, e.filter(q => q.sjalv && q.slaktat > 0).length >= 8],
       [`byns enda flinta: djuren blir dåliga om ${en.dygn.toFixed(0)} timmar och elden behöver tändas om ${en.eldTim.toFixed(0)}, och ${en.gor} av ${en.val} val gör kniven. Är elden släckt (${slackt.eldTim.toFixed(0)} timmar) sparas flintan (${slackt.gor}), och också när veden är slut och djuren håller längre än glöden (${slut.dygn.toFixed(0)} mot ${slut.eldTim.toFixed(0)}: ${slut.gor}). Tänder byn med en bågborr görs kniven fast elden är släckt (${borr.gor})`,
         en.dygn < en.eldTim && en.gor > 0 && en.kan && slackt.gor === 0 && !slackt.kan && slut.dygn > slut.eldTim && slut.gor === 0 && borr.gor > 0],
+      [`finns ingen flinta hämtas den till kniven, som ärver slaktens värde (steg 16.3.632: ${noll.letar} av ${noll.val} val, "${noll.skal}"), men inte utan djur (${nollUtan.letar}) eller när kniven finns (${nollKniv.letar})`, noll.letar > 0 && nollUtan.letar === 0 && nollKniv.letar === 0 && noll.gor === 0],
       [`det som inget väntar på tar aldrig eldens flinta (${en.yxa} sparas till elden)`, en.yxa === SIM.TROSKEL.flintaSparas],
     ];
   },

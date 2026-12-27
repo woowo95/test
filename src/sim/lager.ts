@@ -29,7 +29,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
 import { FLOD } from './flod';
-import { FORRAD, FORRADSMAL, actForbrukat, forbrukat, lyxmal, villHaIn } from './forradsmal';
+import { FORRAD, FORRADSMAL, actForbrukat, forbrukat, lyxmal, vemsAv, vemsTur, villHaIn, BYNS, type Vems } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, branns, eldSlitTim, iElden, slappKruka } from './kruka';
@@ -592,8 +592,9 @@ function forlorat(s: State, k: string, n: number) {
   return w;
 }
 // ta v hela ur stacken a: av byns del och ägarnas i förhållande till hur stora de är
-export function minska(s: State, a: Stack, v: number) {
-  const ks = Object.keys(a.ag ?? {}), m = heltFordelat([a.n - sumOf(a.ag), ...ks.map(o => a.ag![o])], v);
+// med: bara ur de ägarnas delar (villDel)
+export function minska(s: State, a: Stack, v: number, med: (o: number) => boolean = () => true) {
+  const ks = Object.keys(a.ag ?? {}), m = heltFordelat([med(BYN) ? a.n - sumOf(a.ag) : 0, ...ks.map(o => med(+o) ? a.ag![o] : 0)], v);
   ks.forEach((o, i) => { a.ag![o] -= m[i + 1]; });
   a.n -= v;
   cleanDel(s, a);
@@ -727,8 +728,8 @@ export const nagotPa = (s: State, x: number, y: number) => things(s).some(a => a
 // (inte facklan som bärs, tänd eller på väg till elden, steg 16.3.206)
 const utanRuta = (t: Ting) => t.tand === undefined && t.bokad === undefined && t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
 // var slaget k läggs: rutan at om den hör till förrådet och har plats, annars bästa platsen i en lagerplats, annars bredvid
-function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0) {
-  return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ);
+function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0, vems?: Vems) {
+  return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ, undefined, vems ?? vemsAv(n, ag));
 }
 // rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs (placeTools)
 export function ledigRuta(s: State, t: Ting) {
@@ -872,8 +873,8 @@ function ordning(s: State, z: Zone, k: string, occ: ReturnType<typeof occupancy>
   };
 }
 // var man lägger ner något: i en lagerplats om det finns plats, annars bredvid
-export function dropSpot(s: State, k: string) {
-  const sp = platsFor(s, k, occupancy(s));
+export function dropSpot(s: State, k: string, vems?: Vems) {
+  const sp = platsFor(s, k, occupancy(s), undefined, undefined, 0, vems);
   return { x: sp.x + 0.5, y: sp.y + 0.5 };
 }
 // högen a är lyft medan f frågar: rutan den låg på är tömd på den, som när den som bär frågar var den ska läggas (steg 16.3.494)
@@ -893,7 +894,8 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const { x, y, k } = a;
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
-    if (ute && !villHaIn(s, k)) return undefined;
+    const vill = ute ? villDel(s, a) : a; // bara deras del som vill ha in den lyfts (pickUp)
+    if (!vill.n || vill.n < a.n && helt(vill.n) < 1) return undefined; // en del mindre än en hel sak kan ingen lyfta (ett redskaps n är dess skick)
     const fam = agarFamilj(s, a.ag, a.n);
     if (fam && arHemma(s, k, fam, x, y)) return undefined;
     const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
@@ -902,7 +904,7 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
     if (!ute) return zoneSpot(s, k, z && allows(z, k) ? zonVarde(s, z, k) + LAGER.flyttMarg : -Infinity, occ);
     const inne = inneSpot(s, k, occ);
     if (inne) return inne;
-    const r = besideSpot(s, k, occ, a);
+    const r = besideSpot(s, k, occ, a, vemsAv(vill.n, vill.ag));
     return (utanforByn(s, x, y) - utanforByn(s, r.x, r.y)) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt ? r : undefined;
   });
   return till && (till.x !== x || till.y !== y) ? till : undefined;
@@ -917,11 +919,12 @@ export function backSpot(s: State, t: Task) {
   if (!isCarrying(t)) { const g = t.ting?.map(id => tingOf(s).find(q => q.id === id)).find(q => !!q); if (g) k = g.k; }
   const x = Math.floor(t.tx), y = Math.floor(t.ty), flytt = t.act === 'bara', z = flytt && isStored(s, x, y) ? zonesOf(s)[zoneAt(s, x, y)] : undefined;
   // tillbaka på sin ruta bara när rutan fortfarande tar emot saken: maten som räddas från vattnet bärs till en säker ruta (steg 12.1.214)
-  const ag = t.ag?.[k], n = t.items?.[k] ?? 0; // det en familj äger helt bärs hem till familjens kista (steg 16.1.174)
+  const ag = t.ag?.[k], n = isCarrying(t) ? t.items?.[k] ?? 0 : 1; // det en familj äger helt bärs hem till familjens kista (steg 16.1.174). Ett redskap är en sak: med noll läggs det tillbaka och lyfts igen, om och om igen
   if (ag && isCarrying(t)) { const hem = hemSpot(s, k, ag, n, occupancy(s)); if (hem) return { x: hem.x + 0.5, y: hem.y + 0.5 }; }
   if (flytt) { const sp = flyttTill(s, { x, y, k, ag, n }, occupancy(s)); if (sp) return { x: sp.x + 0.5, y: sp.y + 0.5 }; }
   if (z && allows(z, k) && roomIn(s, occupancy(s), x, y, k)) return { x: x + 0.5, y: y + 0.5 };
-  return dropSpot(s, k);
+  const p = ag || flytt ? undefined : living(s).find(q => q.task === t); // det ingen står som ägare till delas mellan byn och den som skaffat det (storeLoad)
+  return dropSpot(s, k, p ? vemsTur(s, p) : vemsAv(n, ag));
 }
 // bär p något hem när arbetet är klart: bördan, eller redskapet som den som bär in saker tog upp (steg 12.1.49), och det som
 // följde med i bördan (kälken, plogen) ställs tillbaka (steg 13.7.2). Det handlingen behåller (behaller i ACTS) bärs inte hem (steg 16.3.137)
@@ -942,8 +945,8 @@ let satter = false;
 // ... och det en väckt by minns att den hade i förrådet (minnetsForrad i vackt.ts, steg 16.3.482), och det som flyttas inom förrådet (urForradet, steg 16.3.480)
 export function iForradet(f: () => void) { const f0 = satter; satter = true; try { f(); } finally { satter = f0; } }
 // lyft: högen som bärs (flyttTill): rutan den låg på är inte upptagen av den
-function besideSpot(s: State, k: string, occ: Occ, lyft?: { x: number; y: number; k: string }) {
-  const r = !satter && !villHaIn(s, k) ? undefined : ringSpot(s, k, occ);
+function besideSpot(s: State, k: string, occ: Occ, lyft?: { x: number; y: number; k: string }, vems = BYNS) {
+  const r = !satter && !villHaIn(s, k, vems) ? undefined : ringSpot(s, k, occ);
   if (r) return r;
   const zs = zonesOf(s).filter(z => !fastZon(z)), base = zs.filter(z => allows(z, k));
   // nödlösning när också ringen är full: längre ut, på en ruta där inget annat ligger (aldrig ovanpå en annan sak) och
@@ -1944,29 +1947,39 @@ export function avbryt(s: State, p: Person) {
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
 // så många till av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
 // när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot). Räknar inte längre än till nog
-export function platsHemma(s: State, k: string, nog: number, fam: Person[] = []) {
+export function platsHemma(s: State, k: string, nog: number, fam: Person[] = [], vems = BYNS) {
   const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), ut = { inne: 0, bredvid: 0 };
   const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
   for (const t of fam.length ? hemForvar(s, fam) : []) ut.inne += rum(t.x, t.y);
   for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y); }
-  if (!villHaIn(s, k)) return ut;
+  if (!villHaIn(s, k, vems)) return ut;
   const fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k));
   for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }
   return ut;
+}
+// delen av högen a som någon vill ha in i förrådet (villHaIn per ägare, steg 16.3.593): av en hög som byn och en rik familj äger tillsammans bärs
+// byns del in, och familjens ligger kvar när den har sin del av taket. svar: ett minne per slag och ägare för den som frågar om många högar
+function villDel(s: State, a: { k: string; n: number; ag?: Del }, svar = new Map<string, boolean>()) {
+  const med = (o: number) => { const q = `${a.k}|${o}`; let v = svar.get(q); if (v === undefined) svar.set(q, v = villHaIn(s, a.k, o === BYN ? BYNS : { by: false, ids: [o] })); return v; };
+  const ag: Del = {}; let n = 0, egna = 0;
+  for (const o in a.ag) if (+o !== BYN && a.ag[o] > 1e-9) { egna += a.ag[o]; if (med(+o)) { ag[+o] = a.ag[o]; n += a.ag[o]; } }
+  if (a.n - egna > 1e-9 && med(BYN)) n += a.n - egna;
+  return { n, ag, med };
 }
 // kommer det som ligger på marken av slaget k, d rutor från lägret, närmare om någon bär in det? Byn vill ha det (förrådsmålen,
 // steg 15.1.45), och det finns plats i förrådet (i en lagerplats eller ringen runt). Annars hamnar det ändå på marken utanför, på
 // den plats besideSpot ger, och då bärs bara det som kommer tillräckligt mycket närmare lägret där (LAGER.barFullt), mindre ju mer
 // det är värt (steg 10.2.44). Svaren räknas en gång per slag (steg 12.1.190). Bärlistan frågar när den räknas, och haulJob igen när
 // saken väljs: listan gäller en timme, och har lagret fyllts sedan dess lades saken tillbaka där den låg, om och om igen
+const vemsNyckel = (k: string, v: Vems) => `${k}|${v.by ? 1 : 0}|${v.ids.join()}`;
 function kommerIn(s: State, occ: () => Occ) {
   const svar = new Map<string, { vill: boolean; ryms?: boolean; vid?: number }>();
-  return (k: string, d: number) => {
-    let q = svar.get(k);
-    if (!q) svar.set(k, q = { vill: villHaIn(s, k) });
+  return (k: string, d: number, vems: Vems) => {
+    const id = vemsNyckel(k, vems); let q = svar.get(id);
+    if (!q) svar.set(id, q = { vill: villHaIn(s, k, vems) });
     if (!q.vill) return false;
     if (q.ryms ??= !!inneSpot(s, k, occ())) return true;
-    if (q.vid === undefined) { const r = besideSpot(s, k, occ()); q.vid = utanforByn(s, r.x, r.y); }
+    if (q.vid === undefined) { const r = besideSpot(s, k, occ(), undefined, vems); q.vid = utanforByn(s, r.x, r.y); }
     return (d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt; // inte tillbaka dit den låg: det frågar flyttTill, med rutan ledig
   };
 }
@@ -2008,7 +2021,7 @@ function barProv(s: State) {
     const h = hog(a);
     if (!h) return false; // det har burits sedan listan räknades
     const egen = h.id === undefined ? h.ag : undefined; // ägarna följer med en hög i bördan (t.ag); ett redskap har sin ägare på sig
-    if (a.hem ? !egen : a.ute ? !(kommer ??= kommerIn(s, () => occ ??= occupancy(s)))(a.k, a.d) : !harPlats(a.k, minNu(a))) return false;
+    if (a.hem ? !egen : a.ute ? !(kommer ??= kommerIn(s, () => occ ??= occupancy(s)))(a.k, a.d, vemsAv(h.n, egen)) : !harPlats(a.k, minNu(a))) return false;
     return !!flyttTill(s, { x: a.x, y: a.y, k: a.k, ag: egen, n: h.n }, occ ??= occupancy(s));
   };
 }
@@ -2056,12 +2069,12 @@ function tillBygge(s: State) {
 export function attBaraIn(s: State): Record<string, number> { return iFraga(s, 'attBaraIn', () => attBaraInNu(s)); }
 function attBaraInNu(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
-  const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(); let occ: Occ | undefined;
+  const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(), svar = new Map<string, boolean>(); let occ: Occ | undefined;
   const hamtas = living(s).flatMap(p => p.task ? kastHamtar(p.task) : []);
   for (const a of ute) {
-    if (!vill.has(a.k)) vill.set(a.k, villHaIn(s, a.k) && !!inneSpot(s, a.k, occ ??= occupancy(s)));
+    if (!vill.has(a.k)) vill.set(a.k, !!inneSpot(s, a.k, occ ??= occupancy(s)));
     if (!vill.get(a.k) || !garAttNa(s, a.x, a.y) || blocked(s, a.x, a.y) || vidArbete(a) || behovs(a) || vidBygge(a)) continue;
-    const n = a.n - hamtas.reduce((m, h) => h.k === a.k && h.x === a.x && h.y === a.y ? m + h.n : m, 0);
+    const n = Math.min(villDel(s, a, svar).n, a.n - hamtas.reduce((m, h) => h.k === a.k && h.x === a.x && h.y === a.y ? m + h.n : m, 0));
     if (n > 0) ut[a.k] = (ut[a.k] ?? 0) + n;
   }
   return ut;
@@ -2122,7 +2135,7 @@ function barLista(s: State) {
     const zi = zoneAt(s, a.x, a.y);
     let why: string | undefined, sc = d, min: number | undefined;
     // det som är över förrådets tak bärs inte in (steg 15.1.45): målen frågas, för alla saker, innan något bärs in
-    if (!isStored(s, a.x, a.y)) { if (kommer(a.k, d)) why = 'Det ligger saker på marken som ska in i lagret'; }
+    if (!isStored(s, a.x, a.y)) { if (kommer(a.k, d, vemsAv(a.n, a.id === undefined ? a.ag : undefined))) why = 'Det ligger saker på marken som ska in i lagret'; }
     else if (zi < 0) { if (spot(a.k, -Infinity)) { why = 'Det ligger saker bredvid lagret och nu finns det plats'; sc += LAGER.barBredvid; min = -Infinity; } }
     else if (!allows(zs[zi], a.k)) { if (spot(a.k, -Infinity)) { const till = zs.find(z => allows(z, a.k)); why = `Sorterar: flyttar ${sakNamn(a.k).toLowerCase()} till ${till ? lagerIMening(till) : 'rätt lager'}`; sc += LAGER.barSortera; min = -Infinity; } }
     else { const mv = zonVarde(s, zs[zi], a.k) + LAGER.flyttMarg; if (spot(a.k, mv)) { why = oftaHamtas(s, a.k) < 0 ? 'Flyttar det som hämtas sällan längre ut' : 'Flyttar saker till ett lager närmare elden'; sc += LAGER.barNarmare; min = mv; } }
@@ -2150,12 +2163,14 @@ export function flodUndan(s: State) {
 // Ägarna följer med i bördan, lika mycket av varjes del. slag: bara de slagen (barSlag)
 export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, number>) => boolean, slag?: Set<string>) {
   const x = Math.floor(t.tx), y = Math.floor(t.ty);
-  if (isStored(s, x, y)) t.urForradet = true;
+  const inne = isStored(s, x, y); if (inne) t.urForradet = true;
   for (const g of stacksOf(s)) {
     if (g.x !== x || g.y !== y || slag && !slag.has(g.k)) continue;
     const b = bordSlag(t), had0 = b[g.k] ?? 0, w = viktOf(g.k);
+    // den som bär in från marken tar bara deras del som vill ha in den (villDel), men all mat där vattnet stiger (flodUndan)
+    const vill = slag && !inne && !(s.flodHot && isFood(g.k) && flodHotad(s, key(x, y))) ? villDel(s, g) : undefined, finns = helt(vill ? vill.n : g.n);
     let v = 0; // hela saker (steg 2.10.7), så många som ryms
-    while (v < helt(g.n) && ryms({ ...b, [g.k]: had0 + (v + 1) * w })) v++;
+    while (v < finns && ryms({ ...b, [g.k]: had0 + (v + 1) * w })) v++;
     const f = g.n > 0 ? v / g.n : 1;
     const had = t.items?.[g.k] ?? 0;
     if (g.dold) { const d = DOLD_I[g.k], m = f >= 1 ? g.dold : helt(g.dold * f); if (m > 0) { (t.items ??= {})[d] = (t.items[d] ?? 0) + m; g.dold -= m; } }
@@ -2163,7 +2178,7 @@ export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, nu
       if (g.k === 'ved') vedIBordan(t, had, v, g.blot ? v : 0); // blöt ved är blöt i bördan också (steg 12.1.55)
       (t.items ??= {})[g.k] = had + v;
       (t.cond ??= {})[g.k] = ((t.cond[g.k] ?? 1) * had + g.c * v) / (had + v);
-      const m = minska(s, g, v);
+      const m = minska(s, g, v, vill?.med);
       if (Object.keys(m).length) { const ag = (t.ag ??= {})[g.k] ??= {}; for (const o in m) if (m[o] > 0) ag[+o] = (ag[+o] ?? 0) + m[o]; }
     }
   }
