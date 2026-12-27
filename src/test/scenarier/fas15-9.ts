@@ -175,8 +175,9 @@ SCENARIER.affarkropp = {
     const kropp = (q: SIM.Person) => { Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); q.bruk = undefined; q.task = undefined; };
     const kund = (q: SIM.Person) => { kropp(q); q.hunger = 0.3; }; // kunderna är lite hungriga och har ingen egen mat
     for (const q of vux) { SIM.laggIn(s, 'silver', 60, q.id); kund(q); }
+    // (inte ägarens familj, som hens vuxna barn: de får äta av hens mat och behöver inte köpa den)
     // (och friska: testbyn kan ha sparats mitt i en farsot, och den sjuka ligger för sig, vad hen än vill köpa)
-    const kunder = vux.filter(q => !SIM.isSick(q, s.now) && SIM.erbjudandet(s, q, 'affar')), k = kunder[0], c = kunder[1];
+    const kunder = vux.filter(q => !SIM.isSick(q, s.now) && SIM.farAta(s, q, fin) < 1 && SIM.erbjudandet(s, q, 'affar')), k = kunder[0], c = kunder[1];
     if (!k || !c) return [[`två kunder vill köpa mat (${kunder.length})`, false]];
     const e = SIM.erbjudandet(s, k, 'affar')!, ko = SIM.stallIKo(s, k, e);
     k.task = { act: 'koaDisk', phase: 'do', tx: ko.spot.x, ty: ko.spot.y, until: s.now + ko.dur, carry: 0, ref: f.id, why: ko.why };

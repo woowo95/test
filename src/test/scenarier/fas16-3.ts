@@ -7760,6 +7760,7 @@ const YRKENAS: Record<string, string> = {
 };
 SCENARIER.rivalyrke = {
   lang: true,
+  env: { BALANS: 'klocka.slag=0.5' }, // korta slag: två sekunder är en tredjedel av det rivalen sparar i matlagningens delar
   text: 'Steg 16.3.320: yrket står bara i handlingens rad (yrke i ACTS). Yrkena räknar samma handlingar som förut, varje yrke har minst en handling och varje yrke på en handling finns. Två rivaler som båda är snickare arbetar fortare med snickeriet än utan rivalen, men inte med annat. Detsamma gäller i de andra yrkena, i hela arbetet: matlagningens båda delar, vårdens alla behandlingar, tändningen, affären med handlaren, försöken, läran och träningen. Vakten, vilan, berättandet, framträdandet, striden och turen efter ved till elden räknas bara i tid och har ingen takt att öka',
   kor: () => {
     const ord = (x: readonly string[]) => [...x].sort().join(' '), skiljer = SIM.TAGS.filter(t => ord(t.acts) !== ord((YRKENAS[t.tag] ?? '').split(' '))).map(t => t.tag);
@@ -7796,7 +7797,8 @@ SCENARIER.rivalyrke = {
     const snickeri = { skölden: kvot('Snickare', sak('skold', skold)), stationen: kvot('Snickare', station) };
     const annat = { rocken: kvot('Snickare', sak('rock', rock)), vattnet: kvot('Snickare', vatten), veden: kvot('Snickare', hugg), fältet: kvot('Snickare', falt) };
     const andra = { 'skinnsömmarens rock': kvot('Skinnsömmare', sak('rock', rock)), 'vattenbärarens vatten': kvot('Vattenbärare', vatten), 'trähuggarens ved': kvot('Trähuggare', hugg), 'odlarens fält': kvot('Odlare', falt) };
-    // hela matlagningen: den enda som kan koka väljer det själv, och tiden från att hen börjar tills krukan står i elden
+    // hela matlagningen: tiden från att den enda som kan koka börjar tills krukan står i elden. Hen väljer om tills valet blir maten: provet
+    // gäller farten, inte om byn behöver något annat mer just då
     const koket = (b: SIM.State, x: SIM.Person) => {
       medVatten(b); const kr = SIM.addTool(b, 'lerkruka_mellan', x); kr.hos = undefined;
       for (const o of living(b)) o.tek = { ...(o.tek ?? {}), kruka: o === x ? 1 : 0 };
@@ -7806,9 +7808,10 @@ SCENARIER.rivalyrke = {
         b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 4);
         for (const k of SIM.RATT_SAKER) SIM.setAmount(b, k, 0);
         SIM.setAmount(b, 'fisk', 8); SIM.setAmount(b, 'rotter', 8);
+        if (x.task?.act !== 'koka_mat' && SIM.kanKoka(b, x)) valjIProvet(b, x);
         SIM.step(b, 0.5);
         const tk = x.task, lagar = tk?.act === 'koka_mat' && tk.phase === 'do';
-        if (lagar && (tk.del ?? 0) !== del) { if (del >= 0) delar.push(b.now - t0); del = tk.del ?? 0; t0 = b.now; }
+        if (lagar && (tk.del ?? 0) !== del) { if (del >= 0) delar.push(b.now - t0); t0 = del < 0 ? tk.valt ?? b.now : b.now; /* den första delens tid räknas från valet, med vägen till elden */ del = tk.del ?? 0; }
         if (del >= 0 && !lagar) { delar.push(b.now - t0); tid = kr.kok ? delar.length : NaN; if (!kr.kok) break; }
       }
       return tid > 0 ? delar.map(d => 1 / d) : [NaN];

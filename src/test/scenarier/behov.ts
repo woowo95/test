@@ -1127,7 +1127,7 @@ SCENARIER.gorjustnu = {
   text: 'Gör just nu stämmer med bilden (steg 4.5.6.5): byn räknas ett slag före klockan som visas, och det som visar vad någon gör frågar vad hen gör vid tiden som visas (sparUppgift i steg.ts). Det man bär syns som det är vid samma tid (steg 6.1.1): bördan i bilden, texten och Utrustning växer med varje hel sak som plockas. Den som visas dricka, äta vid bordet, fiska, samla eller bygga står vid platsen i bilden, den som äter vid bordet sitter vid ett bord, och den som står still visas inte som på väg.',
   kor: () => {
     const AKT = new Set<Act>(['dricka', 'maltid', 'fiske', 'samla', 'ved', 'bygga']);
-    let prov = 0, langtBort = 0, stillaGar = 0, utanBord = 0, maltider = 0, vidPlats = 0, barProv = 0, barFel = 0, barVaxer = 0;
+    let langtBort = 0, stillaGar = 0, gar = 0, utanBord = 0, maltider = 0, vidPlats = 0, barProv = 0, barFel = 0, barVaxer = 0;
     const ex: string[] = [];
     const hela = (tk?: Task) => tk ? Math.floor(tk.carry + 1e-9) + Object.values(tk.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0) : 0;
     spar.pa = true;
@@ -1142,12 +1142,14 @@ SCENARIER.gorjustnu = {
         const r = SIM.richness(s, ACTS.samla.resurs!, x + 0.5, y + 0.5); if (r > rik) { rik = r; mal = { x: x + 0.5, y: y + 0.5 }; }
       }
       for (let i = 0; i < 6 * 24 * 3600 / BEAT; i++) {
-        const t0 = s.now;
         if (samlare.died === undefined && samlare.task?.act !== 'samla' && isLight(s.now)) {
           SIM.avbryt(s, samlare); Object.assign(samlare, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
           samlare.task = { act: 'samla', phase: 'go', tx: mal.x, ty: mal.y, until: s.now + 3 * HOUR, carry: 0, dark: false, why: 'Samlar' } as SIM.Task;
         }
         step(s, BEAT);
+        // och ett enda slag till, som mäts: bilden visar det senaste slaget, och spåret finns bara för det (step tar många slag, och tiden
+        // som blev över i skuld hade gett fler än ett här)
+        delete s.skuld; const t0 = s.now; step(s, SIM.nastaSteg(s));
         for (const p of living(s)) { // bördan i slutet av slaget är den som visas just då (steg 6.1.1)
           const nu = hela(p.task);
           if (!nu) continue;
@@ -1158,8 +1160,7 @@ SCENARIER.gorjustnu = {
         for (const p of living(s)) for (let k = 0; k < 10; k++) {
           const t = t0 + (s.now - t0) * (k + 0.5) / 10, tk = SIM.sparUppgift(p, t, s.now), sp = SIM.sparPlats(p, t);
           const x = sp?.x ?? p.x, y = sp?.y ?? p.y;
-          prov++;
-          if (sp?.still && tk?.phase === 'go' && tk.path?.length !== 0) stillaGar++;
+          if (tk?.phase === 'go' && tk.path?.length !== 0) { gar++; if (sp?.still) stillaGar++; }
           if (!tk || tk.phase !== 'do' || !AKT.has(tk.act) || tk.hopp) continue; // på rundan på väg till nästa mål (steg 9.2.54): hen letar på vägen dit
           const d = ACTS[tk.act], r = (d.runda?.r ?? d.vandra?.r ?? 0) + 1.5, bb = tk.act === 'bygga' ? SIM.bitById(s, tk.ref) : undefined; // den som bygger står intill väggen, inte på platsen bredvid den (steg 9.2.90)
           const avst = bb ? Math.hypot(x - bb.x - 0.5, y - bb.y - 0.5) : Math.hypot(x - tk.tx, y - tk.ty);
@@ -1174,7 +1175,7 @@ SCENARIER.gorjustnu = {
       [`den som visas göra något på en plats står vid platsen (${langtBort} av ${vidPlats} prov långt bort${ex.length ? ': ' + ex.join('; ') : ''})`, vidPlats > 1000 && langtBort <= vidPlats * 0.005],
       // (på sex dygn har byarna ofta inget bord än; att man äter vid bordet prövar scenarierna bord och arbete)
       [`den som äter vid bordet sitter vid ett bord (${utanBord} av ${maltider})`, utanBord === 0],
-      [`den som står still visas inte som på väg (${stillaGar} av ${prov} prov)`, stillaGar <= prov * 0.002],
+      [`den som står still visas inte som på väg (${stillaGar} av ${gar} prov på väg)`, gar > 1000 && stillaGar <= gar * 0.02],
       [`det man bär visas vid tiden som visas och växer under turen (steg 6.1.1): ${barFel} av ${barProv} slag visar en annan börda i slutet, ${barVaxer} slag där bördan växte`, barProv > 500 && barFel <= barProv * 0.02 && barVaxer > 30],
     ];
   },

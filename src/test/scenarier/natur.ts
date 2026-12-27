@@ -1496,7 +1496,7 @@ SCENARIER.eldbrand = {
   kor: () => {
     const { tandSatt, kanTanda, nyEld, eldById, eldPlats, vidEld, iVattnetNu } = SIM;
     const s = createState(1, START); klockan(s, 10); tandEld(s, 6);
-    setAmount(s, 'ved', 60); setAmount(s, 'grenar', 60); setAmount(s, 'torrgras', 60); setAmount(s, 'flinta', 1); // nog tändmaterial: ingen hämtar mer i slaget då elden tar fyr
+    setAmount(s, 'ved', 60); setAmount(s, 'grenar', 60); setAmount(s, 'torrgras', 60); setAmount(s, 'flinta', 60); // nog tändmaterial, också flinta: ingen hämtar mer i det som är kvar av slaget då elden tar fyr
     s.rovarVila = s.now;
     // en lägereld tio rutor från den första elden, släckt
     const e = eldPlats(s);
@@ -1513,7 +1513,7 @@ SCENARIER.eldbrand = {
     s.people = [p]; // bara hen, så att ingen annan samlar eller tar grenar och hö medan hen går
     const g0 = amountOf(s, 'grenar'), h0 = amountOf(s, 'torrgras'), fl0 = amountOf(s, 'flinta');
     let n = 0, vid: [number, number, number] | undefined; // förrådet i det slag elden tog fyr
-    while (!f.lit && n < 4000) { step(s, 5); n++; } // korta slag, så att förrådet läses när elden tar fyr
+    while (!f.lit && n < 4000) { step(s, 5); n++; } // förrådet läses i slutet av det slag då elden tar fyr
     if (f.lit) vid = [amountOf(s, 'grenar'), amountOf(s, 'torrgras'), amountOf(s, 'flinta')];
     const tand = f.lit && f.tryTotal === 0 && ((s.stat?.brandTand as number) ?? 0) >= 1, grenar = g0 - (vid?.[0] ?? g0), ho = h0 - (vid?.[1] ?? h0);
     // alla eldar släckta: tänddonet
