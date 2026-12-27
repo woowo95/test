@@ -786,7 +786,7 @@ export const BRUK_REDSKAP: BrukRad = {
   behall: (s, p, k) => { const n = ownedKind(s, p, k); return spare(s, p, k) ? n - 1 : n; },
   over: (s, g, k) => spare(s, g, k),
   // byns redskap i gruppen utöver REDSKAPMAL, utan dem som saknar ett (de är skälet till att det säljs till dem och inte till handlaren)
-  byn: (s, k) => { const g = gruppOf(k); if (iGruppen(s, g).length - (REDSKAPMAL[g]?.(s) ?? 0) < 1) return; const t = byFria(s, g).sort((a, b) => +(b.k === k) - +(a.k === k))[0]; return t && { k: t.k, n: 1, t }; },
+  byn: (s, k) => { const g = gruppOf(k); if (iGruppen(s, g).length - (REDSKAPMAL[g]?.(s) ?? 0) < 1) return; const t = [...byFria(s, g)].sort((a, b) => +(b.k === k) - +(a.k === k))[0]; return t && { k: t.k, n: 1, t }; },
   kandidater: (s, p) => {
     const tot = habitTotal(p), ager = new Set<string>();
     for (const t of tingOf(s)) if (t.agare === p.id) ager.add(t.k);
@@ -1137,7 +1137,8 @@ function bynBuffert(s: State, b: Behov, ager = BARA_BYN) {
 // redskapen i gruppen g som byn har, och hur många den vill ha
 const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined && tingNas(s, t));
 // byns egna redskap i gruppen som inte används eller är utlånade
-const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(s, t) && t.krok === undefined);
+const byFria = (s: State, g: string) => iFraga(s, `byFria ${g}`, () => byFriaNu(s, g));
+const byFriaNu = (s: State, g: string): readonly Ting[] => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(s, t) && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
 // alla = också dem som saknar det för ett annat bruk (plagget, pyntet, instrumentet, behållaren, steg 16.3.459)
 const saknasCache = fragMinne<{ t: number; m: Map<string, number>; alla: Map<string, number> }>();

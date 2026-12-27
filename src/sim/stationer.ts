@@ -1108,10 +1108,12 @@ function sokUte(s: State, k: string) {
     const { w, h } = storlek(k, rot), R = Math.ceil(STATION.avstand) + 2 + Math.max(w, h);
     if (rot && w === h && !stationDef(k)?.platser) continue; // lika bred som djup: vriden ger samma rutor med sämre poäng (bordets platser vrids däremot)
     for (let y = o.y0 - R; y <= o.y1 + R; y++) for (let x = o.x0 - R; x <= o.x1 + R; x++) {
-      const vagg = far(x, y, rot);
-      if (vagg === undefined) continue;
-      const sc = Math.abs(tillHoljet(s, x + (w - 1) / 2, y + (h - 1) / 2) - STATION.avstand) + rot * STATION.vriden - vagg * STATION.uteVagg;
-      if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
+      // poängen först: det är billigare än att pröva om platsen är fri, och en plats som inte blir bäst behöver inte prövas
+      const sc0 = Math.abs(tillHoljet(s, x + (w - 1) / 2, y + (h - 1) / 2) - STATION.avstand) + rot * STATION.vriden;
+      if (sc0 - 2 * (w + h) * STATION.uteVagg >= bs) continue;
+      let mot = 0; runtOm(s, x, y, w, h, b => { if (b === 'vagg') mot++; });
+      const sc = sc0 - mot * STATION.uteVagg;
+      if (sc < bs && far(x, y, rot) !== undefined) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
     }
   }
   return best;

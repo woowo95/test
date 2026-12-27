@@ -11,6 +11,8 @@ import { balans } from './balans';
 import { groundOf } from './mark';
 import { lagretsMitt } from './byggnad';
 import { nasbara } from './vag';
+import { nasFran } from './nabar'; // samma karta, delad med de andra som frågar (leran tas inte över isen)
+import { isKost } from './is';
 import { count, forstaGang, log } from './folk';
 import { clamp } from './slump';
 import { H, Person, State, Task, W, inMap } from './typer';
@@ -35,7 +37,7 @@ export const leraPlats = (s: State) => iPlatsMinne(s, 'lera', () => sokLera(s));
 function sokLera(s: State) {
   const m = bynsMitt(s), o = omrade(s), R = LERA.sokR + Math.ceil(Math.sqrt(o.n / Math.PI));
   let bast: { x: number; y: number } | undefined, bv = LERA.minst;
-  let nas: Uint8Array | undefined; const f = lagretsMitt(s), nar = (x: number, y: number) => (nas ??= nasbara(groundOf(s), f.x + 0.5, f.y + 0.5))[y * W + x]! > 0;
+  let nas: Uint8Array | undefined; const f = lagretsMitt(s), nar = (x: number, y: number) => (nas ??= isKost(s) === undefined ? nasFran(s, { x: f.x + 0.5, y: f.y + 0.5 }) : nasbara(groundOf(s), f.x + 0.5, f.y + 0.5))[y * W + x]! > 0;
   const rik = richnessFor(s, LERLAGER); // richness för många rutor på en gång (fynd.ts): samma tal
   for (let y = Math.max(0, m.y - R); y < Math.min(H, m.y + R + 1); y++) for (let x = Math.max(0, m.x - R); x < Math.min(W, m.x + R + 1); x++) {
     if (!inMap(x, y)) continue;

@@ -3,7 +3,7 @@ import { iHageRuta } from './hagruta';
 import { notis } from './notiser';
 import { stubbeOn } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
-import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
+import { OMRADE_DELAR, bynsAvstand, bynsMitt, iByn, omrade, utanforByn } from './omrade';
 import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent, BEDRIFT, minnasFor } from './folk';
 import { FYND, richness, takeFrom, rikNu } from './fynd';
 import { kunnighet, rivalFlit } from './ekonomi';
@@ -187,12 +187,12 @@ function noteraFore(s: State, f: Falt, fran: number) {
 }
 export const faltRutor = (f: Falt) => { const r: number[] = []; for (let k = 0; k < f.n; k++) r.push(faltRuta(f, k)); return r; };
 // fältet på rutan: rutorna sparas per by tills ett fält läggs till, växer eller försvinner (byggV)
-const rutCache = new WeakMap<State, { key: string; at: Map<number, Falt> }>();
+const rutCache = new WeakMap<State, { v: number; n: number; nr: number; at: Map<number, Falt> }>();
 export function faltAt(s: State, x: number, y: number) {
   if (!s.falt?.length || !inMap(x, y)) return undefined;
-  const key = `${s.byggV ?? 0}:${s.falt.length}:${s.nextFalt ?? 0}`;
+  const v = s.byggV ?? 0, n = s.falt.length, nr = s.nextFalt ?? 0;
   let c = rutCache.get(s);
-  if (!c || c.key !== key) { const at = new Map<number, Falt>(); for (const f of s.falt) for (const i of faltRutor(f)) at.set(i, f); c = { key, at }; rutCache.set(s, c); }
+  if (!c || c.v !== v || c.n !== n || c.nr !== nr) { const at = new Map<number, Falt>(); for (const f of s.falt) for (const i of faltRutor(f)) at.set(i, f); c = { v, n, nr, at }; rutCache.set(s, c); }
   return c.at.get(y * W + x);
 }
 // vilken ruta i fältet (x, y) är, eller -1
@@ -413,12 +413,14 @@ function radUt(s: State, o: ReturnType<typeof omrade>, b: number) {
 function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: number, busk: number) {
   const land = vatten ? djupOf(s.seed).land : undefined;
   const o = omrade(s), gr = byGrans(s), g = groundOf(s), rader = Math.ceil(n / w), b = Math.min(w, n);
-  const R = ODLING.faltTill + w + rader + 1;
+  const R = ODLING.faltTill + w + rader + 1, nara = bynsAvstand(s).at; // avståndet från rutornas mitt, färdigt räknat: radens mitt ligger högst en ruta närmare byn
   let best: { x: number; y: number } | undefined, bs = Infinity;
   // om en ruta är fri sparas första gången den prövas (0: inte prövad, 1: fri, 2: inte fri); inget i byn ändras under sökningen
   const yxa = nTools(s, 'yxa') > 0, upp = upptagna(s), fri = new Uint8Array(W * H), ut = radUt(s, o, b);
   const friRuta = (x: number, y: number) => { const i = y * W + x; return (fri[i] ||= rutaFri(s, gr, x, y, yxa, upp) ? 1 : 2) === 1; };
   for (let y = Math.max(0, o.y0 - R); y <= Math.min(H - 1, o.y1 + R); y++) for (let x = Math.max(0, o.x0 - R); x <= Math.min(W - 1, o.x1 + R); x++) {
+    const minst = nara(Math.min(W - 1, x + Math.floor(b / 2)) + y * W) - (x + b / 2 < W ? 1 : Infinity); // så nära byn kan radens mitt ligga
+    if (minst > ODLING.faltTill || minst >= bs) continue;
     const u0 = ut(x, y), u = u0 + JORD.vattenKost * Math.min(djupOf(s.seed).land[y * W + x], JORD.vattenMax); // ett fält nära vatten är värt mer (steg 9.7.4)
     if (u0 > ODLING.faltTill || u >= bs) continue; // längre bort än den bästa hittills: blir aldrig bättre
     const ny = { x, y, w, dir: faltRiktning(s, y), n } as Falt;
