@@ -21405,7 +21405,7 @@ SCENARIER.matkop = {
 };
 
 SCENARIER.djurmod = {
-  text: 'Steg 16.3.520: de vilda djurens mod och tålighet följer arten. Av hundra djur per art är varje björn modigare och tåligare än varje hare, varje värde ligger högst en fjärdedel från artens, haren och rådjuret är skygga och fågeln tål minst. Jägaren upptäcks i medeltal på samma avstånd som förut, av det skyggaste djuret först. I striden räknas artens tålighet en gång, och det tåligare djuret känner mindre av samma sår',
+  text: 'Steg 16.3.520: de vilda djurens mod och tålighet följer arten. Av hundra djur per art är varje björn modigare och tåligare än varje hare, varje värde ligger högst en fjärdedel från artens, haren och rådjuret är skygga och fågeln tål minst. Jägaren upptäcks i medeltal på samma avstånd som förut, av det skyggaste djuret först. I striden räknas artens tålighet en gång, det tåligare djuret känner mindre av samma sår, och björnen slåss med sin egen kropp',
   kor: () => {
     const { KAMPAR, INDIVID, dragOf, tileOf } = SIM, koll: Koll[] = [], N = 100;
     const ARTER = ['kanin', 'radjur', 'vildsvin', 'fagel', 'varg', 'bjorn', 'bjornunge'] as const, id = (i: number) => 1000 + i * 37;
@@ -21438,6 +21438,14 @@ SCENARIER.djurmod = {
     koll.push([`i striden är artens uthållighet i medeltal den på raden (${uth.map(([a, v, r]) => `${a} ${v.toFixed(1)} av ${r}`).join(', ')})`, uth.every(([, v, r]) => Math.abs(v / r - 1) < 0.02)]);
     const vargar = Array.from({ length: N }, (_, n) => 1000 + n).sort((a, b) => dragOf('varg', a).talighet - dragOf('varg', b).talighet), ont = (n: number) => { const k = SIM.djurKampe('varg', 0, 1, x, y); return SIM.smartaAv({ ...k, st: { ...k.st, ...SIM.kroppAv('varg', n) }, skador: [{ k: 'skarsar', d: 'bal', g: 0.5 }] } as unknown as SIM.Kampe); };
     koll.push([`samma sår gör mindre ont på den tåligaste vargen (${f2(ont(vargar[N - 1]!))}) än på den klenaste (${f2(ont(vargar[0]!))})`, ont(vargar[N - 1]!) < ont(vargar[0]!)]);
+    // björnen i striden på kartan: den tåligaste och den klenaste, den modigaste och den räddaste av hundra slåss med sin egen kropp
+    const kampen = (n: number) => { const by = SIM.createState(2, START); klockan(by, 12); SIM.bjornStrid(by, n, [SIM.living(by).find(q => SIM.ageOf(q, by.now) >= SIM.ALDER.vuxen)!], false, 'skada'); return SIM.djurIKartStrid(by, 'bjorn', n)!.k; };
+    const efter = (e: 'talighet' | 'mod') => { const l = Array.from({ length: N }, (_, n) => 1000 + n).sort((u, v) => dragOf('bjorn', u)[e] - dragOf('bjorn', v)[e]); return [l[0]!, l[N - 1]!] as const; };
+    const bjornar = [...efter('talighet'), ...efter('mod')].map(n => ({ n, d: dragOf('bjorn', n), k: kampen(n) })), [klen, talig, radd, modig] = bjornar as [typeof bjornar[0], typeof bjornar[0], typeof bjornar[0], typeof bjornar[0]];
+    koll.push([`i striden på kartan har björnen sin egen kropp: uthålligheten ${klen.k.st.uthallighet.toFixed(1)} hos den klenaste och ${talig.k.st.uthallighet.toFixed(1)} hos den tåligaste, modet ${radd.k.st.mod.toFixed(1)} hos den räddaste och ${modig.k.st.mod.toFixed(1)} hos den modigaste, och sin egen styrka och fart`,
+      bjornar.every(({ d, k }) => ([[k.st.uthallighet, d.talighet * 10], [k.st.mod, d.mod * 20], [k.st.styrka, d.styrka], [k.fart, d.snabbhet]] as const).every(([v, eget]) => Math.abs(v - eget) < 1e-6)) && talig.k.st.uthallighet > klen.k.st.uthallighet * 1.4 && modig.k.st.mod > radd.k.st.mod * 1.4]);
+    const bjornOnt = (k: SIM.Kampe) => SIM.smartaAv({ ...k, skador: [{ k: 'skarsar', d: 'bal', g: 0.5 }] } as unknown as SIM.Kampe);
+    koll.push([`samma sår gör mindre ont på den tåligaste björnen (${f2(bjornOnt(talig.k))}) än på den klenaste (${f2(bjornOnt(klen.k))})`, bjornOnt(talig.k) < bjornOnt(klen.k)]);
     return koll;
   },
 };
