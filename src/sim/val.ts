@@ -36,7 +36,7 @@ import { brandHetta, brandNara, brandUndan, brandVal, hjalpaVal, slackaSigVal } 
 import { foodDays, rivalFlit } from './ekonomi';
 import { iNaturen, ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
-import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, VED, woodDays, brinnerNara } from './eld';
+import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, letarNu, VED, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan, byId } from './folk';
 import { RELT, bredvidVikt, fritidKrok } from './relationer';
 import { onskan } from './naring';
@@ -1615,6 +1615,7 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
   const hamta = hamtas(sak);
   if (!hamta) return false;
   if (hamta.leta) {
+    if (letarNu(c.s, { sok: sak, at: tjanstNu(c.p)?.ag } as Task) !== sak) return false; // samma fråga som framme (rundaRutaIn i steg.ts), annars går hen dit och hem igen (steg 16.3.632)
     if (radFull(c.s, c.p, 'leta')) return false; // så många som raden leta ger plats åt, efter värdet (steg 13.8.6)
     return arbeta(c, 'samla', letaSkal(c.s, sak as LetaSak, till), { leta: sak as LetaSak });
   }

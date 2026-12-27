@@ -391,10 +391,10 @@ SCENARIER.slaktredskap = {
     // samma by lever två timmar, alla lediga från början: vem som gör kniven och vem som slaktar, och hur många som gör en samtidigt
     // ensam: bara en väljer och de andra vilar, så att det syns att den som gjort kniven sedan slaktar med den (annars tar den som väljer först kniven).
     // I 40 följder gjorde hen det i 38 med steget och i 11 utan; de andra hann inte på två timmar. Därför minst åtta av tio
-    const lev = (n: number, ensam = false) => {
+    const lev = (n: number, ensam = false, flinta?: number) => {
       const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
       try {
-        const { s, lage } = slaktby(40); tandEld(s); for (const q of living(s)) q.task = undefined;
+        const { s, lage } = slaktby(40); tandEld(s); if (flinta !== undefined) setAmount(s, 'flinta', flinta); for (const q of living(s)) q.task = undefined;
         const gjort = new Set<number>(), slaktare = new Set<number>(); let samtidigt = 0, min: number | undefined; const t0 = s.now;
         for (const till = s.now + 2 * SIM.HOUR; till - s.now > 1e-3 && !(ensam && s.stat?.slaktat);) {
           if (ensam) for (const q of living(s)) if (q !== vuxna(s)[0]) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
@@ -406,7 +406,7 @@ SCENARIER.slaktredskap = {
         return { samtidigt, min, vuxna: vuxna(s).length, sjalv: [...slaktare].some(i => gjort.has(i)), slaktat: s.stat?.slaktat ?? 0 };
       } finally { SIM.slumpSkift.n = n0; }
     };
-    const l = [0, 1, 2, 3, 4].map(n => lev(n)), e = Array.from({ length: 10 }, (_, n) => lev(n, true)), andel = (q: { slakt: number; gor: number; val: number }) => `${q.slakt} slaktar och ${q.gor} gör en kniv av ${q.val} val`;
+    const l = [0, 1, 2, 3, 4].map(n => lev(n)), e = Array.from({ length: 10 }, (_, n) => lev(n, true)), eNoll = Array.from({ length: 5 }, (_, n) => lev(n, true, 0)), andel = (q: { slakt: number; gor: number; val: number }) => `${q.slakt} slaktar och ${q.gor} gör en kniv av ${q.val} val`;
     return [
       [`i de nio fattiga byarna låg minst tio fällda djur i förrådet i ${djur.join(', ')} timmar av sex, och kniven saknades i ${tim.join(', ')} av dem: ${(100 * sum(tim) / Math.max(1, sum(djur))).toFixed(0)} % (före steget ${(100 * FATTIG_FORE.del).toFixed(0)} %)`, sum(djur) >= 6 && sum(tim) / sum(djur) <= FATTIG_FORE.del / 3],
       [`de ${vantat.length} byarna där djuren låg i minst två timmar slaktade ${vantat.map(q => q.slaktat.toFixed(0)).join(', ')} djur, och byarna hade till slut ${x.map(q => q.knivar.at(-1)).join(', ')} knivar`, vantat.length >= 2 && vantat.every(q => q.slaktat > 0) && x.every(q => q.knivar.every(k => k <= 3))],
@@ -418,6 +418,7 @@ SCENARIER.slaktredskap = {
       [`byns enda flinta: djuren blir dåliga om ${en.dygn.toFixed(0)} timmar och elden behöver tändas om ${en.eldTim.toFixed(0)}, och ${en.gor} av ${en.val} val gör kniven. Är elden släckt (${slackt.eldTim.toFixed(0)} timmar) sparas flintan (${slackt.gor}), och också när veden är slut och djuren håller längre än glöden (${slut.dygn.toFixed(0)} mot ${slut.eldTim.toFixed(0)}: ${slut.gor}). Tänder byn med en bågborr görs kniven fast elden är släckt (${borr.gor})`,
         en.dygn < en.eldTim && en.gor > 0 && en.kan && slackt.gor === 0 && !slackt.kan && slut.dygn > slut.eldTim && slut.gor === 0 && borr.gor > 0],
       [`finns ingen flinta hämtas den till kniven, som ärver slaktens värde (steg 16.3.632: ${noll.letar} av ${noll.val} val, "${noll.skal}"), men inte utan djur (${nollUtan.letar}) eller när kniven finns (${nollKniv.letar})`, noll.letar > 0 && nollUtan.letar === 0 && nollKniv.letar === 0 && noll.gor === 0],
+      [`den som är ensam och har djur men ingen flinta hämtar den, gör kniven och slaktar själv, i minst fyra av fem följder, efter ${eNoll.map(q => q.min?.toFixed(0) ?? 'aldrig').join(', ')} minuter (${eNoll.map(q => q.sjalv ? 'ja' : 'nej').join(', ')})`, eNoll.filter(q => q.sjalv && q.slaktat > 0).length >= 4],
       [`det som inget väntar på tar aldrig eldens flinta (${en.yxa} sparas till elden)`, en.yxa === SIM.TROSKEL.flintaSparas],
     ];
   },
