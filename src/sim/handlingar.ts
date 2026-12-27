@@ -264,13 +264,13 @@ const DEF = {
   foder: { namn: 'Föder barn', nara: true, tecken: '🧒', ikon: 'foder', stilla: true, nodFri: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 9.5.29
   forlossa: { namn: 'Hjälper till vid en förlossning', nara: true, tecken: '🩹', stilla: true, hosModern: true }, // steg 9.5.29
   barmat: { namn: 'Bär mat till någon', tecken: '🍽️', foljer: { fas: 'back' }, under: { go: 'hämtar mat', back: 'bär mat' }, framme: true }, // steg 11.12.2 (fangelse.ts)
-  fangen: { namn: 'Sitter i fängelset', nara: true, tecken: '🚪', ikon: 'fangelse', stilla: true, dygn: true, social: true, fortsatter: ['varg', 'rop'] as const }, // pratar genom dörren (steg 11.12.4), och kan varken fly från ett djur eller gå till den som ropar; elden vill hen ut från
+  fangen: { namn: 'Sitter i fängelset', nara: true, tecken: '🚪', ikon: 'fangelse', stilla: true, dygn: true, social: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // pratar genom dörren (steg 11.12.4), och kan varken fly från ett djur eller gå till den som ropar; elden vill hen ut från
   // träningen (steg 15.5.1, trana.ts): vid dockan eller bågmålet (task.ref), med pilbågen vid bågmålet. Färdigheten räknas när passet är slut (tranaRakna), inte av workStep
   trana: { namn: 'Tränar strid', yrke: 'Soldat', tecken: '⚔️', ovar: 'narstrid', stilla: true, tungt: true, trott: 1.5, vapen: true, framme: true, verb: 'tränar', plats: 'station', redskap: { bage: { namn: 'Skjuter mot bågmålet', tar: 'Tar pilbågen.' } } },
   fangvakt: { namn: 'Vaktar fängelset', yrke: 'Väktare', tecken: '👁️', ikon: 'fangelse', stilla: true, vapen: true, dygn: true }, // steg 11.12.5 (fangelse.ts)
   stoppa: { namn: 'Går för att stoppa fången', tecken: '🚪', ikon: 'fangelse', framme: true }, // steg 11.12.5: larmet rymning
   besokFange: { namn: 'Pratar med fången genom dörren', nara: true, tecken: '🚪', ikon: 'fangelse', framme: true, stilla: true, social: true }, // steg 11.12.4 (fangelse.ts) // steg 11.12.1 (fangelse.ts)
-  rymma: { namn: 'Slår sönder fängelsets dörr', tecken: '🚪', ikon: 'fangelse', framme: true }, // steg 11.12.1: trädörrens 20 minuter
+  rymma: { namn: 'Slår sönder fängelsets dörr', tecken: '🚪', ikon: 'fangelse', framme: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 11.12.1: trädörrens 20 minuter
   medvetslos: { namn: 'Ligger medvetslös', sover: true, nara: true, tecken: '✨', stilla: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const, nodFri: true },
   iselen: { namn: 'Bärs i bärselen', nara: true, tecken: '🫂', stilla: true, vila: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const, nodFri: true }, // spädbarnet hos modern (steg 13.2.3, barsele.ts)
   buren: { namn: 'Bärs hem', nara: true, tecken: '🫂', stilla: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const, nodFri: true },

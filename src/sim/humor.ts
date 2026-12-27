@@ -14,11 +14,9 @@ import { isLight } from './tid';
 import { Ting, tingOf } from './agande';
 import { Act } from './handlingar';
 import { sakAgd, sinEgen } from './ord';
-import { DAY, H, HOUR, MIN, Person, State, Task, W } from './typer';
+import { DAY, HOUR, MIN, Person, State, Task } from './typer';
 import { Station, isKlar, rivStation, stationDef, stationerOf, vidStation } from './stationer';
 import { roomAt } from './byggnad';
-import { groundOf } from './mark';
-import { nasbara } from './vag';
 import { formogenheter } from './varde';
 import { balans } from './balans';
 import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
@@ -156,9 +154,8 @@ export const UTBROTT_ACTS = [...new Set(UTB_LISTA.filter(k => k !== 'flytta').ma
 // den p kan gå fram till (steg 16.3.179): genom fängelsets vägg når ingen (Person.fange: båda i samma fängelse eller ingen av
 // dem), och i övrigt dit vägsökningen når (nasbara i vag.ts, räknad en gång och bara om den behövs)
 export function kanGaFram(s: State, p: Person) {
-  let nas: Uint8Array | undefined;
-  const ruta = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v)));
-  return (q: Person) => p.fange?.hus === q.fange?.hus && (nas ??= nasbara(groundOf(s), p.x, p.y))[ruta(q.y, H) * W + ruta(q.x, W)]! > 0;
+  const till = garTill(s, p);
+  return (q: Person) => p.fange?.hus === q.fange?.hus && till(q.x, q.y);
 }
 // den närmaste p kan vara elak mot (eller slå) och gå fram till, och en sak p kan slå sönder (sin egen helst, annars byns; ingen
 // som någon har i handen, på sig eller i en börda)
@@ -444,3 +441,4 @@ import { RUS, kanSupa, rusAv, supa } from './rus';
 import { angerText, angerTim, angra } from './skuld';
 import { tanke, tankeGrupp } from './tankar';
 import { radKrok } from './radtal';
+import { garTill } from './nabar';

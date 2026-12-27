@@ -1746,6 +1746,46 @@ SCENARIER.fangelseplatser = {
   },
 };
 
+SCENARIER.fangebrand = {
+  env: { BALANS: 'fangelse.vakt=0,fangelse.stoppBas=-9,bjornmote.anfall=0' }, // ingen vaktar och ingen går dit: vakten prövas i fangvakt
+  lang: true,
+  text: 'Steg 16.3.180: den som sitter i fängelset kan varken fly eller släcka när det brinner nära eller en tornado går förbi, och sitter kvar utan att välja om gång på gång. Värmen från elden gör hens vilja att ta sig ut större, och då slår hen sönder dörren i ett svep och kommer ut. Ett slagsmål på isen ser den som står på stranden, och hen går emellan eller undan som på land',
+  kor: () => {
+    const by = () => {
+      const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60);
+      const h = SIM.housesOf(s)[0]!; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s);
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!; SIM.satt(s, p, h, 'Dömd i scenariot', s.now + 2 * SIM.DAY); p.pot.mod = 10; p.thoughts = [{ text: 'Mår bra', v: 0.4, until: s.now + 30 * SIM.DAY }]; return { s, h, p }; // nöjd nog att sitta kvar när inget händer
+    };
+    // så många gånger hen valt varje uppgift på min minuter
+    const val = (s: SIM.State, p: SIM.Person, min: number, varje?: () => void) => {
+      const sedda = new Set<SIM.Task>(), n: Record<string, number> = {}, slut = s.now + min * SIM.MIN;
+      while (s.now < slut) { varje?.(); SIM.step(s, 1); if (p.task && !sedda.has(p.task)) { sedda.add(p.task); n[p.task.act] = (n[p.task.act] ?? 0) + 1; } }
+      return n;
+    };
+    const antal = (n: Record<string, number>) => Object.values(n).reduce((a, x) => a + x, 0), visa = (n: Record<string, number>) => Object.entries(n).map(([k, x]) => `${k} ${x}`).join(', ');
+    const elda = (s: SIM.State, i: number) => { s.brand = { t: s.now, x: i % SIM.W, y: Math.floor(i / SIM.W), kalla: 'gnista', r: [[i, s.now, s.now + SIM.HOUR, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0, hot: 1 } as unknown as SIM.State['brand']; };
+    const ruta = (p: SIM.Person, d: number) => Math.floor(p.y) * SIM.W + Math.floor(p.x) + d;
+    const t = by(); t.s.tornado = { start: t.s.now, fran: t.s.now, till: t.s.now + SIM.HOUR, bana: [t.p.x + 5, Math.max(1, t.p.y - 8), t.p.x + 5, t.p.y + 40], L: 48, u: 0, trad: 0, vagg: 0, lyft: 0, sonder: 0, skadade: 0, storlek: 'liten', test: true } as unknown as SIM.State['tornado'];
+    const tornado = val(t.s, t.p, 20);
+    const l = by(), li = ruta(l.p, 15), langt = val(l.s, l.p, 20, () => elda(l.s, li));
+    // så nära att värmen precis når fram till hens plats
+    const n = by(), varmt = [6, 5, 4, 3, 2].find(d => { elda(n.s, ruta(n.p, d)); return SIM.brandHetta(n.s, n.p.x, n.p.y) > 0; }) ?? 1, ni = ruta(n.p, varmt), nara = val(n.s, n.p, 60, () => { if (n.p.fange) elda(n.s, ni); else n.s.brand = undefined; }), ute = !n.p.fange;
+    const c = by(), lugnt = val(c.s, c.p, 60), kvar = !!c.p.fange;
+    // isen: den som står på stranden når den som står på sjön när den ligger, som i vägsökningen
+    const isen = (() => {
+      const { s, p } = by(), [q, r] = SIM.living(s).filter(x => x !== p) as [SIM.Person, SIM.Person], v = SIM.vattenNu(s), i = v.findIndex((x, k) => x === SIM.T.Vatten && [1, -1, SIM.W, -SIM.W].every(d => v[k + d] === SIM.T.Vatten));
+      q.x = i % SIM.W + 0.5; q.y = Math.floor(i / SIM.W) + 0.5; const utan = SIM.kanGaFram(s, r)(q); s.is = { vatten: 0, cm: 40 } as SIM.State['is']; return { utan, med: SIM.kanGaFram(s, r)(q) };
+    })();
+    return [
+      [`när en tornado går förbi sitter fången kvar och väljer inte om gång på gång (på 20 minuter: ${visa(tornado)})`, antal(tornado) <= 2 && !!t.p.fange],
+      [`inte heller när det brinner femton rutor bort (${visa(langt)})`, antal(langt) <= 2 && !!l.p.fange],
+      [`brinner det så nära att värmen når fram (${varmt} rutor bort) vill hen ut, slår på dörren och kommer ut inom en timme (${visa(nara)}; ute: ${ute})`, (nara.rymma ?? 0) >= 1 && (nara.rymma ?? 0) <= 3 && ute],
+      [`utan eld sitter hen kvar den timmen (${visa(lugnt)})`, kvar && !lugnt.rymma],
+      [`den som står på isen når man bara när den ligger (utan is ${isen.utan}, med is ${isen.med})`, !isen.utan && isen.med],
+    ];
+  },
+};
+
 SCENARIER.fangkruka = {
   env: { BALANS: 'fangelse.bryt=100' }, // fången bryter sig inte ut: rymningen prövas i rovarrymmer och fangelse
   lang: true,

@@ -556,6 +556,9 @@ function ser(s: State, b: Brand) {
 // den som vet om elden avbryter det hen gör när hen ska släcka eller gå undan (inte den som slåss, vårdar eller bärs)
 function soker(s: State, b: Brand, hot: boolean) {
   for (const p of living(s)) {
+    // den som sitter inlåst kan varken släcka eller fly: elden gör bara viljan att ta sig ut större (utVilja i fangelse.ts), och går den över
+    // gränsen väljer hen om
+    if (p.fange) { if (p.task?.act === 'fangen' && larmNu(s, p, 'brand') && brandKrok.villUt(s, p)) avbryt(s, p); continue; }
     if (!p.task || !larmAvbryter(p.task, 'brand') || !larmNu(s, p, 'brand') || !brandMal(s, b, p, hot)) continue;
     avbryt(s, p); count(s, 'brand avbryter');
   }
@@ -836,3 +839,4 @@ import { forlustFore, forlustEfter } from './tankelage';
 import { tanke } from './tankar';
 import { husFolk } from './byggnader';
 import { kronikaBer } from './berattelser';
+export const brandKrok = { villUt: (_s: State, _p: Person) => false };

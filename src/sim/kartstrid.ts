@@ -542,8 +542,8 @@ export function narStridVal(s: State, p: Person): { act: Act; why: string; spot:
         + KARTSTRID.skiljaBand * band + (ledareOf(s) === p ? KARTSTRID.skiljaLedare : 0) + brus();
       const undan = KARTSTRID.undanBas + KARTSTRID.undanMod * (10 - stat(p, 'mod', s.now)) / 10 + (a < ALDER.vuxen ? KARTSTRID.undanBarn : 0) + KARTSTRID.undanTorst * torst + brus();
       // genom fängelsets vägg går ingen emellan och ingen behöver gå undan: samma fråga som utbrotten (kanGaFram i humor.ts, steg 16.3.179)
-      const nar = star.some(k => !personAv(s, k)) || folk.some(kanGaFram(s, p));
-      v = !nar ? 'kvar' : skilja > 0 && skilja >= undan ? 'skilja' : undan > 0 ? 'undan' : 'kvar';
+      v = skilja > 0 && skilja >= undan ? 'skilja' : undan > 0 ? 'undan' : 'kvar';
+      if (v !== 'kvar' && !star.map(k => personAv(s, k)).filter((q): q is Person => !!q).some(kanGaFram(s, p))) v = 'kvar';
       (g.val ??= {})[p.id] = v; count(s, 'serStrid_' + v);
     }
     if (v === 'skilja') return { act: 'skilja', why: `Går emellan ${och(star.map(k => k.namn))}`, spot: { x: mx, y: my }, dur: HOUR / 12, ref: g.id };

@@ -137,7 +137,7 @@ import { balans } from './balans';
 import { grilla, torka } from './matlagning';
 import { stepBrasor } from './brasor';
 import { iVattnetNu, sjoRakna, vattenNu } from './sjo';
-import { FANG, brytKlar, burenKruka, fangKrukorSaknas, fangKrukaSlag, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
+import { FANG, utVilja, brytKlar, burenKruka, fangKrukorSaknas, fangKrukaSlag, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
 import { akel, golvSuger, latrinUpptagen, latrinerVaxerIgen, regnetTvattar, smutsigtPlock, smutsMatTimme, toaBesok, toaNara } from './smuts';
 import { iselenSteg, seleMed } from './barsele';
 import { DRICKA_ACTS, TORST, drickMin, dryckKrok, drick, torstig, torstSteg, vardVatten, vattenFram, vattenFylld } from './torst';
@@ -344,6 +344,7 @@ isKrok.bar = s => isKost(s) !== undefined; // isen bär den som slåss som den s
 fangelseKrok.slass = (s, vakter, q) => { kartStridBorja(s, 'slagsmal', [vakter, [q]], 'vid fängelsets dörr', { typ: 'fangelse', fange: q.id }); }; // när striden är slut sitter fången kvar om hen gav upp (EFTER.fangelse, steg 16.3.180)
 fangelseKrok.iStrid = (s, p) => !!kartStridAv(s, p); // den som slåss väljer inget nytt (steg 16.3.180)
 fangelseKrok.brott = (s, p) => { handelse(s, p, 'rymning'); };
+brandKrok.villUt = (s, p) => utVilja(s, p) >= FANG.bryt;
 fangelseKrok.brinner = (s, x, y) => brandHetta(s, x, y) > 0;
 // maten till fången (steg 11.12.2): den närmaste stacken med mat, en hel portion av det som finns (hela resurser), och måltiden
 fangelseKrok.matStack = (s, p, ved) => { let b: { x: number; y: number } | undefined, bd = Infinity; for (const a of stacksOf(s)) if ((ved ? a.k === 'ved' : isFood(a.k)) && a.n >= 1 && isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; } } return b; };
@@ -2306,5 +2307,6 @@ import { tankarTimme } from './tankelage';
 import { drommar } from './drommar';
 import { gudlosDygn } from './rykten';
 import { slappAmmo, ammoIHanden, stenKrok } from './vakt';
+import { brandKrok } from './brand';
 stenKrok.ta = takeMaterial;
 for (const act of ['forsvar', 'larmhjalp'] as const) MEDAN[act] ??= (s, p, t) => ammoIHanden(s, p, t); // stenarna och pilarna i handen (steg 15.1.69)
