@@ -21136,3 +21136,70 @@ SCENARIER.hungerfamilj = {
     ];
   },
 };
+
+SCENARIER.familjeved = {
+  text: 'Steg 16.3.614: familjens ved räknas som familjens mat när någon tänder eller fyller på en eld (Behovsstegen och Eget i förrådet, i fliken Människan). Finns bara partnerns ved i förrådet tänds härden i familjens hus med den, med tänddonet eller med en brand från en annan eld, och den fylls på. Byns ved tas först, sedan den egna och sist familjens, och familjens är en gåva. En främlings ved eldar man inte med. Betet, rusmedlet och måltiden på bröllopet frågar på samma sätt',
+  kor: () => {
+    // istid. Familjens hus med en härd ligger en bit från lägret, och p står och fryser framför härden. q äger veden (n ved); av byns finns bara tänddonet, hö och
+    // kol, och en gren till branden. De andra ligger långt bort. partner: p och q är ett par som hör till härden. laget: härden är släckt, glöder, eller är
+    // släckt medan den första elden brinner en bit bort (brand). Utan flinta går det bara att tända med branden
+    const med = (seed: number, band: 'partner' | 'framling', laget: 'slackt' | 'glod' | 'brand') => {
+      const s = SIM.createState(seed, START); s.now = SIM.ageStart(s, 0) + 3 * HOUR; klockan(s, 10); s.vargar = [];
+      const e = SIM.eldPlats(s), fri = (x: number, y: number) => { for (let j = -1; j <= 7; j++) for (let i = -1; i <= 7; i++) if (!SIM.ledig(s, x + i, y + j)) return false; return true; };
+      let at: { x: number; y: number } | undefined;
+      for (let r = 11; r < 40 && !at; r++) for (let i = 0; i < 64 && !at; i++) { const x = Math.round(e.x + Math.cos(i * Math.PI / 32) * r), y = Math.round(e.y + Math.sin(i * Math.PI / 32) * r); if (fri(x, y)) at = { x, y }; }
+      if (!at) throw new Error('ingen plats för huset');
+      const [p, q] = vuxna(s) as [SIM.Person, SIM.Person];
+      for (const o of living(s)) { o.partner = o.mother = o.father = undefined; o.hunger = 1; o.pot.empati = 20; }
+      const hus = husPa(s, at.x, at.y, 7, 7, true); if (band === 'partner') { p.partner = q.id; q.partner = p.id; } hus.ag = p.id;
+      const hard = { ...SIM.newFire(), id: 995, at: { x: at.x + 2, y: at.y + 1 }, hearth: 'hard', ring: true, folk: [p.id, q.id] } as SIM.Fire;
+      s.eldar = [hard]; s.fire.ring = true;
+      for (const f of [s.fire, hard]) Object.assign(f, { lit: false, fuel: 0, emberUntil: undefined });
+      if (laget === 'glod') hard.emberUntil = s.now + 3 * HOUR;
+      if (laget === 'brand') Object.assign(s.fire, { lit: true, fuel: 5 });
+      SIM.setStock(s, { ved: 0, grenar: laget === 'brand' ? 1 : 0, torrgras: 12, kol: 6, flinta: laget === 'brand' ? 0 : 5, sten: 0 }); setFood(s, 400);
+      SIM.put(s, 'ved', 20, { [q.id]: 20 }); SIM.touch(s);
+      Object.assign(p, { x: at.x + 3.5, y: at.y + 4.5, warm: 0.3, task: undefined }); p.skill.hantverk = 100; // skicklig, så att tändningen inte hänger på många försök
+      return { s, p, q, hard };
+    };
+    // spelet i tim timmar: p väljer själv, de andra ligger kvar. Med branden prövas sättet att tända: valet frågar om det går, och hen gör det
+    const spel = (m: ReturnType<typeof med>, tim = 4) => {
+      const { s, p, q, hard } = m; let max = 0, tand = false;
+      const sa = hard.emberUntil === undefined && s.fire.lit && SIM.kanTanda(s, p, hard) ? SIM.tandSatt(s, p, hard) : undefined;
+      if (sa?.kalla) { const v = SIM.vidEld(s, sa.kalla, 0, 1.3); p.task = { act: 'tanda', phase: 'go', tx: v.x, ty: v.y, until: s.now + 3 * HOUR, carry: 0, why: '', ref: hard.id, brand: 'hamta', kalla: -1 } as SIM.Task; }
+      for (let i = 0; i < tim * STEG_TIM && !(tand && max > 2); i++) {
+        for (const o of living(s)) if (o !== p) { o.warm = 1; if (o.task?.act !== 'sova') o.task = { act: 'sova', phase: 'do', tx: o.x, ty: o.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; }
+        hard.folk = [p.id, q.id]; p.warm = Math.min(p.warm, 0.4);
+        SIM.step(s, BEAT); max = Math.max(max, hard.fuel); tand ||= hard.lit;
+      }
+      return { tand, max, tog: 20 - SIM.avenUnderVattnet(() => SIM.ownsAmount(s, q, 'ved')), gava: s.stat?.gava_familjeved ?? 0, stulet: s.stat?.stold_ved ?? 0 };
+    };
+    const FRON = [16, 1, 6], LAGEN = ['slackt', 'glod', 'brand'] as const, ORD = { slackt: 'släckt', glod: 'glöder', brand: 'släckt, med en eld att tända vid' };
+    const par = LAGEN.map(l => FRON.map(f => spel(med(f, 'partner', l)))), fr = LAGEN.map(l => FRON.map(f => spel(med(f, 'framling', l), 1)));
+    // ordningen: tre ved av byns, två egna och partnerns
+    const o = med(16, 'partner', 'glod'); SIM.put(o.s, 'ved', 3); SIM.put(o.s, 'ved', 2, { [o.p.id]: 2 }); SIM.changed(o.s);
+    const far = SIM.fuelFor(o.s, o.p), vems = [3, 2, 4].map(n => { const ag: Record<number, number> = {}; SIM.takeFuel(o.s, n, o.p, ag); return ag; });
+    const ordning = [SIM.BYN, o.p.id, o.q.id].every((id, i) => Object.entries(vems[i]!).every(([k, v]) => (+k === id) === (v > 0)));
+    // personens dygn med ved räknar partnerns en gång
+    const d = med(16, 'partner', 'glod'), dygn = SIM.egnaVedDygn(d.s, d.p) * SIM.vedPerDygn(d.s) / living(d.s).length;
+    // de andra som frågade på ett eget sätt: partnerns rens och mört som bete, partnerns flugsvamp och partnerns mat på bröllopet
+    const sak = (band: 'partner' | 'framling') => {
+      const m = med(16, band, 'glod'), { s, p, q } = m; setFood(s, 0); for (const k of SIM.FOOD) SIM.setAmount(s, k, 0);
+      const bete = (k: string) => { SIM.put(s, k, 1, { [q.id]: 1 }); SIM.changed(s); const v = SIM.HAMTAS.fiske!.av(s, p, {} as SIM.Task)?.[k] ?? 0; SIM.setAmount(s, k, 0); return v; };
+      const rens = bete('fiskrens'), mort = bete('mort'), rm = Object.entries(SIM.RUSMEDEL as Record<string, { saker?: string[] }>).find(([, r]) => r.saker?.length)!, svamp = rm[1].saker![0]!;
+      SIM.put(s, svamp, 1, { [q.id]: 1 }); SIM.changed(s);
+      const rus = SIM.rusmedelFor(s, p, rm[0] as Parameters<typeof SIM.rusmedelFor>[2]) === svamp;
+      SIM.setAmount(s, svamp, 0); SIM.put(s, 'bar', 5, { [q.id]: 5 }); SIM.changed(s); s.ritual = { k: 'brollop', a: p.id, b: q.id, start: s.now, slut: s.now + HOUR, x: p.x, y: p.y } as unknown as SIM.State['ritual'];
+      return [rens === 1, mort === 1, rus, SIM.ritualMat(s, p)?.av.bar === 1];
+    };
+    const mina = sak('partner'), andras = sak('framling');
+    return [
+      ...LAGEN.map((l, i) => [`härden i familjens hus (${ORD[l]}) brinner av partnerns ved, den enda i förrådet, i ${par[i]!.filter(x => x.tand && x.max > 1).length} av ${FRON.length} byar (${par[i]!.map(x => x.tog).join(', ')} tagna)`, par[i]!.every(x => x.tand && x.max > 1 && x.tog > 0)] as [string, boolean]),
+      [`veden är en gåva från partnern (${par.flat().map(x => x.gava).join(', ')}) och ingen stöld`, par.flat().every(x => x.gava > 0 && !x.stulet)],
+      [`en främlings ved eldar hen inte med (${fr.flat().map(x => x.tog).join(', ')} tagna)`, fr.flat().every(x => x.tog === 0 && !x.stulet)],
+      [`hen får elda med ${far} ved och tar byns först, sedan sin egen och sist partnerns`, far === 25 && ordning],
+      [`i dygnen hens ved räcker räknas partnerns en gång (${dygn.toFixed(1)} av 20 ved)`, Math.abs(dygn - 20) < 1e-6],
+      [`partnerns rens, mört, svamp och bär räknas till betet, ruset och bröllopet (${mina.map(x => x ? 'ja' : 'nej').join(', ')}), en främlings inte (${andras.map(x => x ? 'ja' : 'nej').join(', ')})`, mina.every(Boolean) && !andras.some(Boolean)],
+    ];
+  },
+};

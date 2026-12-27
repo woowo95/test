@@ -9,7 +9,7 @@ import { Act, HOUR, Person, State, Task } from './typer';
 import { farHjalpaMed, getable, getable1, takeFri, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
-import { amountOf, arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, mayTake, helaAv, narmasteMed, platsKrok, ownsAmount, ownsId, use, type Uttag, vedIBordan, familjensMat, forstaMat, forstaMatUr } from './lager';
+import { farTaSjalv, amountOf, arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, helaAv, narmasteMed, platsKrok, ownsId, use, type Uttag, vedIBordan, familjensMat, forstaMat, forstaMatUr } from './lager';
 import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
@@ -111,8 +111,8 @@ HAMTAS.grava = { av: gravaHamtas, byns: true };
 HAMTAS.gravbesok = { av: (s, p, tk) => gravbesokHamtas(s, p, tk), byns: true };
 HAMTAS.runsten = { av: () => ({ huggen_sten: SKRIFT.stenar }), byns: true };
 HAMTAS.skriva = { av: () => ({ pergament: 1 }), byns: true };
-// betet till fisket: fiskrens, eller en mört hen äger (steg.ts UTFALL.fiske)
-HAMTAS.fiske = { valfri: true, av: (s, p): Record<string, number> | undefined => mayTake(s, p, 'fiskrens') >= 1 ? { fiskrens: 1 } : ownsAmount(s, p, 'mort') >= 1 ? { mort: 1 } : undefined };
+// betet till fisket: fiskrens, eller en mört hen eller familjen äger (steg.ts UTFALL.fiske)
+HAMTAS.fiske = { valfri: true, av: (s, p): Record<string, number> | undefined => farTaSjalv(s, p, 'fiskrens') >= 1 ? { fiskrens: 1 } : farTaSjalv(s, p, 'mort', 'byn') >= 1 ? { mort: 1 } : undefined };
 
 // det man kastar och skjuter när larmet gått (steg 15.1.69, vakt.ts): pilarna till bågen, stenarna till slungan, och stenarna att
 // kasta för den som inget vapen fick, av byns först. Väl framme tar hen dem i handen (ammoIHanden)

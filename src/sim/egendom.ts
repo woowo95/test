@@ -42,7 +42,7 @@ export function lends(s: State, owner: number, p: Person) {
 }
 
 // det p äter av en annans i familjen är en gåva från den (steg 15.1.228, takeFood i lager.ts; satt i behov.ts)
-export const matGavaKrok: { f: (s: State, g: Person, p: Person, k: string, n: number) => void } = { f: () => {} };
+export const gavaKrok: { f: (s: State, g: Person, p: Person, k: string, n: number) => void } = { f: () => {} };
 // n av ett slag ska tas av p ur andelarna shares (byns del under BYN). common = till byns eld eller hus.
 // fran = det tas av den personens (stöld). Ger hur mycket som tas av varje ägare, i den ordning man tar
 export function takeOrder(s: State, p: Person | undefined, shares: Del, n: number, common = false, fran?: number): [number, number][] {

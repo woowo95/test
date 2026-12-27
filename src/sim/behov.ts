@@ -19,7 +19,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { ataKan, farAta, type Utan, tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
+import { ataKan, farTaSjalv, tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -29,7 +29,7 @@ import { kroppensMat, matPerDygn } from './ekonomi';
 import { FORRADSMAL, REDSKAPMAL, arMaterial, buffert, eldReserv, villHaAv } from './forradsmal';
 import { balans } from './balans';
 import { RELT, arBast, arRivaler, minnsGava } from './relationer';
-import { matGavaKrok as egendomKrok } from './egendom';
+import { gavaKrok as egendomKrok } from './egendom';
 import { dampning, handelse, smakMat, RYKTE } from './rykten';
 import { VED, vedPerDygn } from './eld';
 import { BYTE, Part, Vara, vidLura, byteKlart, nyssBytt, flytta, gavaKlar, varorText, vardeOf, vardeAv, kartOf, gerVarde, gerEn, farFor, likaManga, mestFor, type StyckVarde } from './byte';
@@ -57,7 +57,7 @@ import { blottOm, torrVed, torrtOm } from './blotved';
 // gånger så mycket), Gemenskap (`DELA.gemenskapGe`) och byns rikedom (i en rik by ger man mindre, ner till `DELA.rikGe`
 // (0,7), men inte till barn och partner); en förälder delar också sitt sista med sitt barn, partner och släkt behåller
 // en portion, andra `kvar`. `VED` (sedan v41, i eld.ts sedan v51): den som fryser när elden brinner svagt fyller på med
-// byns ved och sin egen, ber om ved som gåva och tar i yttersta nöd någon annans (`fetchFuel` med `fran`). Material till
+// byns ved, sin egen och familjens, ber om ved som gåva och tar i yttersta nöd någon annans (`fetchFuel` med `fran`). Material till
 // ett arbete (tillverka, bygga, tända): `getable` (hur mycket p kan få) och `takeMaterial` (sitt eget och byns, en gåva
 // av den i närheten, sist en stöld efter samma regel som maten). `stole`/`noticeTheft` är samma för allt. Byten under `DELA.byteMinst` blir inte av. Räknas i
 // `byten` och `byte_mat`, `byte_ved`, `byte_material`, `byte_redskap`, och kvällens byten i `kvallsbyten`. Räknas i
@@ -68,7 +68,6 @@ export interface Behov {
   slag: readonly string[]; // vilka saker i förrådet som fyller behovet
   vanligt: string; // det vanliga slaget, som en enhet av behovet värderas efter (stoldBetydde)
   per?: Record<string, number>; // hur mycket ett av slaget fyller (ved: en gren är 0,4 ved); annars 1
-  far: (s: State, p: Person, k: string, utan?: Utan) => number; // det p får ta av slaget: samma fråga som hämtningen (och ätandet) ställer; utan = utan familjens eller byns
   gar?: (s: State, p: Person, k: string) => boolean; // p använder slaget (maten tron inte förbjuder); annars alla
   minst: number; // minsta mängd som hjälper
   mangd: (p: Person, now: number) => number; // hur mycket man tar eller ber om på en gång
@@ -191,7 +190,7 @@ export const MAT: Behov = {
   // Ransoneringen (steg 15.4.3) flyttar gränsen efter hur mycket man lyder; den som är hungrig nog äter ändå
   behover: (s, p) => p.hunger < KROPP.hungrig * ransonGrans(s, p) && (p.hunger < KROPP.hungrig * VARDRATT.snal || !mindreMat(s, p, () => foodDays(s))), genast: true, // bordet gör inte att man äter tidigare (steg 13.8.10)
   fara: (_s, p) => p.hunger <= 0 ? 1 - p.health : 0, // man svälter när hungern är slut, och hälsan sjunker
-  far: (s, p, k, utan) => farAta(s, p, k, utan), gar: (s, p, k) => ataKan(s, p, k), // sitt eget, familjens och byns av det hen äter, som takeFood tar
+  gar: (s, p, k) => ataKan(s, p, k), // av det hen får ta räknas det hen äter, som takeFood tar
   anvand: eat,
 };
 
@@ -200,7 +199,7 @@ export const MAT: Behov = {
 let behovLista: Behov[] | undefined;
 const BEHOV = () => behovLista ??= [MAT, VED];
 
-// det p själv har och får ta för behovet (b.far: samma fråga som hämtningen ställer), och det i budgetens matdelar som hen får äta ur
+// det p själv har och får ta för behovet (farTaSjalv i lager.ts: samma fråga som hämtningen, ätandet och elden ställer), och det i budgetens matdelar som hen får äta ur
 // (Maten genom budgeten, steg 16.3.579)
 export const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
@@ -209,14 +208,14 @@ function hasFor(s: State, p: Person, b: Behov, utan?: 'familjen') {
   let n = 0, delar: number[] | undefined;
   for (const k of b.slag) {
     let m = iBordan(p, k); // med det hen bär (steg 11.1.77)
-    if (slagFinns(s, k)) { m += b.far(s, p, k, utan); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
+    if (slagFinns(s, k)) { m += farTaSjalv(s, p, k, utan); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
     if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k);
   }
   return n;
 }
 export function ownFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) n += ownsAmount(s, p, k) * perOf(b, k); return n; }
 // sitt eget och familjens: den som har det byter inte till sig mer (Behovsstegen: eget, familjens som gåva, sedan ett byte)
-function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = b.far(s, p, k, 'byn'); if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k); } return n; }
+function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = farTaSjalv(s, p, k, 'byn'); if (m > 0 && (!b.gar || b.gar(s, p, k))) n += m * perOf(b, k); } return n; }
 // p behöver det och har inget eget eller av byns att ta. Familjens räknas inte: det hen bär är hens eget och äts före familjens
 const lacksFor = (s: State, p: Person, b: Behov) => b.behover(s, p) && hasFor(s, p, b, 'familjen') < b.minst;
 // den närmaste stacken utom räckhåll där p får ta det hen behöver (steg 11.1.77)
@@ -254,10 +253,10 @@ export function familjMatDygn(s: State, fam: readonly Person[]) {
   return d > 0 ? n / d : 0;
 }
 export function egnaMatDygn(s: State, p: Person) {
-  let n = hasFor(s, p, MAT);
-  for (const q of living(s)) if (q !== p && isFamily(q, p) && !arFamilj(q, p)) n += ownFor(s, q, MAT); // partnerns och släktens är med i hasFor
-  return n / MAT.kvar(s, p);
+  return (hasFor(s, p, MAT) + utanforKretsen(s, p, q => ownFor(s, q, MAT))) / MAT.kvar(s, p);
 }
+// det de i familjen har som p inte får ta själv men får av dem (isFamily utan arFamilj): partnerns och släktens räknas redan i det p får ta
+export const utanforKretsen = (s: State, p: Person, har: (q: Person) => number) => living(s).reduce((n, q) => q !== p && isFamily(q, p) && !arFamilj(q, p) ? n + har(q) : n, 0);
 
 // varje steg: den som behöver något tar av sitt eget och byns. Finns inget ber hen någon i närheten om det, och i
 // yttersta nöd stjäl hen
@@ -352,8 +351,8 @@ function valjOffer(s: State, p: Person, o: Offer[]): Offer | undefined {
 export const desperatMat = (s: State, p: Person) => desperat(s, p, MAT);
 // ... och det finns mat att stjäla där frågan ställs: hen går dit, som till sin egen mat (ataVal i val.ts, steg 16.3.579)
 export const kanStjalaMat = (s: State, p: Person) => desperatMat(s, p) && agareFor(s, p, MAT).length > 0;
-// det p äter av familjens i förrådet är en gåva från g (steg 15.1.228), som materialet som ges (takeMaterial1)
-egendomKrok.f = (s, g, p, _k, n) => { const r = getRel(s, p, g); r.op = clamp(r.op + 1, -100, 100); minnsGava(s, g, p); count(s, 'gava_familjemat', n); };
+// det p äter eller eldar med av familjens i förrådet är en gåva från g (steg 15.1.228 och 16.3.614), som materialet som ges (takeMaterial1)
+egendomKrok.f = (s, g, p, k, n) => { const r = getRel(s, p, g); r.op = clamp(r.op + 1, -100, 100); minnsGava(s, g, p); count(s, 'gava_familje' + (behovMed(k)?.id ?? k), n); };
 export const isFamily = (g: Person, m: Person) => isParent(g, m) || g.partner === m.id || isKin(g, m) || arBast(g, m); // den bästa vännen delar man med som med släkt (steg 3.1.1)
 // g är vaken (familjen kan man väcka) och så nära m att m kan be g om något (familjen längre bort)
 const narvarande = (g: Person, m: Person) => { const fam = isFamily(g, m); return (g.task?.act !== 'sova' || fam) && Math.hypot(g.x - m.x, g.y - m.y) <= (fam ? DELA.fragaFamilj : DELA.fragaR); };

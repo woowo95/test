@@ -286,6 +286,10 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där någon blöder ur ett stort sår: hjälparen trycker i pass på tio minuter (`HALSA.tryckPass`) i stället för att välja om varje minut, och den skadade håller stilla. Övningen i läkekonst och tacksamheten kommer en gång per pass, alltså mer sällan för den som bara trycker. Uppgiften får två valfria fält (`hallsStill`, `tryck`); ingen uppgradering behövs.
 
+## Steg 16.3.614 Familjens ved räknas som familjens mat (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där någon i en familj har ved och en annan fryser, tänder eller lägger på: hen tar partnerns eller släktens ved (en gåva, som maten, räknad i `gava_familjeved`) i stället för att be om den, hämta ny eller vänta. Betet, rusmedlet, bröllopets mat och den mat man jämför krogen med räknar också familjens. Inget sparat fält ändras.
+
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
 - Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.
