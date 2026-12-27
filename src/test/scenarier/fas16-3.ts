@@ -18803,6 +18803,68 @@ SCENARIER.djurlager = {
   },
 };
 
+SCENARIER.viltplats = {
+  text: 'Steg 16.3.519: rådjuren, vildsvinen och fåglarna väljer sin nya plats efter dagens skog och dagens by. I en by som vuxit långt åt ett håll och huggit ner en skog dyker ingen flock upp närmare byns område än artens avstånd, inget vildsvin där skogen är borta och få flockar där marken är nött. Finns ingen skog kvar är vildsvinen borta tills den står där igen. Platserna är desamma efter att byn sparats och lästs in',
+  kor: () => {
+    const { FLOCKARTER, FAGEL, HOUR, FOREST } = SIM, koll: Koll[] = [], f1 = (v: number) => SIM.kortTal(Math.round(v * 10) / 10);
+    const HEM: Record<string, number> = { fagel: FAGEL.hemAvst, ...Object.fromEntries(Object.values(FLOCKARTER).map(f => [f.art, f.tal.hemAvst])) }, arter = Object.keys(HEM);
+    const stallen = (s: SIM.State) => Object.fromEntries([['fagel', SIM.fagelFlockar(s, s.now, undefined, true)], ...Object.values(FLOCKARTER).map(f => [f.art, SIM.flockGrupper(s, f)])]) as Record<string, SIM.Kaningrupp[]>;
+    // timme för timme i spelets egen klocka: flockarna som är nya sedan sist
+    const fram = (s: SIM.State, dygn: number, ny: (art: string, g: SIM.Kaningrupp, i: number) => void) => {
+      const sedda = new Set(Object.values(stallen(s)).flat().map(g => g.id));
+      for (let h = 0; h < dygn * 24; h++) {
+        s.now += HOUR; SIM.simulera(() => SIM.djurSteg(s));
+        for (const [art, gs] of Object.entries(stallen(s))) for (const g of gs) if (!sedda.has(g.id)) { sedda.add(g.id); ny(art, g, Math.floor(g.y) * SIM.W + Math.floor(g.x)); }
+      }
+    };
+    const n: Record<string, number> = {}, narmast: Record<string, number> = {}, forr: Record<string, number> = {}; let hyggen = 0, felSvin = 0, felRad = 0, forrHygge = 0, lika = 0, runda = 0, kvar = 0, flyttad = 0;
+    const nott = { flockar: 0, dar: 0, yta: 0, nottYta: 0 }, utan = { svin: 0, rad: 0, fagel: 0, ater: 0 };
+    for (let seed = 1; seed <= 5; seed++) {
+      const s = SIM.createState(seed, START), { W, H } = SIM, m = SIM.getMap(seed), g = SIM.groundOf(s), start = SIM.startGround(seed), mitt = SIM.bynsMitt(s);
+      SIM.simulera(() => SIM.djurSteg(s));
+      const innan = JSON.stringify(stallen(s));
+      // byn växer 40 rutor åt det håll där kartan är störst: bord i en lång rad
+      const [dx, dy] = ([[1, 0, W - mitt.x], [-1, 0, mitt.x], [0, 1, H - mitt.y], [0, -1, mitt.y]] as const).slice().sort((a, b) => b[2] - a[2])[0]!;
+      for (let k = 4; k <= 40; k += 4) { const x = mitt.x + dx * k, y = mitt.y + dy * k; if (x > 1 && y > 1 && x < W - 3 && y < H - 3) s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x, y, kvar: 0 } as unknown as SIM.Station); }
+      SIM.touch(s);
+      // och skogen åt ena sidan är nedhuggen
+      const hygge = (i: number) => (dx ? Math.floor(i / W) > mitt.y : i % W > mitt.x);
+      for (let i = 0; i < W * H; i++) if (hygge(i) && g.trees[i]! >= FOREST) { g.trees[i] = 0; hyggen++; }
+      if (JSON.stringify(stallen(s)) === innan) kvar++; // flockarna som redan står på kartan står kvar sin tid ut
+      const by = SIM.bynsAvstand(s);
+      // rutorna som platsen valdes bland förut (marken och elden när byn grundades), och som nu är för nära byn eller utan skog
+      for (let i = 0; i < W * H; i++) { const d = Math.hypot(i % W - m.fire.x, Math.floor(i / W) - m.fire.y); if (!SIM.isSoil(m.tiles[i]!)) continue; for (const a of arter) if (d >= HEM[a]! && by.at(i) < HEM[a]!) forr[a] = (forr[a] ?? 0) + 1; if (start.trees[i]! >= FOREST && hygge(i) && d >= HEM.vildsvin!) forrHygge++; }
+      fram(s, 12, (art, _q, i) => {
+        n[art] = (n[art] ?? 0) + 1; narmast[art] = Math.min(narmast[art] ?? Infinity, by.at(i));
+        if (art === 'vildsvin' && !(g.trees[i]! >= FOREST)) felSvin++;
+        if (art === 'radjur') { let nara = false; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (g.trees[i + y * W + x]! >= FOREST) nara = true; if (!nara || g.trees[i]! >= FOREST) felRad++; }
+      });
+      // sparad och inläst: samma platser, också när marken sedan ändras
+      const fore = JSON.stringify(stallen(s)), t = SIM.migrate(JSON.parse(SIM.serialize(s))); runda++;
+      SIM.groundOf(t).trees.fill(0);
+      if (JSON.stringify(stallen(t)) === fore) lika++; else flyttad++;
+      // den nötta marken: halva kartan är upptrampad
+      const u = SIM.createState(seed, START), ug = SIM.groundOf(u); for (let i = 0; i < W * H; i++) if (i % W < W / 2 && ug.trees[i]! < FOREST) { ug.cover[i] = 0; ug.trees[i] = 0; if (ug.buske) ug.buske[i] = 0; }
+      const uby = SIM.bynsAvstand(u), arNott = (i: number) => SIM.markslag(ug, i) === 'bar';
+      for (let i = 0; i < W * H; i++) if (SIM.fyndAt(u, 'fagel', i) > 0 && uby.at(i) >= HEM.fagel!) { nott.yta++; if (arNott(i)) nott.nottYta++; }
+      fram(u, 12, (art, _q, i) => { if (art === 'fagel') { nott.flockar++; if (arNott(i)) nott.dar++; } });
+      // utan skog finns inga vildsvin och rådjur, och när skogen står igen kommer de tillbaka
+      const v = SIM.createState(seed, START), vg = SIM.groundOf(v), skog = vg.trees.slice(); vg.trees.fill(0);
+      SIM.simulera(() => SIM.djurSteg(v));
+      fram(v, 3, art => { if (art === 'vildsvin') utan.svin++; else if (art === 'radjur') utan.rad++; else utan.fagel++; });
+      vg.trees.set(skog);
+      fram(v, 3, art => { if (art === 'vildsvin') utan.ater++; });
+    }
+    koll.push([`ingen flock dyker upp närmare byns område än artens avstånd (${arter.map(a => `${a}: ${n[a] ?? 0} flockar, närmast ${f1(narmast[a] ?? 0)} av ${HEM[a]} rutor, och ${forr[a] ?? 0} rutor för nära räknades förut`).join('; ')})`, arter.every(a => (n[a] ?? 0) >= 20 && narmast[a]! >= HEM[a]! && forr[a]! > 500)]);
+    koll.push([`inget vildsvin dyker upp där skogen är borta (${felSvin} av ${n.vildsvin}; ${hyggen} rutor är nedhuggna, och ${forrHygge} av dem räknades förut), och rådjuren i dagens skogskant (${felRad} utanför av ${n.radjur})`, !felSvin && !felRad && forrHygge > 1000]);
+    const del = nott.dar / nott.flockar, yta = nott.nottYta / nott.yta;
+    koll.push([`fåglarna dyker sällan upp där marken är nött (${f1(del * 100)} % av ${nott.flockar} flockar, på ${f1(yta * 100)} % av rutorna)`, nott.flockar >= 200 && del > 0 && del < yta / 2]);
+    koll.push([`flockarna som redan står på kartan står kvar när byn växer (${kvar} av 5 byar), och står på samma platser när byn sparats och lästs in, också om skogen sedan huggs (${lika} av ${runda}, ${flyttad} flyttade)`, kvar === 5 && lika === runda]);
+    koll.push([`utan skog är vildsvinen och rådjuren borta (${utan.svin} och ${utan.rad} nya flockar, men ${utan.fagel} fågelflockar), och när skogen står igen kommer vildsvinen tillbaka (${utan.ater} flockar)`, !utan.svin && !utan.rad && utan.fagel > 0 && utan.ater >= 5]);
+    return koll;
+  },
+};
+
 SCENARIER.skymningsbete = {
   text: 'Steg 16.3.518: rådjuren betar i skymningen och gryningen. Samma flock står stilla inne bland träden mitt på dagen och på natten, och går ut på den öppna marken och rör sig från plats till plats när ljuset kommer eller går. Den går dit och hoppar inte. Vildsvinen bökar som förut hela dygnet',
   kor: () => {
