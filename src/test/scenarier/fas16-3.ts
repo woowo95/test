@@ -1637,7 +1637,7 @@ SCENARIER.turtak = {
 };
 
 SCENARIER.lyxplats = {
-  text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager och gott om folk fyller veden till platsen och slutar: taket är mjukt, så vid platsen börjar arbeten för veden färre än hälften så ofta som i en by med ett stort lager och lika mycket ved, som fyller vidare mot lyxmålet, och ingen ved läggs ute. Det byn vill ha över platsen är byggbehovet som gör lagret större. Det som ligger i förrådet läses när någon väljer, och det de andra har på väg in räknas med (steg 16.3.480), så det gäller i alla fyra slumpföljderna. Maten följer samma regel: över platsen i ett litet matlager väger arbetet för mat (fyllaMat) mindre än i en by med ett stort matlager och lika mycket mat',
+  text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager och gott om folk fyller veden till platsen och slutar: taket är mjukt, så vid platsen väljer folk en tur som fyller vedförrådet färre än hälften så ofta som i samma by i samma stund med ett stort lager, där de fyller vidare mot lyxmålet, och ingen ved läggs ute. Det byn vill ha över platsen är byggbehovet som gör lagret större. Det som ligger i förrådet läses när någon väljer, och det de andra har på väg in räknas med (steg 16.3.480), så det gäller i alla fyra slumpföljderna. Maten följer samma regel: över platsen i ett litet matlager väger arbetet för mat (fyllaMat) mindre än i en by med ett stort matlager och lika mycket mat',
   lang: true,
   env: { BALANS: 'val.forbTek=0' }, // ingen ny teknik lockar: den är värd mer än att fylla förrådet mot lyxtaket (steg 16.3.483), och här prövas taket
   kor: () => { let vidSma = 0, vidStor = 0; const rader = [6, 7, 8, 9].flatMap(fro => { // fyra slumpföljder (steg 16.3.480)
@@ -1659,8 +1659,21 @@ SCENARIER.lyxplats = {
     const over = vagning(sma, (plats0 + mal0) / 2), overStor = vagning(stor, (plats0 + mal0) / 2);
     sma.vedTill(vBuf / 2);
     const fri = { ...sma, s: SIM.cloneState(sma.s) }, lf = levVed(fri, 24, true); // samma by där lagret får växa: det som inte ryms får plats, och ingen ved blir liggande ute
-    const ls = levVed(sma, 24); stor.vedTill(vBuf / 2); const lst = levVed(stor, 24);
-    vidSma += ls.borjar.filter(x => x.wd >= x.plats).length; vidStor += lst.borjar.filter(x => x.wd >= plats0).length; // lika mycket ved, men lagret rymmer mer
+    // samma by i samma stund, med veden vid platsen i det lilla lagret och med det lilla lagret eller ett stort: hur många av valen på Förbättra
+    // som blir en tur som fyller vedförrådet (raderna fyllaVed och fylla_grenar). Veden till ett projekt eller ett bygge hämtas utan att
+    // fråga lagret och räknas inte (steg 16.3.612). Lagret rymmer här så lite över bufferten som hela rutor ger, så att det är långt till lyxmålet
+    const vedl = sma.s.lagren!.find(z => z.slag === 'bransle')!, w0 = vedl.w; vedl.w = Math.floor(vBuf / perRuta) + 1 + andra; SIM.touch(sma.s); sma.vedTill(vBuf);
+    sma.vedTill(SIM.platsDygn(sma.s, 'ved'));
+    const valjer = (w?: number) => {
+      const s = SIM.cloneState(sma.s); let n = 0;
+      s.delning = { andel: 1 }; if (w) s.lagren!.find(z => z.slag === 'bransle')!.w = w; SIM.touch(s); s.arbBehov = undefined; SIM.arbetsTimme(s); s.delning = { andel: 1 };
+      s.arbBehov!.brist = {}; for (const p of living(s)) p.task = undefined; // byns projekt lockar inte heller, och ingen är redan ute efter ved
+      for (let i = 0; i < 100; i++) for (const p of vuxna(s)) { const basta = SIM.forbattraKandidater(s, p).reduce((a, b) => (b.sc ?? 0) > (a.sc ?? 0) ? b : a); if ((basta.sc ?? 0) > 0 && ['fyllaVed', 'fylla_grenar'].includes(basta.id)) n++; }
+      return n;
+    };
+    vidSma += valjer(); vidStor += valjer(Math.ceil(mal0 * 3 / perRuta));
+    vedl.w = w0; SIM.touch(sma.s); sma.vedTill(vBuf / 2);
+    const ls = levVed(sma, 24);
     // maten: ett litet och ett stort matlager, lika mycket mat, mellan platsen i det lilla och lyxmålet
     const F = 5, m0 = lagerBy(20, 1, F, false, fro); m0.matTill(SIM.buffert(m0.s, 'mat')); const mRuta = SIM.platsDygn(m0.s, 'mat');
     const mSma = lagerBy(20, 1, F, false, fro), mStor = lagerBy(20, Math.ceil(SIM.lyxmal(m0.s, 'mat') * 3 / mRuta), F, false, fro); // ett matlager på en ruta rymmer mat för mellan bufferten och lyxmålet
@@ -1681,8 +1694,8 @@ SCENARIER.lyxplats = {
       [`maten med ${ms.fd.toFixed(2)} dygn mat, över platsen i det lilla matlagret (${mPlats.toFixed(2)}): lyxtaket ${ms.tak.toFixed(2)} mot ${mst.tak.toFixed(2)} i det stora, fyllaMat väger ${ms.sc.toFixed(3)} mot ${mst.sc.toFixed(3)}`, Math.abs(ms.fd - mst.fd) < 0.05 * mst.fd && ms.fd > mPlats && ms.sc < mst.sc],
     ].map(([text, ok]): [string, boolean] => [`slumpföljd ${fro}: ${text}`, ok as boolean]);
   });
-    // taket är mjukt (Förråden): över det hämtas mer allt mer sällan, inte aldrig, så byarna jämförs med byn där samma ved får plats
-    return [...rader, [`och slutar: vid platsen börjar ${vidSma} arbeten för veden i byarna med det lilla lagret, färre än hälften av de ${vidStor} som börjar med lika mycket ved i byarna med ett stort lager`, vidStor > 0 && vidSma < vidStor / 2]];
+    // taket är mjukt (Förråden): över det hämtas mer allt mer sällan, inte aldrig, så byn jämförs med sig själv i samma stund när samma ved får plats
+    return [...rader, [`och slutar: vid platsen blir ${vidSma} av valen på Förbättra (100 per vuxen) en tur som fyller vedförrådet i byarna med det lilla lagret, färre än hälften av de ${vidStor} i samma byar i samma stund med ett stort lager`, vidStor > 0 && vidSma < vidStor / 2]];
   },
 };
 
