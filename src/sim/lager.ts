@@ -383,6 +383,7 @@ function narSumma(s: State): Summa {
 function agOf(s: State, k: string) {
   if (nara) { let d: Del | undefined; for (const a of stackarAv(s, k)) if (a.ag && nas(s, a)) addDel(d ??= {}, a.ag); return d; } // i räckhåll (delarna är hela saker per ägare: ordningen spelar ingen roll)
   const c = narSumma(s);
+  if (!c.per.has(k)) return undefined; // ingen stack av slaget, varken i lagret eller vid arbetet: ingen äger något av det
   // första frågan efter att summorna räknats om går igenom stackarna en gång för alla slag (förut en gång per slag som frågades);
   // varje slag läggs ihop i stackarnas ordning som förut
   if (!c.agKlar) {

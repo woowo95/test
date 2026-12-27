@@ -13,6 +13,7 @@
 // Byggplanen vad det bästa stenförslaget vore värt med det billigaste fordonet byn kan göra (stenensVarde i byggplan.ts), och det
 // läggs till fordonets vikt (s.fordonsVarde, viktNu i projekt.ts). Det räknas i samma timme och före stationerna, så att stationen
 // där fordonet görs räknar det med
+import { medFragor } from './fraga';
 import { stenensVarde } from './byggplan';
 import { stenFordon } from './byggsten';
 import { foodDays } from './ekonomi';
@@ -49,11 +50,12 @@ function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, num
 }
 // det som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet (i led 3 teknikens id, i led 4 handlingen och tiden stationen sparar i den)
 export interface StationsVantar { k: string; v: number; led: 1 | 2 | 3 | 4 }
-export function stationsVantar(s: State, G = garAttGora(s), { st: bara, tek, dygn = dygnKvar(s) }: StationsFraga = {}): Record<string, StationsVantar[]> {
+export function stationsVantar(s: State, G = garAttGora(s), fraga: StationsFraga = {}): Record<string, StationsVantar[]> { return medFragor(s, () => stationsVantarNu(s, G, fraga)); }
+function stationsVantarNu(s: State, G: GarAttGora, { st: bara, tek, dygn = dygnKvar(s) }: StationsFraga): Record<string, StationsVantar[]> {
   const { klar, kanByggas, satten, kan, projektGar } = G;
   const varde = vantarVarde(s);
   const kunna: Om | undefined = tek && { id: `kan ${tek.join()}`, tek };
-  const garAlls = minne(k => projektGar(k, kunna));
+  const garAlls = minne(k => projektGar(k, kunna)), kravs = minne(k => [redskapTill(actAv(k)), ...satten(k).map(q => q.av)]);
   const ut: Record<string, StationsVantar[]> = {}, forsok = forsokUtanPlats(s, ...dygn, m => kan(m, 1));
   for (const st of STATION_LIST) {
     if (bara && !bara.includes(st) || harStation(s, st)) continue;
@@ -63,7 +65,7 @@ export function stationsVantar(s: State, G = garAttGora(s), { st: bara, tek, dyg
     const har1 = PROJEKT_LIST.filter(k => { const a = actAv(k); return a !== undefined && BARA.get(a) === st && !klar(a) && garAlls(k); });
     // det byn bara kan få genom dem, och projekten som behöver något av det, som material eller som redskapet deras arbete kräver (steg 16.3.458): varje sätt att göra dem går förbi stationen
     const nytt = new Set(har1.flatMap(k => [gerAv(k), ...(GORS[k] ?? [])]).filter(m => SAKER[m] || ar_vatska(m)));
-    const nasta = !nytt.size ? [] : PROJEKT_LIST.filter(k => k !== st && !har1.includes(k) && [redskapTill(actAv(k)), ...satten(k).map(q => q.av)].some(av => av.some(([ms, n]) => ms.some(m => nytt.has(m) && !kan(m, n, om)))) && varde(k) > 0 && garAlls(k) && !projektGar(k, om));
+    const nasta = !nytt.size ? [] : PROJEKT_LIST.filter(k => k !== st && !har1.includes(k) && kravs(k).some(av => av.some(([ms, n]) => ms.some(m => nytt.has(m) && !kan(m, n, om)))) && varde(k) > 0 && garAlls(k) && !projektGar(k, om));
     const vantar = new Set([...har1, ...nasta].map(actAv));
     const rader: StationsVantar[] = [...perBrist([...har1, ...nasta], varde).map(q => ({ ...q, led: har1.includes(q.k) ? 1 as const : 2 as const })), ...provas.map(f => ({ k: f.id, v: PROJEKT[st].vikt * f.b, led: 3 as const })),
       ...tid.filter(q => !vantar.has(q.act)).map(q => ({ k: q.act, v: q.v, led: 4 as const }))];
