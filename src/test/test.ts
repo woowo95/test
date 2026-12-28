@@ -50,14 +50,25 @@ type Jobb = { seed: number; fran: number; till: number; in: string; ut: string; 
 let allaBitar: BitSvar[] = [];
 let res: { seed: number; n: Nyckeltal; vakter: string[] }[], nytt: Facit = { byar: {} }, jobbtider: { namn: string; ms: number }[] = [];
 const facit = lasFacit();
+// kraschar eller stoppas en by körs de andra klart, och deras vakter skrivs ut innan testet slutar: det som redan räknats
+// går inte förlorat. Inget jämförs med facit och inget sparas då
+async function korAlla(jobb: (() => Promise<BitSvar>)[]): Promise<BitSvar[]> {
+  const svar = await pool(jobb.map(j => () => j().catch((e: Error) => { console.log(e.message); return undefined; })));
+  const klara = svar.filter(b => b !== undefined);
+  if (klara.length === svar.length) return klara;
+  klara.sort((a, b) => a.seed - b.seed || a.fran - b.fran);
+  const larm = klara.flatMap(b => b.vakter.map(v => `by ${b.seed}: ${v}`));
+  console.log(`${svar.length - klara.length} av ${svar.length} körningar blev inte klara. Klara: ${klara.map(b => `by ${b.seed}, dygn ${b.fran}–${b.till}`).join('; ') || 'ingen'}.`);
+  console.log(larm.length ? 'VAKTER LARMAR (i det som blev klart):\n  ' + larm.join('\n  ') : 'Vakterna larmar inte i det som blev klart.');
+  process.exit(ALLVARLIGT);
+}
 
 if (spara) {
   // hela vägen för varje by, sparad vid varje delgräns; gränserna väljs sedan bland delgränserna så att bitarna tar ungefär lika lång tid, fler bitar i en lång by
   const tmp = `${tmpdir()}/facit-byar-${process.pid}/`;
   mkdirSync(tmp, { recursive: true });
   mkdirSync(SLUT, { recursive: true });
-  const hela = await pool(BYAR.map(seed => () => korJson<BitSvar>('delby.ts', ['--bit', String(seed), '0', String(DAGAR), '-', slutTmp(seed), '--alla', tmp], `by ${seed}`)
-    .catch((e: Error) => { console.log(e.message); process.exit(ALLVARLIGT); })));
+  const hela = await korAlla(BYAR.map(seed => () => korJson<BitSvar>('delby.ts', ['--bit', String(seed), '0', String(DAGAR), '-', slutTmp(seed), '--alla', tmp], `by ${seed}`)));
   sparaSlut(hela);
   res = hela.map(b => ({ seed: b.seed, ...laggIhop([b]) }));
   allaBitar = hela;
@@ -87,8 +98,7 @@ if (spara) {
   const ordning = [...jobb].sort((a, b) => b.forra - a.forra); // den som tog längst tid förra gången först
   const f = (j: Jobb) => j.lang ? 0 : prioAv(j.kand ? j.forra / 1000 : undefined); // de korta bitarna med lägre prioritet (steg 9.2.64)
   // ingen tidsgräns efter förra gångens tid: en bit som hängt sig stoppas av pulsen (pool.ts), en långsam aldrig
-  const svar = await pool(ordning.map(j => () => korJson<BitSvar>('delby.ts', ['--bit', String(j.seed), String(j.fran), String(j.till), j.in, j.ut, ...(ut ? ['--alla', ut] : [])], `by ${j.seed}, dygn ${j.fran}–${j.till}`, {}, f(j))
-    .catch((e: Error) => { console.log(e.message); process.exit(ALLVARLIGT); })));
+  const svar = await korAlla(ordning.map(j => () => korJson<BitSvar>('delby.ts', ['--bit', String(j.seed), String(j.fran), String(j.till), j.in, j.ut, ...(ut ? ['--alla', ut] : [])], `by ${j.seed}, dygn ${j.fran}–${j.till}`, {}, f(j))));
   allaBitar = svar;
   if (DAGAR === FACITDYGN) sparaSlut(svar.filter(b => b.till === FACITDYGN));
   const hela = BYAR.map(seed => svar.filter(b => b.seed === seed).sort((a, b) => a.fran - b.fran));
