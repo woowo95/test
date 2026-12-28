@@ -18,7 +18,7 @@ import { HOUR_S, Person, State, Task } from './typer';
 import { heltOrd } from './ord';
 import { balans } from './balans';
 import { clamp } from './slump';
-import { ALDER, ageOf, byId, count, forstaGang, living, log } from './folk';
+import { ALDER, ageOf, alive, byId, count, forstaGang, living, log } from './folk';
 import { lagGaller, lagTal } from './lagar';
 import { ARBETE, grundvarde } from './varde';
 import { fromByn, ownMove, ownedStock, ownsId } from './lager';
@@ -187,13 +187,14 @@ export function anstallDygn(s: State) {
 export function lonRakna(s: State, dt: number) {
   for (const a of s.anst ?? []) {
     const p = byId(s, a.p), q = a.arb === 'undervisning' ? byId(s, a.mal) : p;
-    if (!p || p.died !== undefined || !DAGSVERK[a.arb]?.gor(s, a, p, p.task)) continue;
+    if (!p || !alive(p) || !DAGSVERK[a.arb]?.gor(s, a, p, p.task)) continue;
     a.verk += dt / HOUR_S * (q?.task ? kunnaFart(s, p, q.task.act, q.task.tool) : 1);
   }
   for (const p of living(s)) if (p.lonObetald) p.missnoje = clamp((p.missnoje ?? 0) + DAGS.miss * p.lonObetald * dt / HOUR_S, 0, 1);
 }
+const arKvar = (s: State, id: number) => { const p = byId(s, id); return !!p && alive(p); };
 // lönen delen är skyldig för årets anställningar (det budgeten ska ge delen)
-export const skuldFor = (s: State, del: string) => (s.anst ?? []).reduce((n, a) => n + (a.del === del && a.av === BYN && a.verk >= DAGS.minVerk && byId(s, a.p)?.died === undefined ? a.lon : 0), 0); // den döda får ingen lön (lonDygn), så den reserveras inte
+export const skuldFor = (s: State, del: string) => (s.anst ?? []).reduce((n, a) => n + (a.del === del && a.av === BYN && a.verk >= DAGS.minVerk && arKvar(s, a.p) ? a.lon : 0), 0); // den som dött eller flyttat får ingen lön (lonDygn), så den reserveras inte
 // n av slaget k går från den som betalar till den anställda. Det byn ger är det ingen äger, och sedan maten som ligger kvar
 const ge = (s: State, k: string, n: number, av: number, till: number) => {
   if (av !== BYN) return ownMove(s, k, n, av, till);
@@ -226,7 +227,7 @@ export function lonDygn(s: State) {
   const sedd = new Set<number>();
   for (const a of s.anst ?? []) {
     const p = byId(s, a.p);
-    if (!p || p.died !== undefined) continue;
+    if (!p || !alive(p)) continue; // den som dött eller flyttat får ingen lön: hen äger inget i byn längre (releaseOwner)
     if (a.verk < DAGS.minVerk) continue; // kom aldrig i gång: ingen lön, och inget att minnas
     (p.verk ??= {})[a.arb] = vantatVerk(p, a.arb) * (1 - DAGS.minne) + a.verk * DAGS.minne;
     const fick = betala(s, a, betalare(s, p).id), andel = clamp(fick / a.lon, 0, 1);

@@ -233,6 +233,28 @@ SCENARIER.lonrest = {
   },
 };
 
+SCENARIER.lonflytt = {
+  text: 'Steg 14.1.4: den som flyttat före dygnets slut får ingen lön, som den döda. Tre lika byar med saker över bufferten är skyldiga en anställd ett års lön: är hen kvar får hen den, har hen flyttat eller dött äger hen inget i byn efteråt, byn behåller sakerna och budgetdelen reserverar inget åt hen',
+  kor: () => {
+    const by = (hander?: (s: SIM.State, p: SIM.Person) => void) => {
+      const s = SIM.createState(6, START), p = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen)[0]!;
+      SIM.setAmount(s, 'silver', 0); SIM.setAmount(s, 'ved', 400);
+      s.anst = [{ av: 0, arb: 'forradet', p: p.id, lon: 5, verk: 4, del: 'forradet', t: s.now }];
+      hander?.(s, p);
+      const skuld = SIM.skuldFor(s, 'forradet'), fore = SIM.ownedAll(s, p.id), byns = SIM.ownsId(s, 0, 'ved');
+      SIM.lonDygn(s);
+      const efter = SIM.ownedAll(s, p.id), sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+      return { skuld, fick: sum(efter) - sum(fore), har: sum(efter), gav: byns - SIM.ownsId(s, 0, 'ved') };
+    };
+    const kvar = by(), flyttat = by((s, p) => { SIM.leave(s, p); }), dod = by((s, p) => { SIM.die(s, p, 'kyla'); });
+    return [
+      [`den som är kvar får sin lön (${kvar.fick} saker, och byn ger ${kvar.gav} ved)`, kvar.fick > 0 && kvar.gav > 0 && kvar.skuld === 5],
+      [`den som flyttat får inget (äger ${flyttat.har}, byn ger ${flyttat.gav}, reserverat ${flyttat.skuld})`, flyttat.har === 0 && flyttat.gav === 0 && flyttat.skuld === 0],
+      [`som den döda (äger ${dod.har}, byn ger ${dod.gav}, reserverat ${dod.skuld})`, dod.har === 0 && dod.gav === 0 && dod.skuld === 0],
+    ];
+  },
+};
+
 SCENARIER.uppror2 = {
   text: 'Steg 15.1.158: upproret räknar bara de andra. I en by med starkt envälde där de flesta är missnöjda blir det ett uppror som lyckas, fast ledaren själv väger nästan allt',
   kor: () => {
