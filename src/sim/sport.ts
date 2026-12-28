@@ -467,7 +467,7 @@ function delaUt(s: State, m: Match, d: SportDef, bast: Person, har: Person[]): P
   if (!bast.fame.includes(titel)) { bast.fame.push(titel); personHand(s, bast, 'titel', `${titel}.`); }
   handelse(s, bast, 'tavling', undefined, gren);
   tanke(bast, 'vannTavling', s.now, { sak: p.sak, v: SPORT.gladje, tid: SPORT.gladjeTim * HOUR });
-  kronikaBer(s, 'k_tavling', bast.id, { namn: bast.name, gren, sak: p.sak, ledare: l.name, honom: honom(l), sjalv: bast === l, andra: har.some(q => q !== l) });
+  kronikaBer(s, 'k_tavling', bast.id, { namn: bast.name, gren, sak: p.sak, ledare: l.name, ledareHonom: honom(l), sjalv: bast === l, andra: har.some(q => q !== l) });
   count(s, 'tavlingVunnen');
   return p;
 }

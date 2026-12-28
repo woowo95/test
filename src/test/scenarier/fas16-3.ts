@@ -11227,7 +11227,7 @@ const KRONIKEFALT: Record<string, SIM.Fyllning> = {
   k_nyhet: { plats: 'Hövik', vad: 'Hövik har fått en ny ledare, Tora', kom: 'någon', tid: 'två år', ...AR }, k_sandebudUt: { fran: 'byns', ton: 'vänliga', by: 'Hövik', gava: ' och gav tre skinn', ...AR }, k_sandebudIn: { namn: 'Tora', by: 'Hövik', ton: 'ett vänligt', vem: 'Bo', gava: ', och lämnade tre skinn som gåva' },
   k_uppdrag: { ...AR, folk: 'sällskapet', resa: 'ett uppdrag', mal: ' till Hövik', borta: 'två år', uppdrag: ' Uppdraget hjälp med skörden klarades.' }, k_turne: { ...P, by: 'Hövik', gava: ' med tolv silver i gåva' }, k_nyBy: { hem: 'skogen i norr', by: 'Bos folk', folk: 'Bo och Ylva', skal: ' Det var trångt i byn.' },
   k_runsten: { namn: 'Bo', om: 'Ylva' }, k_konstIBok: { konst: 'garva', av: 'Bo' }, k_bokBorjad: { namn: 'Bo', titel: 'om garvning' }, k_skriftBorta: { titel: 'Handboken', bok: ': boken var förlorad' },
-  k_tavling: { namn: 'Bo', gren: 'brottning', ledare: 'Ylva', honom: 'henne', sak: 'flintkniv', ...AR }, k_bastISport: { namn: 'Bo', gren: 'brottning', forra: 'Ask', antal: 'fem', foreAntal: 'fyra' },
+  k_tavling: { namn: 'Bo', gren: 'brottning', ledare: 'Ylva', ledareHonom: 'henne', sak: 'flintkniv', ...AR }, k_bastISport: { namn: 'Bo', gren: 'brottning', forra: 'Ask', antal: 'fem', foreAntal: 'fyra' },
   k_masterverk: { ...P, ...AR, ett: 'ett mästerverk', gjorde: 'gjorde', gjort: 'gjort', verk: 'en flintkniv', saken: 'flintkniven', egen: 'Vintereggen', nara: 'Ylva', motiv: 'hur Åsa fällde en varg', ristade: 'ristade' },
 };
 const NYA_KRONIKEMALLAR = Object.keys(KRONIKEFALT);

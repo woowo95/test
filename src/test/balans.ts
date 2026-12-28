@@ -18,10 +18,11 @@ type Ut = { seed: number; n: Nyckeltal; vakter: string[]; stat?: Record<string, 
 
 const t0 = Date.now();
 const fil = process.env.BALANS?.trim() ? undefined : byCacheFil(kodHash(), '', dagar), sparade = fil ? lasByCache<Ut>(fil) : {};
+// varje by sparas när den är klar: stoppas eller kraschar en annan by finns de klara kvar, och nästa körning tar vid där
+const spara = () => { if (fil) writeFileSync(fil, JSON.stringify(sparade)); };
 const fran = seeds.filter(seed => sparade[seed]).length;
 const res = await pool(seeds.map(seed => () => sparade[seed] ? Promise.resolve(sparade[seed]) : korJson<Ut>('en.ts', [String(seed), String(dagar)], `by ${seed}`)
-  .then(r => (sparade[seed] = r)).catch((e: Error) => { console.log(e.message); process.exit(ALLVARLIGT); }))); // en krasch: kedjan stannar
-if (fil) writeFileSync(fil, JSON.stringify(sparade));
+  .then(r => { sparade[seed] = r; spara(); return r; }).catch((e: Error) => { console.log(e.message); process.exit(ALLVARLIGT); }))); // en krasch: kedjan stannar
 if (fran) console.log(`(${fran} byar fanns redan sparade av jamfor eller en tidigare balans med samma kod)`);
 
 console.log(`${antal} byar, ${dagar} dygn (${dagar} år i spelet) (${sek(t0)} s, datorns tid)`);

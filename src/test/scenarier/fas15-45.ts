@@ -252,6 +252,103 @@ SCENARIER.vidbanken = {
   },
 };
 
+SCENARIER.redskapsruta = {
+  text: 'Steg 16.3.197: rutan på slaktbänken där bänkens kniv ligger är stationens. Fiskaren står där i lagret med fulla händer och får en fisk till: den läggs på en ledig ruta i närheten och är fiskarens. Är alla rutor runt om och hela lagret fulla får fisken ändå en plats',
+  kor: () => {
+    const s = SIM.createState(6, START), { W, H } = SIM; klockan(s, 11); tandEld(s); // W och H efter createState, som sätter kartans storlek
+    const b = medBank(s, 'slaktbank'); b.klar = s.now; SIM.stepByggnader(s);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const kn = SIM.addTool(s, 'kniv', p); kn.agare = SIM.BYN; SIM.nyttVid(s, kn); SIM.changed(s);
+    const x = kn.x!, y = kn.y!;
+    const i = kn.vid === b.id && SIM.isStored(s, x, y) && !SIM.stacksOf(s).some(a => a.x === x && a.y === y);
+    if (!i) return [['bänkens kniv ligger på en tom ruta i lagret', false]];
+    const fisk = (q: SIM.State) => SIM.stacksOf(q).filter(a => a.k in SIM.FISKAR && a.n > 0), summa = (q: SIM.State) => fisk(q).reduce((n, a) => n + a.n, 0);
+    const paKniven = (q: SIM.State) => SIM.stacksOf(q).filter(a => a.x === x && a.y === y).length;
+    const fangat = () => Object.keys(SIM.FISKAR).reduce((n, k) => n + (s.stat?.['fisk_' + k] ?? 0), 0);
+    // en ensam och pigg fiskare med fler stenar i händerna än hen orkar bära: hen står på knivens ruta och fiskar i byns fiskevatten tills hen fått något
+    s.people = [p]; Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 });
+    const sp = SIM.spotFor(s, 'fiske', p), fore = summa(s), f0 = fangat();
+    for (let n = 0; n < 600 && fangat() === f0; n++) {
+      p.x = x + 0.5; p.y = y + 0.5;
+      p.task = { act: 'fiske', phase: 'do', tx: sp.x, ty: sp.y, until: s.now + SIM.HOUR, carry: 0, items: { sten: 99 }, prog: SIM.TRY_SEC, why: 'prov', dark: false } as SIM.Task;
+      SIM.step(s, 1);
+    }
+    const nya = fangat() - f0, hog = fisk(s).filter(a => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) <= 4);
+    // samma by med något på varje ruta i lagret och runt bänken
+    const full = SIM.cloneState(s), st = SIM.stacksOf(full);
+    for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+      if (!SIM.isStored(full, u, v) && Math.max(Math.abs(u - x), Math.abs(v - y)) > 4 || u === x && v === y || st.some(a => a.x === u && a.y === v)) continue;
+      st.push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x: u, y: v });
+    }
+    SIM.changed(full);
+    let lediga = 0; // rutor inom fyra steg där inget ligger, utom knivens
+    for (let v = y - 4; v <= y + 4; v++) for (let u = x - 4; u <= x + 4; u++) if (!(u === x && v === y) && !st.some(a => a.x === u && a.y === v)) lediga++;
+    const f1 = summa(full), antal = (q: SIM.State) => fisk(q).length, h1 = antal(full);
+    SIM.laggPaRutan(full, 'gadda', 1, x, y, { [p.id]: 1 });
+    return [
+      [`fiskaren fick ${nya} fisk, och lika många ligger på marken (${summa(s) - fore})`, nya > 0 && summa(s) - fore === nya],
+      ['fisken ligger nära och är fiskarens', hog.some(a => (a.ag?.[p.id] ?? 0) >= 1)],
+      [`inget ligger ovanpå bänkens kniv (${paKniven(s)})`, paKniven(s) === 0],
+      [`ingen ruta inom fyra steg är ledig (${lediga})`, lediga === 0],
+      [`när allt runt om är fullt får gäddan ändå en plats (${summa(full) - f1} fisk till, ${antal(full) - h1} hög till)`, summa(full) - f1 === 1],
+      [`inte heller då ligger något ovanpå kniven (${paKniven(full)})`, paKniven(full) === 0],
+    ];
+  },
+};
+
+SCENARIER.deladhog = {
+  lang: true,
+  text: 'Steg 16.1.174 och 16.3.494: sten som flera familjer äger ligger i en familjs kista. Bara de andras sten bärs ut till byns lager, och familjens ligger kvar i kistan, så att den inte bärs ut och hem om och om igen. En hög där ingen av ägarna har sin kista på rutan och en hög med en enda ägare bärs ut hela',
+  kor: () => {
+    const by = (del: (p: number, r: number, q: number) => SIM.Del) => {
+      const s = SIM.createState(6, START); klockan(s); tandEld(s); medHus(s); setMat(s, { torrkott: 200 });
+      const p = SIM.living(s).find(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen)!, r = SIM.living(s).find(x => x !== p && !SIM.isFamily(p, x))!, q = nyInvanare(s, 'k', 30);
+      // tre familjer under hela provet: den bästa vännen räknas som familj (isFamily) och får ta in sin sten i kistan, så ingen får någon.
+      // Det här spärras för att stenen inte ska lämna sin ägare: byten, gåvor och lån mellan familjerna (de är osams, REL.osams) och rovdjur
+      // (ägaren tar sten ur kistan för att kasta på dem)
+      const skilda = () => { const folk = SIM.living(s); for (const x of folk) x.bast = undefined; for (const x of folk) for (const y of folk) if (x !== y && !SIM.isFamily(x, y) && !SIM.isFamily(y, x)) SIM.getRel(s, x, y).op = -40; s.vargar = []; s.bjornFalld = SIM.yearNo(s); }; skilda();
+      const familjer = [[p, r], [p, q], [r, q]].every(([a, b]) => !SIM.isFamily(a!, b!) && !SIM.isFamily(b!, a!));
+      const b = SIM.bedTile(s, p)!, rum = SIM.roomAt(s, b % SIM.W, Math.floor(b / SIM.W))!;
+      const fri = rum.tiles.find(i => !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !SIM.living(s).some(x => SIM.bedTile(s, x) === i))!;
+      const kista: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kista', x: fri % SIM.W, y: Math.floor(fri / SIM.W), kvar: 0, inne: 1, ag: p.id };
+      SIM.stationerOf(s).push(kista); s.byggV = (s.byggV ?? 0) + 1;
+      const ag = del(p.id, r.id, q.id), n = Object.values(ag).reduce((m, v) => m + v, 0);
+      SIM.stacksOf(s).push({ k: 'sten', n, c: 1, x: kista.x, y: kista.y, ag }); SIM.changed(s);
+      return { s, p, r, q, skilda, familjer, kista, n };
+    };
+    const prov = (del: (p: number, r: number, q: number) => SIM.Del, timmar: number) => {
+      const { s, p, r, q, skilda, familjer, kista, n } = by(del);
+      const iKistan = (a: { k: string; x: number; y: number }) => a.k === 'sten' && a.x === kista.x && a.y === kista.y;
+      const summa = (inne: boolean, vem?: number[]) => SIM.stacksOf(s).filter(a => a.k === 'sten' && (inne ? iKistan(a) : !iKistan(a) && SIM.isStored(s, a.x, a.y))).reduce((m, a) => m + (vem ? vem.reduce((d, o) => d + (a.ag?.[o] ?? 0), 0) : a.n), 0);
+      // varje gång det ligger mindre sten i kistan än nyss har någon lyft ur den, och det som mest har legat i byns lager av de andras
+      // (det kan bli mer än det som bars ut: de samlar egen sten också)
+      let lyft = 0, ute = 0, forra = n;
+      kor(s, timmar, () => { skilda(); const nu = summa(true); if (nu < forra - 1e-6) lyft++; forra = nu; ute = Math.max(ute, summa(false, [r.id, q.id])); });
+      return { familjer, lyft, ute, egen: summa(true, SIM.living(s).filter(x => x === p || SIM.isFamily(p, x)).map(x => x.id)), andras: summa(true, [r.id, q.id]) };
+    };
+    const a = prov((p, r, q) => ({ [p]: 18, [r]: 1, [q]: 1 }), 24), b = prov((_, r, q) => ({ [r]: 2, [q]: 2 }), 12), c = prov((_, r) => ({ [r]: 4 }), 12), d = prov(p => ({ [p]: 18 }), 12);
+    // slingan: en börda med bara familjens sten går hem till kistan igen (backSpot). När de andra äger en enda av stenarna lyfts bara den,
+    // hur mycket den som bär än orkar, och den går till byns lager
+    const bordor = [8, 9, 10].map(orkar => {
+      const { s, p, r, kista } = by((p, r) => ({ [p]: 19, [r]: 1 }));
+      const t = { act: 'bara', phase: 'do', tx: kista.x + 0.5, ty: kista.y + 0.5, carry: 0, until: s.now } as unknown as SIM.Task;
+      SIM.pickUp(s, p, t, b => (b.sten ?? 0) <= orkar * SIM.viktOf('sten') + 1e-9, new Set(['sten']));
+      const till = SIM.backSpot(s, t);
+      return { orkar, n: t.items?.sten ?? 0, andras: t.ag?.sten?.[r.id] ?? 0, hem: Math.floor(till.x) === kista.x && Math.floor(till.y) === kista.y };
+    });
+    return [
+      ['ägarna är tre personer i tre familjer', a.familjer],
+      [`de andras sten bärs ut ur kistan (${a.andras} av 2 kvar) till byns lager (${a.ute} av 2)`, a.andras === 0 && a.ute >= 2],
+      [`familjens sten ligger kvar i kistan (${a.egen} av 18)`, a.egen === 18],
+      [`den bärs inte ut och hem om och om igen (${a.lyft} lyft på ett dygn)`, a.lyft >= 1 && a.lyft <= 2],
+      [`högen där ingen av ägarna har sin kista på rutan bärs ut hel (${b.andras} av 4 kvar, ${b.ute} i byns lager, ${b.lyft} lyft)`, b.andras === 0 && b.ute >= 4 && b.lyft <= 2],
+      [`högen med en enda ägare som inte har sin kista där bärs ut hel (${c.andras} av 4 kvar, ${c.ute} i byns lager, ${c.lyft} lyft)`, c.andras === 0 && c.ute >= 4 && c.lyft <= 2],
+      [`när de andra äger en enda av tjugo stenar lyfts bara den, och den går inte tillbaka till kistan (${bordor.map(b => `orkar ${b.orkar}: ${b.n} sten, ${b.andras} av de andras, ${b.hem ? 'hem igen' : 'bort från kistan'}`).join('; ')})`, bordor.every(b => b.n === 1 && b.andras === 1 && !b.hem)],
+      [`familjens egen hög i sin kista ligger kvar (${d.egen} av 18, ${d.lyft} lyft)`, d.egen === 18 && d.lyft === 0],
+    ];
+  },
+};
+
 SCENARIER.hird = {
   text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll, också utan någon ny hersir (steg 16.1.82)',
   kor: () => {

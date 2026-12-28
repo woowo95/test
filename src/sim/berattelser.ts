@@ -3224,7 +3224,7 @@ const MDEF = {
     { t: 'De som var med i {gren} tyckte bättre om {ledare}, som hade satt upp {sak} som pris. {namn} var den som vann.', om: f => !f.sjalv },
     { t: '{ledare} satte upp {sak} som pris i {gren} och vann själv.', om: f => f.sjalv === true },
     { t: 'Det var {arstid} när {ledare} vann sin egen tävling i {gren} och fick behålla priset: {sak}.', om: f => f.sjalv === true },
-    { t: '{ledare} fick behålla {sak}, priset i {gren}. De andra tyckte ändå bättre om {honom} för tävlingen.', om: f => f.sjalv === true && f.andra === true },
+    { t: '{ledare} fick behålla {sak}, priset i {gren}. De andra tyckte ändå bättre om {ledareHonom} för tävlingen.', om: f => f.sjalv === true && f.andra === true },
   ],
   k_bastISport: [
     { t: '{namn} hade vunnit fler matcher i {gren} än {forra} och var nu den bästa i byn.', om: f => !!f.forra },
