@@ -2474,7 +2474,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     gor: (s, sl, t) => {
       const m = Math.max(1, Math.floor(folkPaVagen(s, sl) * RESA.fyndMat));
       sl.pack.bar = (sl.pack.bar ?? 0) + m; count(s, 'resa hittade mat', m);
-      dagbok(s, sl, 'mat', `Hittade ${m === 1 ? 'en portion' : `${heltOrd(m)} portioner`} bär längs vägen.`, t);
+      dagbok(s, sl, 'mat', `Hittade bär längs vägen, ${m === 1 ? 'en portion' : `${heltOrd(m)} portioner`}.`, t);
     },
   },
 };
