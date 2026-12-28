@@ -12401,6 +12401,64 @@ function larmBy(n: number, mod?: number) {
   sta();
   return { s, f, folk, kan, rov, at, sta };
 }
+SCENARIER.svaltlarm = {
+  lang: true,
+  text: 'Steg 16.3.531: hungern som dödar väger mot hotet också när byn inte har någon mat att gå till. En by utan mat vet om en ensam rövare, eller en vargflock, som står kvar: ju närmare döden de som hungern tär på är, desto färre gömmer sig, och de som inte gömmer sig går efter mat, på natten det som hänger klart inne i byn. De som bara är mycket hungriga tar sin roll. Den som svälter intill en eld avbryts inte av den gång på gång.',
+  kor: () => {
+    const MATVAL = ['jakt', 'samla', 'fiske', 'falla', 'bytHos', 'koa', 'ata', 'maltid'], ROLL = Object.values(SIM.ROLLACT) as string[], pr = (x: number) => `${Math.round(x * 100)} %`;
+    const tom = (s: SIM.State) => { setFood(s, 0); for (const k in SIM.FOOD) if (SIM.amountOf(s, k) > 0) SIM.setAmount(s, k, 0); SIM.changed(s); s.arbBehov = undefined; SIM.arbetsTimme(s); };
+    type By = { s: SIM.State; folk: SIM.Person[]; sta: () => void };
+    const rov = (n: number): By => { const { s, kan, sta } = larmBy(n, 0.1); return { s, folk: kan, sta: () => { s.rovareFler = undefined; sta(); } }; }; // bara det här gänget: de andra klanernas kommer annars
+    const varg = (): By => {
+      const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); s.rovare = undefined; s.rovareFler = undefined;
+      const m = SIM.malet(s), at = SIM.freeNear(s, m.x + 24, m.y), folk = living(s).filter(p => !p.gast);
+      const flock = { id: 1, vargar: [10_000_008, 10_000_009, 10_000_010], x: at.x, y: at.y, mx: at.x, my: at.y, gar: s.now + 30 * HOUR, hunger: 0.4, gor: 'stryker', sedd: s.now } as NonNullable<SIM.State['vargar']>[number];
+      s.vargar = [flock];
+      for (const p of folk) { Object.assign(p, { sjuk: undefined, skador: undefined, larmRoll: undefined, larm: { varg: { t: s.now, vad: 'varg', storlek: 3, led: 0 } } }); p.pot.mod = 0.1; }
+      return { s, folk: folk.filter(p => SIM.vuxenKan(s, p)), sta: () => { s.vargar = [flock]; Object.assign(flock, { x: at.x, y: at.y, mx: at.x, my: at.y, gor: 'stryker', byte: undefined, hunger: 0.4, sedd: s.now }); } };
+    };
+    const satt = (b: By, hunger: number, health: number) => { for (const p of b.folk) Object.assign(p, { hunger, health, torst: 1, rest: 1, warm: 1, toa: 1 }); };
+    // vad de vuxna väljer i en by utan mat med hotet vid byn: så många tar en roll, och så många av de andra går efter mat
+    const val = (b: By, hunger: number, health: number) => {
+      tom(b.s); satt(b, hunger, health); for (const p of b.folk) { p.task = undefined; SIM.chooseTask(b.s, p); }
+      const act = b.folk.map(p => p.task?.act ?? '-'), roll = act.filter(a => ROLL.includes(a)).length;
+      return { n: act.length, roll, mat: act.filter(a => MATVAL.includes(a)).length, act: [...new Set(act)].join(', ') };
+    };
+    // andelen av två timmar som de gömmer sig och skaffar mat (bara för texten)
+    const tid = (b: By, health: number) => { let g = 0, m = 0, n = 0; tom(b.s); for (let i = 0; i < 120; i++) { b.sta(); satt(b, 0, health); SIM.step(b.s, 60); for (const p of b.folk) { const a = p.task?.act ?? ''; n++; if (ROLL.includes(a)) g++; if (MATVAL.includes(a)) m++; } } return `på två timmar gömmer de sig ${pr(g / n)} av tiden och skaffar mat ${pr(m / n)}`; };
+    const H = [1, 0.6, 0.2], serie = (b: () => By) => H.map(h => val(b(), 0, h)), faller = (r: { roll: number }[]) => r.every((x, i) => !i || x.roll <= r[i - 1]!.roll);
+    const visa = (r: ReturnType<typeof serie>) => r.map((x, i) => `${x.roll} av ${x.n} med hälsan ${H[i]}`).join(', '), skaffar = (r: ReturnType<typeof serie>) => r.every(x => x.mat === x.n - x.roll);
+    const en = serie(() => rov(1)), tjugo = serie(() => rov(20)), flock = serie(varg), hungrigR = val(rov(1), 0.05, 1), hungrigV = val(varg(), 0.05, 1);
+    // på natten: så många av de vuxna tar ner det som hänger klart på torkställningen
+    const natt = (sak: string) => {
+      const b = varg(); klockan(b.s, 23); b.sta(); for (const p of b.folk) p.larm!.varg!.t = b.s.now; tandEld(b.s, 20);
+      const t = medBank(b.s, 'tork'), e = SIM.eldPlats(b.s), vid = SIM.freeNear(b.s, e.x + 3.5, e.y + 0.5); Object.assign(t, { x: Math.floor(vid.x), y: Math.floor(vid.y) }); SIM.touch(b.s); tom(b.s); // i skenet: i mörkret arbetar ingen
+      t.tork = [{ k: sak, n: 8, t: b.s.now - 30 * SIM.DAY, ag: {} }] as unknown as typeof t.tork;
+      satt(b, 0, 0.2); return b.folk.filter(p => { p.task = undefined; SIM.chooseTask(b.s, p); return p.task && (p.task as SIM.Task).act === 'torka'; }).length;
+    };
+    const nattMat = natt('kott'), nattLin = natt('ratlin');
+    // en som svälter med eld intill sig i tio minuter: antalet val, och hur ofta elden avbryter hen
+    const eld = (() => {
+      const s = SIM.createState(6, START); klockan(s, 11); medHus(s); tom(s);
+      const p = vuxna(s)[0]!, e = SIM.eldPlats(s), fr = SIM.freeNear(s, e.x + 9, e.y + 3), sett = new Set<unknown>(); p.x = fr.x; p.y = fr.y; p.task = undefined;
+      const ex = Math.floor(p.x) + 1, ey = Math.floor(p.y);
+      for (let i = 0; i < 600; i++) {
+        for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, toa: 1, social: 1, warm: 1, torst: 1 }); Object.assign(p, { hunger: 0, health: 0.4 });
+        s.brand = { t: s.now, x: ex, y: ey, kalla: 'gnista', r: [[ey * SIM.W + ex, s.now, s.now + HOUR, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0, hot: 1 } as unknown as SIM.State['brand'];
+        p.larm = { ...p.larm, brand: { t: s.now, vad: 'brand', storlek: 1, led: 0 } }; SIM.step(s, 1); if (p.task) sett.add(p.task);
+      }
+      return { val: sett.size, avbrott: s.stat?.['brand avbryter'] ?? 0 };
+    })();
+    return [
+      [`en ensam rövare: ${visa(en)} gömmer sig, och de andra går efter mat (${en.map(x => x.act).join(' / ')}); ${tid(rov(1), 0.6)}`, faller(en) && en[2]!.roll === 0 && skaffar(en)],
+      [`tjugo rövare: ${visa(tjugo)} gömmer sig, och de andra går efter mat (${tjugo.map(x => x.act).join(' / ')})`, faller(tjugo) && tjugo[0]!.roll > en[0]!.roll && skaffar(tjugo)],
+      [`en vargflock: ${visa(flock)} gömmer sig, och de andra går efter mat (${flock.map(x => x.act).join(' / ')}); ${tid(varg(), 0.6)}`, faller(flock) && flock[2]!.roll === 0 && skaffar(flock)],
+      [`på natten med vargarna vid byn tar ${nattMat} ner det torkade köttet som hänger klart, och ${nattLin} tar ner lin`, nattMat > 0 && nattLin === 0],
+      [`de som bara är mycket hungriga tar sin roll (${hungrigR.roll} av ${hungrigR.n} mot rövaren, ${hungrigV.roll} av ${hungrigV.n} mot vargarna)`, hungrigR.roll === hungrigR.n && hungrigV.roll === hungrigV.n],
+      [`den som svälter intill en eld avbryts av den ${eld.avbrott} gånger på tio minuter (${eld.val} val)`, eld.avbrott <= 10],
+    ];
+  },
+};
 SCENARIER.torstlarm = {
   lang: true,
   text: 'Steg 16.3.531: hotet väger så mycket som gänget är starkt, och en törst som dödar väger mot det. En by gömmer sig för en ensam rövare som stannar kvar, och de törstiga dricker och ingen dör av törst. När fem av sex rövare är borta väljs rollerna om, och de som vågar möter den sista. Ett starkt gäng gömmer man sig för lika mycket som förut. Den törstige tar vattnet som är säkrast att nå. Vargen och branden vägs på samma sätt mot en törst som tär på hälsan',
