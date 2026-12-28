@@ -136,7 +136,7 @@ export function flyttMote(s: State, vl: Varlden, sl: Sallskap, f: RadFard, folk:
     }
   }
   if (gav) { byHandelse(vl, 'gava', vl.huvud!, r.nr, gav); count(s, 'resa gav mat', gav); }
-  dagbok(s, sl, 'vagmote', gav ? `De som flyttade från ${r.namn} bad om mat, och fick ${gav === 1 ? 'en portion' : `${gav} portioner`}.` : `De som flyttade från ${r.namn} bad om mat, men sällskapet hade ingen att ge.`, t);
+  dagbok(s, sl, 'vagmote', gav ? `De som flyttade från ${r.namn} bad om mat, och fick ${gav === 1 ? 'en portion' : `${heltOrd(gav)} portioner`}.` : `De som flyttade från ${r.namn} bad om mat, men sällskapet hade ingen att ge.`, t);
   // följa med hem: huvudbyn mot målet, med samma vikt som när de valde (byFlyttVikt), räknat härifrån: dygnen dit med sällskapet
   // och dygnen kvar till målet
   const v = varldMark(s), hp = byPlats(vl, vl.huvud!), h = radNr(vl, vl.huvud), m = radNr(vl, f.till);
