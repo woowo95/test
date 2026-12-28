@@ -252,6 +252,50 @@ SCENARIER.vidbanken = {
   },
 };
 
+SCENARIER.redskapsruta = {
+  text: 'Steg 16.3.197: rutan på slaktbänken där bänkens kniv ligger är stationens. Fiskaren står där i lagret med fulla händer och får en fisk till: den läggs på en ledig ruta i närheten och är fiskarens. Är alla rutor runt om och hela lagret fulla får fisken ändå en plats',
+  kor: () => {
+    const s = SIM.createState(6, START), { W, H } = SIM; klockan(s, 11); tandEld(s); // W och H efter createState, som sätter kartans storlek
+    const b = medBank(s, 'slaktbank'); b.klar = s.now; SIM.stepByggnader(s);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const kn = SIM.addTool(s, 'kniv', p); kn.agare = SIM.BYN; SIM.nyttVid(s, kn); SIM.changed(s);
+    const x = kn.x!, y = kn.y!;
+    const i = kn.vid === b.id && SIM.isStored(s, x, y) && !SIM.stacksOf(s).some(a => a.x === x && a.y === y);
+    if (!i) return [['bänkens kniv ligger på en tom ruta i lagret', false]];
+    const fisk = (q: SIM.State) => SIM.stacksOf(q).filter(a => a.k in SIM.FISKAR && a.n > 0), summa = (q: SIM.State) => fisk(q).reduce((n, a) => n + a.n, 0);
+    const paKniven = (q: SIM.State) => SIM.stacksOf(q).filter(a => a.x === x && a.y === y).length;
+    const fangat = () => Object.keys(SIM.FISKAR).reduce((n, k) => n + (s.stat?.['fisk_' + k] ?? 0), 0);
+    // en ensam och pigg fiskare med fler stenar i händerna än hen orkar bära: hen står på knivens ruta och fiskar i byns fiskevatten tills hen fått något
+    s.people = [p]; Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 });
+    const sp = SIM.spotFor(s, 'fiske', p), fore = summa(s), f0 = fangat();
+    for (let n = 0; n < 600 && fangat() === f0; n++) {
+      p.x = x + 0.5; p.y = y + 0.5;
+      p.task = { act: 'fiske', phase: 'do', tx: sp.x, ty: sp.y, until: s.now + SIM.HOUR, carry: 0, items: { sten: 99 }, prog: SIM.TRY_SEC, why: 'prov', dark: false } as SIM.Task;
+      SIM.step(s, 1);
+    }
+    const nya = fangat() - f0, hog = fisk(s).filter(a => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) <= 4);
+    // samma by med något på varje ruta i lagret och runt bänken
+    const full = SIM.cloneState(s), st = SIM.stacksOf(full);
+    for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+      if (!SIM.isStored(full, u, v) && Math.max(Math.abs(u - x), Math.abs(v - y)) > 4 || u === x && v === y || st.some(a => a.x === u && a.y === v)) continue;
+      st.push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x: u, y: v });
+    }
+    SIM.changed(full);
+    let lediga = 0; // rutor inom fyra steg där inget ligger, utom knivens
+    for (let v = y - 4; v <= y + 4; v++) for (let u = x - 4; u <= x + 4; u++) if (!(u === x && v === y) && !st.some(a => a.x === u && a.y === v)) lediga++;
+    const f1 = summa(full), antal = (q: SIM.State) => fisk(q).length, h1 = antal(full);
+    SIM.laggPaRutan(full, 'gadda', 1, x, y, { [p.id]: 1 });
+    return [
+      [`fiskaren fick ${nya} fisk, och lika många ligger på marken (${summa(s) - fore})`, nya > 0 && summa(s) - fore === nya],
+      ['fisken ligger nära och är fiskarens', hog.some(a => (a.ag?.[p.id] ?? 0) >= 1)],
+      [`inget ligger ovanpå bänkens kniv (${paKniven(s)})`, paKniven(s) === 0],
+      [`ingen ruta inom fyra steg är ledig (${lediga})`, lediga === 0],
+      [`när allt runt om är fullt får gäddan ändå en plats (${summa(full) - f1} fisk till, ${antal(full) - h1} hög till)`, summa(full) - f1 === 1],
+      [`inte heller då ligger något ovanpå kniven (${paKniven(full)})`, paKniven(full) === 0],
+    ];
+  },
+};
+
 SCENARIER.hird = {
   text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll, också utan någon ny hersir (steg 16.1.82)',
   kor: () => {

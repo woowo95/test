@@ -756,6 +756,9 @@ export const placeTools = (s: State) => placeOn(s, tingOf(s));
 export function stallBorta(s: State, x: number, y: number) { for (const t of lying(s)) if (t.x === x && t.y === y) { t.x = undefined; t.y = undefined; } }
 // hur mycket av slaget k som ryms på rutan: en stack, och i en hylla eller kista så många stackar som den rymmer (steg 2.3.6)
 export const rymd = (s: State, x: number, y: number, k: string) => { const f = forvarAt(s, x, y); return rutaOf(k) * (f && !f.redskap && !isTool(k) ? f.rymmer : 1); };
+// rutan där stationen har sitt redskap (kniven på slaktbänken) är stationens: i lagret läggs inget annat där, varken av den som
+// bär in något (rymsPa) eller av den som lägger ner något där hen står (laggBredvid)
+const redskapsruta = (s: State, x: number, y: number, st = stationAt(s, x, y)) => !!st && vidRutaAr(st, x, y);
 // ryms mer av slaget k på rutan? En stack av samma slag som inte är full, eller ingenting. I ett ställ bara redskap, så
 // många som det rymmer. Medan det byggs ryms ett redskap där, annars ligger något annat i stället när det blir klart
 // ... och någon når det där: annars lade den som bar dit ner bördan, om och om igen (steg 16.3.602). Frågan kostar mest och ställs sist
@@ -770,7 +773,7 @@ function rymsPa(s: State, occ: Occ, x: number, y: number, k: string) {
   const a = occ.get(key(x, y)), f = forvarAt(s, x, y), st = stationAt(s, x, y);
   if (f?.redskap) return isTool(k) && (!f.bara || f.bara.includes(k)) && (!a || isTool(a.k)) && (occ.redskap.get(key(x, y)) ?? 0) < f.rymmer;
   if (st && stationDef(st.k)?.forvar?.redskap) return isTool(k) && !a && !!stationDef(st.k)!.forvar!.bara?.includes(k) === !!stationDef(st.k)!.forvar!.bara; // ett ställ som byggs: ett redskap, som på marken
-  if (st && vidRutaAr(st, x, y)) return false; // rutan där stationen har sitt redskap (bensylen vid bänken) är stationens
+  if (redskapsruta(s, x, y, st)) return false;
   return !a || (a.k === k && !isTool(k) && a.n < rymd(s, x, y, k) - 1e-9);
 }
 // en snabb kontroll före roomIn: stacken a på rutan gör att inget mer av slaget k ryms där (roomIn hade sagt nej). Ett annat
@@ -1888,6 +1891,8 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
   let forst: { x: number; y: number } | undefined; // rutan där det första lades (det gömda i en flyttad hög läggs där, steg 12.1.208)
   let tingRutor: Set<number> | undefined; // en ruta i lagret rymmer en sak: en stack eller ett redskap (räknas när en lagerruta prövas)
   const sjo = getMap(s.seed).tiles; // i sjön (vattnet som är där nu, inte en översvämning) ligger inget: det som landar där läggs på stranden
+  // en lagerruta där inget mer läggs: ett redskap ligger där, den är stationens, eller den hör till en förvaring
+  const upptagen = (x: number, y: number) => (tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || redskapsruta(s, x, y) || !!forvarAt(s, x, y);
   const ingenPlats = (x: number, y: number) => eld.has(key(x, y)) || isWall(s, x + 0.5, y + 0.5) || sjo[key(x, y)] === T.Vatten && iVattnetNu(s, key(x, y)); // i en eld och i en vägg ligger inget
   for (let r = 0; r <= 4 && n > 1e-9; r++) for (let y = ty - r; y <= ty + r && n > 1e-9; y++) for (let x = tx - r; x <= tx + r && n > 1e-9; x++) {
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || ingenPlats(x, y) || vid && !iRackvidd(vid, { x, y })) continue;
@@ -1896,7 +1901,7 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
     if (r > 0 && !nas(x, y)) continue;
     // där något annat redan ligger; på rutan själv bara i ett lager, där varje ruta har en sort (en hög på marken får vara blandad)
     if ((r > 0 || isStored(s, x, y)) && st.some(q => q.x === x && q.y === y && q.k !== k && harNagot(q))) continue;
-    if (isStored(s, x, y) && ((tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || forvarAt(s, x, y))) continue; // (i en förvaring läggs inget bredvid)
+    if (isStored(s, x, y) && upptagen(x, y)) continue;
     let g = st.find(q => q.x === x && q.y === y && q.k === k);
     const v = Math.min(n, Math.max(0, helt(rymd(s, x, y, k)) - (g?.n ?? 0)));
     if (v <= 0) continue;
@@ -1907,7 +1912,7 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
   if (n <= 1e-9) return forst;
   if (ingenPlats(tx, ty)) { place(s, k, n, c, ag); return forst; } // runt elden eller väggen är fullt: i förrådet eller bredvid det
   // i ett lager rymmer rutan en sak: ligger något annat där läggs resten i förrådet
-  if (isStored(s, tx, ty) && (st.some(q => q.x === tx && q.y === ty && q.k !== k && harNagot(q)) || (tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(tx, ty)) || forvarAt(s, tx, ty))) { place(s, k, n, c, ag); return forst; }
+  if (isStored(s, tx, ty) && (st.some(q => q.x === tx && q.y === ty && q.k !== k && harNagot(q)) || upptagen(tx, ty))) { place(s, k, n, c, ag); return forst; }
   let g = st.find(q => q.x === tx && q.y === ty && q.k === k); if (!g) st.push(g = { x: tx, y: ty, k, n: 0, c }); addToStack(s, g, n, c, ag); // runt omkring är fullt
   return forst ?? { x: tx, y: ty };
 }
