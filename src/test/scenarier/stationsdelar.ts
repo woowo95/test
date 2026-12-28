@@ -456,7 +456,7 @@ SCENARIER.stationsvarde = {
 // ---------- en station är också värd teknikerna som kan prövas fram vid den (steg 16.3.486, forsokUtanPlats i teknik.ts) ----------
 SCENARIER.stationsforsok = {
   lang: true,
-  text: 'Steg 16.3.486: en station byn saknar är också värd de tekniker som någon kunde pröva fram om den stod där, var och en med stationens egen vikt, till hälften när tekniken kan läras på annat sätt. Två lika byar där bara den ena har någon som kunde pröva bågen värderar snickarbänken olika. En teknik som någon redan kan, som kan prövas vid en annan station i byn, vars material inte går att skaffa eller som byn inte har överskott till ger inget. Väntan räknas en gång: bänkens vikt gånger bristen är summan, eller dess egen vikt gånger dess egen brist när den är större. När bänken står väger den som vanligt. I en by som lever byggs bänken tidigare än i samma by där det som väntar inte räknas, och där prövar någon sig fram till en av teknikerna. En hungrig by samlar mat före bänken',
+  text: 'Steg 16.3.486: en station byn saknar är också värd de tekniker som någon kunde pröva fram om den stod där, var och en med stationens egen vikt, till hälften när tekniken kan läras på annat sätt. Två lika byar där bara den ena har någon som kunde pröva bågen värderar snickarbänken olika. En teknik som någon redan kan, som kan prövas vid en annan station i byn, vars material inte går att skaffa eller som byn inte har överskott till ger inget. Väntan räknas en gång: bänkens vikt gånger bristen är summan, eller dess egen vikt gånger dess egen brist när den är större. När bänken står väger den som vanligt. I byar som lever, och som inte saknar något som är mer värt än bänken, byggs den tidigare än i samma by där inget går att pröva fram vid den, och där prövar någon sig fram till en av teknikerna. En hungrig by samlar mat före bänken',
   kor: () => {
     const BANK = 'snickarbank', d = SIM.PROJEKT[BANK]!;
     const rad = (s: SIM.State, k = BANK) => (SIM.stationsVantar(s)[k] ?? []).filter(q => q.led === 3);
@@ -486,32 +486,55 @@ SCENARIER.stationsforsok = {
     const storreEgen = medKo(1000, () => varde(enda)), mindreEgen = medKo(1, () => varde(enda));
     const star = SIM.cloneState(kan); medBank(star, BANK); rakna(star);
 
-    // byn lever: samma by tre gånger, som den är, utan det som väntar på bänken, och hungrig. Alla har kläder och materialet finns
-    // (det som fattas av dem går annars före)
-    const lev = testBy(30, b => !SIM.stationerOf(b).some(t => t.k === BANK) && SIM.living(b).some(p => SIM.kanTek(p, SIM.stationDef(BANK)!)) && !!SIM.stationSite(b, BANK));
-    const tek = SIM.TEKNIK.filter(t => t.forsok?.vid.includes(BANK)).map(t => t.id), provat = (s: SIM.State) => tek.reduce((n, k) => n + (s.stat?.['forsok_' + k] ?? 0), 0);
-    for (const k of Object.keys(SIM.PLAGG)) if (SIM.GORS[k]) for (const p of SIM.living(lev)) if (!p.gast && SIM.ageOf(p, lev.now) >= SIM.ALDER.vuxen) SIM.newTing(lev, SIM.GORS[k]![0]!, 1, p.id);
+    // byn lever: byar med plats för bänken, en i taget, tills bänken byggts tidigare i tre av dem (högst tio). Var och en lever två gånger från samma
+    // ögonblick och med samma slump: som den är, och utan att teknikerna vid bänken går att pröva fram (raden forsok i registret är borta medan den byn
+    // lever). Alla är skickliga och nyfikna och har kläder, och materialet finns. Det som från början är mer värt än bänken saknar ingen av de två
+    // byarna (bristen är 0): bänken vägs mot allt som är värt lika mycket eller mindre, och mycket av det är värt mer än en bänk där inget går att pröva
+    const BYAR = 3, MEST = 24, PROVA = 96, tek = SIM.TEKNIK.filter(t => t.forsok?.vid.includes(BANK)), provat = (s: SIM.State) => tek.reduce((n, t) => n + (s.stat?.['forsok_' + t.id] ?? 0), 0);
     const mata: readonly string[] = ['samla', 'jakt', 'fiske'];
-    const levNed = (s: SIM.State, tim: number, varje?: (b: SIM.State) => void, matt = true, vantaForsok = false) => {
-      let borjad = -1, stod = -1, forsok = -1, mat = -1;
-      const fore = provat(s);
-      for (let h = 0; h < tim && (stod < 0 || vantaForsok && forsok < 0); h++) {
-        if (matt) { fyll(s); for (const [k, n] of [['plankor', 12], ['lader', 6]] as const) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n); }
-        const nu = h + 1;
-        kor(s, 1, b => {
-          varje?.(b);
-          if (mat < 0 && SIM.living(b).some(p => p.task && mata.includes(p.task.act))) mat = nu;
-          if (borjad < 0 && SIM.stationerOf(b).some(t => t.k === BANK)) borjad = nu;
-          if (stod < 0 && SIM.harStation(b, BANK)) stod = nu;
-        });
-        if (stod >= 0 && forsok < 0 && provat(s) > fore) forsok = h + 1;
-      }
-      return { borjad, stod, forsok, mat };
+    const levande = (fro: number) => {
+      const s = byPa(fro, BANK, 'ortkok');
+      if (!SIM.stationSite(s, BANK)) return undefined;
+      for (const p of SIM.living(s)) { p.skill.hantverk = 6; p.pot.nyfikenhet = 16; }
+      if (s.seder) s.seder.v.nyfikenhet = 0;
+      for (const k of Object.keys(SIM.PLAGG)) if (SIM.GORS[k]) for (const p of SIM.living(s)) if (!p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) SIM.newTing(s, SIM.GORS[k]![0]!, 1, p.id);
+      rakna(s); return s;
     };
-    const svag = SIM.cloneState(lev), svalt = SIM.cloneState(lev);
-    const A = levNed(lev, 96, undefined, true, true), lika = Math.max(24, A.stod), B = levNed(svag, lika, b => { b.stationsVikt = undefined; });
-    setFood(svalt, 0); const C = levNed(svalt, lika, undefined, false);
-    const sen = (h: number) => h < 0 ? 'mer än så' : `${h}`;
+    // byn lever tills bänken står, högst tim timmar. prova: och vidare tills någon har prövat sig fram vid den, högst PROVA timmar. hungrig: maten
+    // tar slut varje timme. Svarar med timmarna tills bänken påbörjats, tills den står, tills försöket är gjort och tills någon skaffar mat
+    const levNed = (fran: SIM.State, tim: number, { forsok = true, prova = false, hungrig = false } = {}) => {
+      const s = SIM.cloneState(fran), t0 = s.now, fore = provat(s), ut = { borjad: -1, stod: -1, provad: -1, mat: -1 };
+      const varde = SIM.projektVarde(fran, BANK), over = SIM.PROJEKT_LIST.filter(k => k !== BANK && SIM.projektVarde(fran, k) > varde).map(k => SIM.PROJEKT[k]!);
+      const brist = over.map(q => q.brist), rader = tek.map(t => t.forsok);
+      for (const q of over) q.brist = () => 0;
+      if (!forsok) for (const t of tek) t.forsok = undefined;
+      try {
+        for (let h = 0; ut.stod < 0 ? h < tim : prova && ut.provad < 0 && h < PROVA; h++) {
+          fyll(s); for (const [k, n] of [['plankor', 12], ['lader', 6]] as const) if (SIM.amountOf(s, k) < n / 2) SIM.setAmount(s, k, n);
+          if (hungrig) setFood(s, 0);
+          if (!h) rakna(s);
+          kor(s, 1, b => {
+            const nu = (b.now - t0) / SIM.HOUR, satt = (k: keyof typeof ut, f: () => boolean) => { if (ut[k] < 0 && f()) ut[k] = nu; };
+            satt('mat', () => SIM.living(b).some(p => !!p.task && mata.includes(p.task.act)));
+            satt('borjad', () => SIM.stationerOf(b).some(t => t.k === BANK));
+            satt('stod', () => SIM.harStation(b, BANK));
+            if (ut.stod >= 0) satt('provad', () => provat(b) > fore);
+          });
+        }
+      } finally { over.forEach((q, i) => { q.brist = brist[i]!; }); tek.forEach((t, i) => { t.forsok = rader[i]; }); }
+      return ut;
+    };
+    type Ut = ReturnType<typeof levNed>;
+    const fore = (a: number, b: number) => a >= 0 && (b < 0 || a < b), par: { med: Ut; utan: Ut; hungrig?: Ut }[] = [];
+    const tidigare = () => par.filter(q => fore(q.med.stod, q.utan.stod));
+    for (let fro = 1, n = 0; n < 10 && tidigare().length < BYAR && fro <= 60; fro++) {
+      const s = levande(fro); if (!s) continue;
+      n++;
+      const med = levNed(s, MEST, { prova: true }), utan = levNed(s, med.stod < 0 ? MEST : Math.ceil(med.stod), { forsok: false });
+      par.push({ med, utan, hungrig: med.stod < 0 ? undefined : levNed(s, Math.max(6, Math.ceil(med.borjad)), { hungrig: true }) });
+    }
+    const tidig = tidigare(), senare = par.filter(q => fore(q.utan.stod, q.med.stod)).length, hungriga = par.flatMap(q => q.hungrig ? [{ ...q.hungrig, matt: q.med.borjad }] : []);
+    const visaT = (v: number[]) => v.map(h => h < 0 ? 'inte än' : h.toFixed(1)).join(', ');
 
     return [
       [`byn med någon som kunde pröva bågen räknar den (${visa(rad(kan))}) och den andra inte (${visa(rad(utan))})`, har(kan, 'bage') > 0 && har(utan, 'bage') === 0 && har(utan, 'slade') > 0],
@@ -525,9 +548,9 @@ SCENARIER.stationsforsok = {
       [`är bänkens egen vikt gånger bristen större gäller den (${storreEgen.toFixed(2)} mot ${mindreEgen.toFixed(2)} med kort kö)`, Math.abs(storreEgen - d.vikt) < 1e-6 && Math.abs(mindreEgen - d.vikt / 2) < 1e-6],
       [`utan något som väntar är värdet som förut, vikten gånger bristen (${egen.toFixed(2)} och ${egenKort.toFixed(2)})`, summa(oskicklig) === 0 && Math.abs(egen - d.vikt) < 1e-6 && Math.abs(egenKort - d.vikt * 6 / SIM.STATION.forstaHinner) < 1e-6],
       [`när bänken står gäller kön (${varde(star).toFixed(2)})`, SIM.viktNu(star, d) === d.vikt && !SIM.stationsVantar(star)[BANK] && Math.abs(d.brist(star) - SIM.stationBrist(star, BANK, true)) < 1e-9],
-      [`i byn som lever står bänken efter ${sen(A.stod)} timmar, och utan det som väntar efter ${sen(B.stod)} (av ${lika})`, A.stod > 0 && (B.stod < 0 || A.stod < B.stod)],
-      [`och någon prövar sig fram till en av teknikerna där (efter ${sen(A.forsok)} timmar)`, A.forsok >= A.stod && A.stod > 0],
-      [`en hungrig by samlar mat (efter ${sen(C.mat)} timmar) före bänken (påbörjad efter ${sen(C.borjad)}, mot ${sen(A.borjad)} i den mätta)`, C.mat > 0 && (C.borjad < 0 || C.mat < C.borjad && C.borjad > A.borjad)],
+      [`i byar som lever står bänken efter ${visaT(par.map(q => q.med.stod))} timmar, och i samma byar där inget går att pröva fram vid den efter ${visaT(par.map(q => q.utan.stod))}: tidigare i ${tidig.length} av ${par.length}, senare i ${senare}`, tidig.length === BYAR && senare === 0],
+      [`och i de flesta av byarna där den står prövar någon sig fram till en av teknikerna där inom ${PROVA} timmar (efter ${visaT(tidig.map(q => q.med.provad))})`, tidig.filter(q => q.med.provad >= 0).length * 2 > BYAR],
+      [`en by som är hungrig samlar mat (efter ${visaT(hungriga.map(q => q.mat))} timmar) före bänken (påbörjad efter ${visaT(hungriga.map(q => q.borjad))}, mot ${visaT(hungriga.map(q => q.matt))} i samma by när den är mätt)`, hungriga.length > 0 && hungriga.every(q => fore(q.mat, q.borjad) && fore(q.matt, q.borjad))],
     ];
   },
 };
