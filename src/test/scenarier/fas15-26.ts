@@ -65,7 +65,7 @@ SCENARIER.utsadeplock = {
 };
 
 SCENARIER.matandel = {
-  text: 'Steg 15.1.211: byns rad för mat vägs efter hur stor del av fångsten som går till byn (wFood = wBy × andelen + wEgen × resten). I en by med fulla familjeförråd samlar färre för byn när andelen är 0,06 än när allt går till byn, och de andra tar projekt',
+  text: 'Steg 15.1.211: byns rad för mat vägs efter hur stor del av fångsten som går till byn (wFood = wBy × andelen + wEgen × resten). I en by med fulla familjeförråd och utan flinta samlar klart färre för byn när andelen är 0,06 än när allt går till byn, och de andra letar flintan eller gör annat',
   kor: () => {
     const by = (andel: number) => {
       // en by med minst sex vuxna, så att fler än en väljer mellan matens rad och annat: i en liten by har matens rad sina arbetare
@@ -79,19 +79,29 @@ SCENARIER.matandel = {
       SIM.put(s, 'ved', Math.ceil(SIM.vedPerDygn(s) * SIM.buffert(s, 'ved') * 1.5));
       for (const a of SIM.stacksOf(s)) if (!SIM.isStored(s, a.x, a.y)) a.n = 0; // inget ligger bredvid lagret och väntar
       s.falt = []; // inget fält är moget: skörden väljs utan att andelen spelar in
+      SIM.setAmount(s, 'flinta', 0); // ett annat behov på samma nivå, som andelen inte spelar in i: utan det väljer alla som arbetar maten, hur lite den än väger
       SIM.touch(s); s.delning = { andel };
-      let mat = 0, annat = 0;
-      for (let i = 0; i < 5; i++) for (const p of vuxna) {
-        Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined;
-        SIM.tidyTools(s); SIM.chooseTask(s, p);
-        const tk = p.task as SIM.Task | undefined;
-        if (/^(Byn behöver mat|Mer mat till förrådet)/.test(tk?.why ?? '')) mat++; else if (tk) annat++;
+      // var och en väljer för sig, medan de andra vilar, med samma slump i båda byarna: annars följer de varandra till en brottning, och valen
+      // skiljer sig efter vem som råkar bjuda in
+      let mat = 0, annat = 0; const VARV = 6, strommar = Object.keys(SIM.STROMMAR);
+      const vila = (q: SIM.Person) => { q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '', dark: false } as SIM.Task; };
+      for (let n = 0; n < VARV; n++) {
+        const b = SIM.cloneState(s); for (const q of SIM.living(b)) vila(q);
+        for (const { id } of vuxna) {
+          const p = b.people.find(q => q.id === id)!;
+          p.rngs = Object.fromEntries(strommar.map((k, i) => [k, Math.imul(n * 1009 + i + 1 + 100 * id, 0x9e3779b1) | 0]));
+          Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined;
+          SIM.tidyTools(b); SIM.chooseTask(b, p);
+          const tk = p.task as SIM.Task | undefined;
+          if (/^(Byn behöver mat|Mer mat till förrådet)/.test(tk?.why ?? '')) mat++; else if (tk) annat++;
+          vila(p);
+        }
       }
       return { mat, annat };
     };
     const lite = by(0.06), allt = by(1);
     return [
-      [`med andelen 0,06 samlar färre för byn (${lite.mat} val) än när allt går till byn (${allt.mat})`, lite.mat < allt.mat],
+      [`med andelen 0,06 samlar klart färre för byn (${lite.mat} val) än när allt går till byn (${allt.mat})`, lite.mat < allt.mat * 0.8],
       [`de andra valen är annat arbete (${lite.annat} val)`, lite.annat > 0],
     ];
   },
