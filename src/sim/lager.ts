@@ -901,11 +901,9 @@ function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: 
   const { x, y, k } = a;
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
-    const vill = ute ? villDel(s, a) : a; // bara deras del som vill ha in den lyfts (pickUp)
+    const vill = flyttDel(s, a); // bara den del som ska flyttas lyfts (pickUp)
     if (!vill.n || vill.n < a.n && helt(vill.n) < 1) return undefined; // en del mindre än en hel sak kan ingen lyfta (ett redskaps n är dess skick)
-    const fam = agarFamilj(s, a.ag, a.n);
-    if (fam && arHemma(s, k, fam, x, y)) return undefined;
-    const hem = a.ag && hemSpot(s, k, a.ag, a.n, occ);
+    const hem = vill.ag && hemSpot(s, k, vill.ag, vill.n, occ);
     if (hem) return hem;
     const z = zonesOf(s)[zoneAt(s, x, y)];
     if (!ute) return zoneSpot(s, k, z && allows(z, k) ? zonVarde(s, z, k) + LAGER.flyttMarg : -Infinity, occ);
@@ -1952,6 +1950,15 @@ export function avbryt(s: State, p: Person) {
   for (const k of tingOf(s)) if (k.fhus !== undefined && k.hos === p.id) { k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); } // fängelsets kruka också; nästa som bär mat dit bär den tillbaka (steg 16.1.155)
   p.task = undefined;
 }
+// delen av högen a som ska flyttas: samma svar när högen väljs och får sin plats (flyttTill) och när den lyfts (pickUp). Utanför förrådet
+// deras del som vill ha in den (villDel). I en familjs kista eller förrådsrum ligger familjens del redan hemma, och bara de andras bärs
+function flyttDel(s: State, a: { x: number; y: number; k: string; n: number; ag?: Del }) {
+  if (!isStored(s, a.x, a.y)) return villDel(s, a);
+  const hemma = (o: number) => { const f = o === BYN ? undefined : agarFamilj(s, { [o]: 1 }, 1); return !!f && arHemma(s, a.k, f, a.x, a.y); };
+  const ag: Del = {}; let n = a.n;
+  for (const o in a.ag) if (a.ag[o] > 1e-9) { if (hemma(+o)) n -= a.ag[o]; else ag[+o] = a.ag[o]; }
+  return { n, ag, med: (o: number) => !hemma(o) };
+}
 // platsen för k i förrådet: i en lagerplats eller i ringen runt (undefined = den ryms inte)
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
 // så många till av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
@@ -2176,8 +2183,8 @@ export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, nu
   for (const g of stacksOf(s)) {
     if (g.x !== x || g.y !== y || slag && !slag.has(g.k)) continue;
     const b = bordSlag(t), had0 = b[g.k] ?? 0, w = viktOf(g.k);
-    // den som bär in från marken tar bara deras del som vill ha in den (villDel), men all mat där vattnet stiger (flodUndan)
-    const vill = slag && !inne && !(s.flodHot && isFood(g.k) && flodHotad(s, key(x, y))) ? villDel(s, g) : undefined, finns = helt(vill ? vill.n : g.n);
+    // den som flyttar tar bara den del som ska flyttas (flyttDel), men all mat där vattnet stiger (flodUndan)
+    const vill = slag && !(s.flodHot && isFood(g.k) && flodHotad(s, key(x, y))) ? flyttDel(s, g) : undefined, finns = helt(vill ? vill.n : g.n);
     let v = 0; // hela saker (steg 2.10.7), så många som ryms
     while (v < finns && ryms({ ...b, [g.k]: had0 + (v + 1) * w })) v++;
     const f = g.n > 0 ? v / g.n : 1;

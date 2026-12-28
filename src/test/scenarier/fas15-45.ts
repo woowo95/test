@@ -296,6 +296,59 @@ SCENARIER.redskapsruta = {
   },
 };
 
+SCENARIER.deladhog = {
+  lang: true,
+  text: 'Steg 16.1.174 och 16.3.494: sten som flera familjer äger ligger i en familjs kista. Bara de andras sten bärs ut till byns lager, och familjens ligger kvar i kistan, så att den inte bärs ut och hem om och om igen. En hög där ingen av ägarna har sin kista på rutan och en hög med en enda ägare bärs ut hela',
+  kor: () => {
+    const by = (del: (p: number, r: number, q: number) => SIM.Del) => {
+      const s = SIM.createState(6, START); klockan(s); tandEld(s); medHus(s); setMat(s, { torrkott: 200 });
+      const p = SIM.living(s).find(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen)!, r = SIM.living(s).find(x => x !== p && !SIM.isFamily(p, x))!, q = nyInvanare(s, 'k', 30);
+      // tre familjer under hela provet: den bästa vännen räknas som familj (isFamily) och får ta in sin sten i kistan, så ingen får någon.
+      // Det här spärras för att stenen inte ska lämna sin ägare: byten, gåvor och lån mellan familjerna (de är osams, REL.osams) och rovdjur
+      // (ägaren tar sten ur kistan för att kasta på dem)
+      const skilda = () => { const folk = SIM.living(s); for (const x of folk) x.bast = undefined; for (const x of folk) for (const y of folk) if (x !== y && !SIM.isFamily(x, y) && !SIM.isFamily(y, x)) SIM.getRel(s, x, y).op = -40; s.vargar = []; s.bjornFalld = SIM.yearNo(s); }; skilda();
+      const familjer = [[p, r], [p, q], [r, q]].every(([a, b]) => !SIM.isFamily(a!, b!) && !SIM.isFamily(b!, a!));
+      const b = SIM.bedTile(s, p)!, rum = SIM.roomAt(s, b % SIM.W, Math.floor(b / SIM.W))!;
+      const fri = rum.tiles.find(i => !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !SIM.living(s).some(x => SIM.bedTile(s, x) === i))!;
+      const kista: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kista', x: fri % SIM.W, y: Math.floor(fri / SIM.W), kvar: 0, inne: 1, ag: p.id };
+      SIM.stationerOf(s).push(kista); s.byggV = (s.byggV ?? 0) + 1;
+      const ag = del(p.id, r.id, q.id), n = Object.values(ag).reduce((m, v) => m + v, 0);
+      SIM.stacksOf(s).push({ k: 'sten', n, c: 1, x: kista.x, y: kista.y, ag }); SIM.changed(s);
+      return { s, p, r, q, skilda, familjer, kista, n };
+    };
+    const prov = (del: (p: number, r: number, q: number) => SIM.Del, timmar: number) => {
+      const { s, p, r, q, skilda, familjer, kista, n } = by(del);
+      const iKistan = (a: { k: string; x: number; y: number }) => a.k === 'sten' && a.x === kista.x && a.y === kista.y;
+      const summa = (inne: boolean, vem?: number[]) => SIM.stacksOf(s).filter(a => a.k === 'sten' && (inne ? iKistan(a) : !iKistan(a) && SIM.isStored(s, a.x, a.y))).reduce((m, a) => m + (vem ? vem.reduce((d, o) => d + (a.ag?.[o] ?? 0), 0) : a.n), 0);
+      // varje gång det ligger mindre sten i kistan än nyss har någon lyft ur den, och det som mest har legat i byns lager av de andras
+      // (det kan bli mer än det som bars ut: de samlar egen sten också)
+      let lyft = 0, ute = 0, forra = n;
+      kor(s, timmar, () => { skilda(); const nu = summa(true); if (nu < forra - 1e-6) lyft++; forra = nu; ute = Math.max(ute, summa(false, [r.id, q.id])); });
+      return { familjer, lyft, ute, egen: summa(true, SIM.living(s).filter(x => x === p || SIM.isFamily(p, x)).map(x => x.id)), andras: summa(true, [r.id, q.id]) };
+    };
+    const a = prov((p, r, q) => ({ [p]: 18, [r]: 1, [q]: 1 }), 24), b = prov((_, r, q) => ({ [r]: 2, [q]: 2 }), 12), c = prov((_, r) => ({ [r]: 4 }), 12), d = prov(p => ({ [p]: 18 }), 12);
+    // slingan: en börda med bara familjens sten går hem till kistan igen (backSpot). När de andra äger en enda av stenarna lyfts bara den,
+    // hur mycket den som bär än orkar, och den går till byns lager
+    const bordor = [8, 9, 10].map(orkar => {
+      const { s, p, r, kista } = by((p, r) => ({ [p]: 19, [r]: 1 }));
+      const t = { act: 'bara', phase: 'do', tx: kista.x + 0.5, ty: kista.y + 0.5, carry: 0, until: s.now } as unknown as SIM.Task;
+      SIM.pickUp(s, p, t, b => (b.sten ?? 0) <= orkar * SIM.viktOf('sten') + 1e-9, new Set(['sten']));
+      const till = SIM.backSpot(s, t);
+      return { orkar, n: t.items?.sten ?? 0, andras: t.ag?.sten?.[r.id] ?? 0, hem: Math.floor(till.x) === kista.x && Math.floor(till.y) === kista.y };
+    });
+    return [
+      ['ägarna är tre personer i tre familjer', a.familjer],
+      [`de andras sten bärs ut ur kistan (${a.andras} av 2 kvar) till byns lager (${a.ute} av 2)`, a.andras === 0 && a.ute >= 2],
+      [`familjens sten ligger kvar i kistan (${a.egen} av 18)`, a.egen === 18],
+      [`den bärs inte ut och hem om och om igen (${a.lyft} lyft på ett dygn)`, a.lyft >= 1 && a.lyft <= 2],
+      [`högen där ingen av ägarna har sin kista på rutan bärs ut hel (${b.andras} av 4 kvar, ${b.ute} i byns lager, ${b.lyft} lyft)`, b.andras === 0 && b.ute >= 4 && b.lyft <= 2],
+      [`högen med en enda ägare som inte har sin kista där bärs ut hel (${c.andras} av 4 kvar, ${c.ute} i byns lager, ${c.lyft} lyft)`, c.andras === 0 && c.ute >= 4 && c.lyft <= 2],
+      [`när de andra äger en enda av tjugo stenar lyfts bara den, och den går inte tillbaka till kistan (${bordor.map(b => `orkar ${b.orkar}: ${b.n} sten, ${b.andras} av de andras, ${b.hem ? 'hem igen' : 'bort från kistan'}`).join('; ')})`, bordor.every(b => b.n === 1 && b.andras === 1 && !b.hem)],
+      [`familjens egen hög i sin kista ligger kvar (${d.egen} av 18, ${d.lyft} lyft)`, d.egen === 18 && d.lyft === 0],
+    ];
+  },
+};
+
 SCENARIER.hird = {
   text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll, också utan någon ny hersir (steg 16.1.82)',
   kor: () => {
