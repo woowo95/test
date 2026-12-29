@@ -2785,11 +2785,11 @@ SCENARIER.harflykt = {
     klockan(s);
     const p = living(s).find(q => ageOf(q, s.now) >= 16)!;
     let n = 0, bort = 0, ihop = 0, stilla = 0, harBort = 0, sikta = 0, kortast = Infinity, langst = 0;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80 && n < 40; i++) {
       const tk = jaktFran(s, p, i % 2 ? 'flintspjut' : undefined, () => djurOf(s, s.now, [])[i % 3] ?? djurOf(s, s.now, [])[0]);
       Object.assign(p, smygPlats(s, { x: tk.tx, y: tk.ty }, 7, i));
       const f = smygTill(s, p, tk);
-      if (!f) continue;
+      if (!f || !SIM.arKanin(f.id)) continue; // jägaren valde ett annat byte än en hare (steg 10.2.37): provet gäller hararna
       n++;
       const tFlock = f.st.logg.find(r => r.sl || r.h === 'flykt')!.t, P = { x: p.x, y: p.y }, grupp = Math.floor(f.id / 8); // flocken flyr av kastet, eller när haren sett jägaren
       const vid = (u: number) => new Map(djurOf(s, f.t + u * SIM.SEC, []).filter(d => d.grupp === grupp).map(d => [d.id, d]));
