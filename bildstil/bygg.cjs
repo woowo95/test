@@ -31,6 +31,7 @@ ${skript('svar')}
 <script>${fs.readFileSync(d + '/fas13.js', 'utf8')}</script>
 <script>${fs.readFileSync(d + '/fas14.js', 'utf8')}</script>
 <script>const FALTMARK = ${fs.readFileSync(d + '/faltmark.json', 'utf8')};</script>
+<script>const STENFOT = ${fs.readFileSync(d + '/stenfot.json', 'utf8')};</script>
 <script>${fs.readFileSync(d + '/fas16.js', 'utf8')}</script>
 <script>${fs.readFileSync(d + '/fas16kubbe.js', 'utf8')}</script>
 <script>const PORTRATT = ${fs.readFileSync(d + '/portratt.json', 'utf8')};</script>

@@ -455,17 +455,8 @@
     { text: 'Snedrutor: rutorna ligger på snedden, i ljus och mörk sten.', w: W, h: H, rita: stenDiagonal },
     { text: 'Ram av blågrå sten: små stenar längs kanten och stora hällar i två toner innanför.', w: W, h: H, rita: stenRam },
   ] });
-  // stenfoten (steg 16.3.16): en timmervägg på en fot av sten, sedd uppifrån som en väggruta (2 × 2 rutor), foten nederst
+  // stockarna i en timmervägg, bakgrunden på korten för prydnaderna, målningen och åldern
   const stock = (x, y) => (y % 6 === 0) ? '#3f2415' : (y % 6 === 1) ? '#8f6f4a' : h(x, Math.floor(y / 6), 4) < 0.15 ? '#5e3c24' : '#7d5b40';
-  const fot = (rad, sten) => yta((x, y) => y < H - rad ? stock(x, y) : sten(x, y - (H - rad)));
-  const fotHuggen = fot(8, (x, y) => (y === 0 || y === 4 || (x + (y < 4 ? 0 : 5)) % 10 === 0) ? '#4a5a5e' : h(Math.floor((x + (y < 4 ? 0 : 5)) / 10), y < 4 ? 0 : 1, 5) < 0.5 ? '#61767a' : '#72878a');
-  const fotKullor = fot(10, (x, y) => { const cx = x % 5, cy = y % 5; return (cx === 0 || cy === 0) ? '#4a5a5e' : (cx === 1 && cy === 1) ? '#9aaaad' : h(Math.floor(x / 5), Math.floor(y / 5), 6) < 0.5 ? '#61767a' : '#72878a'; });
-  const fotHall = fot(6, (x, y) => y === 0 ? '#3a4649' : (x % 16 === 0) ? '#4a5a5e' : h(Math.floor(x / 16), 0, 7) < 0.5 ? '#72878a' : '#61767a');
-  VAL.push({ id: 'f16_stenfot', namn: 'Stenfoten', typ: 'tre', slag: [], vad: 'Steg 16.3.16: en timmervägg på en fot av sten. Foten läggs först och håller väggen torr, så den slits hälften så fort som timmer.', versioner: [
-    { text: 'Huggen fot: två rader huggna stenar i förband under stockarna.', w: W, h: H, rita: fotHuggen },
-    { text: 'Fot av kullersten: runda stenar, en bred rad under stockarna.', w: W, h: H, rita: fotKullor },
-    { text: 'Hällfot: en rad stora flata hällar, smal, med en mörk skugga under timret.', w: W, h: H, rita: fotHall },
-  ] });
   // målarfärgen (steg 16.3.17): en mellanstor lerkruka med färgen i, här blå (vejde), 16 × 16 punkter
   const KW = 16, KH = 16;
   const kruka = (yta) => (B, P) => {
@@ -630,4 +621,66 @@
       '.........q......', '........qq......', '.......qq.......', '.......qq.......', '........qq......', '.........q......', '........R.......', '.......ok.......',
       '.....oooooo.....', '.....owwWWo.....', '.....owwwWo.....', '.....owWwWo.....', '.....owwwWwo....', '..oooowwwWoooo..', '..obbbbJJJJjjo..', '...oooooooooo...']),
   ] });
+})();
+
+// fas 16: stenfoten (steg 16.3.637), på ett helt hus som spelet ritar det (STENFOT, skriven av bildstil/stenfot.ts). Foten
+// ligger längs väggens yttersida: framifrån längs hela underkanten, på sidorna en smal kant utåt, ingen längs den övre väggen
+// (där döljer väggen den) och ingen på innerväggen. Stenen har palettens skiffer
+(() => {
+  const M = typeof STENFOT === 'undefined' ? null : STENFOT;
+  if (!M) return;
+  const h = window.F7.hash;
+  // husets yttermått i punkter (V, H: rutans kanter där foten slutar, O och N: väggens överkant och fotens nedersta rad) och dörren
+  const V = 16, H = M.w - 17, O = 18, N = M.h - 17, dorr = M.plan[M.plan.length - 2].indexOf('O') * 16, iDorr = x => x >= dorr && x < dorr + 16;
+  // en sten med rundade hörn (r punkter), ljus uppe till vänster och mörk nere till höger, med en mörk kant där den ligger mot nästa
+  const sten = (satt, x0, y0, w, hh, r, ton) => {
+    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+      const ax = Math.min(x, w - 1 - x), ay = Math.min(y, hh - 1 - y);
+      if (ax + ay < r) continue;
+      const ljus = r > 1 ? (y <= hh * 0.3 && x < w * 0.7) || (x <= w * 0.2 && y < hh * 0.6) : y === 0 && x < w - 2, mork = ax + ay === r && y > hh / 2 || y === hh - 1 || x === w - 1;
+      satt(x0 + x, y0 + y, ljus ? (r > 1 ? ton + 1 : 3) : mork ? (r > 1 ? ton - 1 : 1) : ton);
+    }
+  };
+  // delar en sträcka i stenar av växlande längd (min till max), så att den sista aldrig blir en flisa
+  const dela = (a, b, min, max, fro) => {
+    const ut = [];
+    for (let x = a, i = 0; x <= b; i++) { let l = min + Math.floor(h(i, fro, 3) * (max - min + 1)); if (b + 1 - x - l < min) l = b + 1 - x; ut.push([x, l]); x += l; }
+    return ut;
+  };
+  const hus = fot => (B, P) => {
+    window.F7.gras(B);
+    const full = new Uint8Array(M.w * M.h), satt = (x, y, ton) => { B.satt(x, y, P.i('skiffer', ton)); full[y * M.w + x] = 1; };
+    M.rader.forEach((rad, y) => [...rad].forEach((c, x) => { if (c !== '.') { B.satt(x, y, P.av(M.farger[parseInt(c, 36)])); full[y * M.w + x] = 1; } }));
+    fot(satt);
+    // skuggan på gräset åt höger och nedåt, som husets i spelet
+    for (let y = 2; y < M.h; y++) for (let x = 2; x < M.w; x++) if (!full[y * M.w + x] && (full[(y - 1) * M.w + x - 1] || full[(y - 2) * M.w + x - 2])) B.morka(x, y);
+  };
+  // 1: kallmuren. Två skift små stenar omlott med mörka springor, en rak låg mur
+  const mur = hus(satt => {
+    const skift = (y, fro) => { for (const [a, b] of [[V, dorr - 1], [dorr + 16, H]]) for (const [x, l] of dela(a, b, 4, 7, fro + a)) { for (let i = 0; i < l; i++) for (let j = 0; j < 4; j++) satt(x + i, y + j, 0); sten(satt, x, y, l - 1, 3, 0, h(x, y, 5) < 0.4 ? 1 : 2); } };
+    for (const x of [V, H - 3]) for (const [y, l] of dela(O, N - 8, 4, 6, x)) { for (let i = 0; i < 4; i++) for (let j = 0; j < l; j++) satt(x + i, y + j, 0); sten(satt, x + (x === V ? 0 : 1), y, 3, l - 1, 0, h(x, y, 5) < 0.4 ? 1 : 2); }
+    skift(N - 7, 1); skift(N - 3, 2);
+  });
+  // 2: markstenarna. Stora runda stenar av olika storlek, sida vid sida, med de största under knutarna
+  const block = hus(satt => {
+    for (const x of [V, H - 4]) for (const [y, l] of dela(O, N - 10, 8, 12, x + 1)) { for (let j = 1; j < l + 1; j++) for (let i = 1; i < 4; i++) satt(x + i, y + j, 0); sten(satt, x, y, 5, l, 2, 2); }
+    for (const [a, b] of [[V + 10, dorr - 1], [dorr + 16, H - 10]]) for (const [x, l] of dela(a, b, 8, 13, a)) {
+      const hh = 6 + Math.floor(h(x, 1, 8) * 3);
+      for (let i = -1; i <= l; i++) for (let j = 2; j < 5; j++) if (!iDorr(x + i)) satt(x + i, N - j, 0);
+      sten(satt, x, N + 1 - hh, l, hh, 3, h(x, 2, 8) < 0.35 ? 1 : 2);
+    }
+    sten(satt, V, N - 10, 11, 11, 3, 2); sten(satt, H - 10, N - 10, 11, 11, 3, 2);
+  });
+  // 3: hällarna. En rak sockel av långa flata hällar som sticker ut: ljus ovansida, mörk framkant, och en trappsten vid dörren
+  const hall = hus(satt => {
+    const kant = (x, y, ovan, skarv) => satt(x, y, skarv ? (ovan ? 1 : 0) : ovan ? 3 : 1);
+    for (const x of [V, H - 3]) for (const [y, l] of dela(O, N - 6, 14, 22, x + 2)) for (let j = 0; j < l; j++) for (let i = 0; i < 4; i++) kant(x + i, y + j, x === V || i < 3, j === l - 1);
+    for (const [x, l] of dela(V, H, 15, 24, 4)) for (let i = 0; i < l; i++) for (let j = 0; j < 6; j++) kant(x + i, N - 5 + j, j < 3, i === l - 1);
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 17; x++) if (!((x === -1 || x === 16) && (y === 0 || y === 7))) satt(dorr + x, N - 1 + y, y < 5 ? (h(x >> 2, y >> 1, 6) < 0.2 ? 2 : 3) : y === 5 ? 1 : 0);
+  });
+  VAL.push({ id: 'f16_stenfot', namn: 'Stenfoten', typ: 'tre', stor: true, slag: [], vad: 'Steg 16.3.637: ett timmerhus på en fot av sten, i spelets storlek. Foten läggs först och håller väggen torr, så den slits tre tiondelar så fort som en vanlig timmervägg. Den syns längs husets framkant och som en smal kant på sidorna, inte på väggen mellan rummen. Tills du valt ser väggen ut som vanligt timmer.', versioner: [
+    { text: 'Kallmuren: en låg rak mur av två skift små stenar, lagda omlott med mörka springor.', rita: mur },
+    { text: 'Markstenarna: stora runda stenar av olika storlek sida vid sida, de största under knutarna.', rita: block },
+    { text: 'Hällarna: en slät sockel av långa flata hällar som sticker ut under timret, med en trappsten framför dörren.', rita: hall },
+  ].map(v => ({ ...v, w: M.w, h: M.h, stor: true, liten: true })) });
 })();
