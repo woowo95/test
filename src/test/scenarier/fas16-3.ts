@@ -20272,7 +20272,7 @@ SCENARIER.vaggprat = {
     ut.push([`handlaren ${h[0]!.d.toFixed(1)} rutor bort: genom en hel vägg blir det inget småprat (${h[0]!.n} på 20 försök), med en öppning pratar de (${h[1]!.n})`, h[0]!.n === 0 && h[1]!.n === 20]);
     // och inte heller gästen till ett företag: hen pratar med de lediga som hör
     const k = fall.slice(0, 2).map(o => {
-      const s = by(), r = ringMedVagg(s, o), g = kundFran(s, SIM.klanerOf(s).find(q => q.rad !== undefined)!)!, p = vuxen(s)[0]!; Object.assign(g, r.ute); g.gast!.fas = 'pratar'; pratar(s, p, r.inne);
+      const s = by(), r = ringMedVagg(s, o), g = kundFran(s, SIM.klanerOf(s).find(q => q.rad !== undefined)!)!, p = vuxen(s)[0]!; Object.assign(g, r.ute); Object.assign(g.gast!, { fas: 'pratar', gor: 'ko' }); g.task = { act: 'koaDisk', phase: 'do', tx: g.x, ty: g.y, until: s.now + HOUR, carry: 0, why: '' }; pratar(s, p, r.inne);
       const ev: SIM.TalkEvent[] = []; for (let i = 0; i < 20; i++) SIM.gastSallskap(s, g, SIM.GASTVARD.pratSek * 2, ev);
       return ev.filter(e => e.b === p.id).length;
     });
