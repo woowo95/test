@@ -2819,6 +2819,7 @@ SCENARIER.rivforhus = {
     const s = createState(5, START); klockan(s);
     const t = medBank(s, 'slaktbank');
     const forHus = SIM.usable(s, t.x, t.y, false, true), annars = SIM.usable(s, t.x, t.y);
+    SIM.setAmount(s, 'slaktko', SIM.DJUR.ko.timme / 2); // något väntar på slakt: annars är bänken värd 0, också när den saknas (steg 16.3.521)
     const brist0 = SIM.stationBrist(s, 'slaktbank'), virke0 = amountOf(s, 'virke');
     SIM.rivStation(s, t, 'Slaktbänken revs för ett hus.');
     const borta = !SIM.stationerOf(s).some(q => q.id === t.id), tillbaka = amountOf(s, 'virke') > virke0, brist1 = SIM.stationBrist(s, 'slaktbank');

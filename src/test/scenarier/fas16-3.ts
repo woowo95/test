@@ -3918,7 +3918,7 @@ SCENARIER.bransle = {
     const s = SIM.createState(3, START);
     klockan(s, 12);
     for (const k of SIM.bransleSlag()) SIM.setAmount(s, k, 0);
-    const [g, m] = vuxna(s);
+    const [g] = vuxna(s), m = vuxna(s).find(q => q !== g && !SIM.isFamily(g, q))!; // familjen eldar redan med torven som sin (steg 16.3.614)
     SIM.laggIn(s, 'torv', 40, g.id);
     s.fire.lit = true; s.fire.fuel = 0.2;
     const fore = SIM.ownsAmount(s, m, 'torv');
@@ -3932,7 +3932,7 @@ SCENARIER.bransle = {
     const torvRad = SIM.brukAv('torv'), vedRad = SIM.brukAv('ved');
     // förrådsmålets tak: med mycket torv och ingen ved är bränslet över taket, för torven som för veden
     const t = SIM.cloneState(s);
-    SIM.laggIn(t, 'torv', 4000, g.id);
+    SIM.laggIn(t, 'torv', 4000, SIM.BYN); // byns torv: taket räknas i det byn själv äger, och den vill ha in mer hur mycket en familj än har (steg 6.2.20)
     const tak = [SIM.overTaket(t, 'torv'), SIM.overTaket(t, 'ved')];
     // en ny sak med fältet bransle och ingen annan ändring
     const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[];
@@ -19375,6 +19375,8 @@ SCENARIER.saljhus = {
     // ett företag som är till salu, en köpare bredvid ägaren, och marknaden som i timmens rad i TAKTER
     const lage = () => {
       const by = foretagBy(['servering'], 400), { s, f, p } = by;
+      p.partner = p.mother = p.father = undefined; // ägaren har ingen familj i byn: den äter av hens fina mat hemma och är inga kunder (steg 16.3.614)
+      for (const q of SIM.living(s)) { if (q.partner === p.id) q.partner = undefined; if (q.mother === p.id) q.mother = undefined; if (q.father === p.id) q.father = undefined; }
       for (const k of SIM.FOOD) if (SIM.maltidsNiva(k) === 'fin') { const n = SIM.ownsAmount(s, p, k); SIM.setAmount(s, k, 0); if (n > 0) SIM.laggIn(s, k, n, p.id); }
       f.salu = s.now; f.resultat = -1; f.oppnat ??= s.now;
       return by;

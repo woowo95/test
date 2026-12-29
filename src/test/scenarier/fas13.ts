@@ -2829,7 +2829,7 @@ SCENARIER.stridlogg = {
       const z = SIM.zoneOf(s)!, f = rovarGang(s, 4, { x: Math.min(SIM.W - 3, z.x + z.w + 14), y: z.y + z.h / 2 }, { anfaller: true }); f.sedd = s.now; f.anfallT = s.now;
       for (const p of SIM.living(s)) { p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } }; p.task = undefined; }
       for (let i = 0; i < 4; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN);
-      if (seed >= 9) { for (const p of SIM.living(s)) p.pot.styrka = p.pot.uthallighet = 20; for (const q of SIM.rovarna(s, f)) { q.pot.styrka = q.pot.uthallighet = q.pot.smidighet = 3; q.pot.mod = 20; } } // rövarna faller, så att det skrivs rader om dem
+      if (seed >= 9) { for (const p of SIM.living(s)) p.pot.styrka = p.pot.uthallighet = 20; for (const q of SIM.rovarna(s, f)) { q.pot.smidighet = 3; q.pot.mod = 20; } } // modiga rövare som inte är för svaga stannar och slåss, och de klumpiga träffas: det skrivs rader om dem
       const namn = SIM.rovarna(s, f).map(r => r.name), sedda = new Set<object>(s.log);
       korTills(s, () => !s.rovare && !SIM.kartStrider(s).length, 1800, () => {
         for (const r of s.log) if (!sedda.has(r)) { sedda.add(r); for (const n of namn) if (new RegExp(`(^|[^A-Za-zÅÄÖåäö])${n}s?([^A-Za-zåäö]|$)`).test(r.text)) { rader++; if (!r.text.includes(`Rövaren ${n}`) && !r.text.includes(`Fången ${n}`)) { utan++; if (fel.length < 5) fel.push(r.text); } } }
