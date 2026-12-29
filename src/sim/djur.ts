@@ -3,8 +3,8 @@ import { getMap, hash, perKarta } from './karta';
 import { groundOf } from './mark';
 import { bynsAvstand } from './omrade';
 import { FOREST, isSoil } from './vag';
-import { clamp } from './slump';
-import { count, living } from './folk';
+import { avst, clamp } from './slump';
+import { count, living, paKartan } from './folk';
 import { motgangNu } from './motgang';
 import { DAY, H, HOUR, MIN, SEC, State, T, Task, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
 import { vattenNu } from './sjo';
@@ -38,14 +38,15 @@ import { ISTID, ageIndex, dygnStart, lightLevel, yearNo } from './tid';
 // Inforutan är ui/flikar/djur.ts (tryck på djuret, `djurAt` i ui/interaktion.ts). `KANIN_UT` är hur långt från gruppens
 // mitt en kanin kan sitta, och `bara` (en fråga om gruppens mitt) i `grupperOf` och `djurOf` räknar bara fram de grupper
 // som kan vara inom räckhåll (jakten i jakt.ts).
-export interface Djur { id: number; art: 'kanin' | 'varg' | 'radjur' | 'vildsvin' | 'fagel' | 'bjorn' | 'bjornunge'; x: number; y: number; grupp: number; u?: number } // u: fågelns utseende (steg 6.6.3) // grupp = kaningruppen eller vargflocken
+export interface Djur { id: number; art: 'kanin' | 'varg' | 'radjur' | 'vildsvin' | 'fagel' | 'bjorn' | 'bjornunge'; x: number; y: number; grupp: number; u?: number; flyr?: true } // u: fågelns utseende (steg 6.6.3), flyr: djuret är där det är för att det flytt från någon (steg 16.3.635) // grupp = kaningruppen eller vargflocken
 export interface Kaningrupp { id: number; x: number; y: number; n: number } // n: så många kaniner gruppen har just nu (steg 15.1.129)
 // Balanstal (regel 8): kaninernas grupper (antal, storlek, hur länge de stannar och hur långt de rör sig), hur de flyr
 // från folk och hur mycket jakten ger nära dem. Jaktens ursprungliga värde finns i viltlagret (FYND.jakt i fynd.ts)
-// de som djuren hoppar undan för när de kommer nära: alla utom jägaren som smyger, som djuret märker efter sina egna sinnen
+// de som djuren hoppar undan för när de kommer nära: alla människor på kartan, byborna och gästerna (handlare, rövare,
+// främlingar, steg 16.3.635), utom jägaren som smyger, som djuret märker efter sina egna sinnen
 // (seddPa i jakt.ts, steg 16.3.400)
 export const smyger = (t?: Task) => !!(t?.smyg || t?.kast);
-export const skrammande = (s: State) => living(s).filter(p => !smyger(p.task));
+export const skrammande = (s: State) => s.people.filter(p => (paKartan(p) || gastPaKartan(p)) && !smyger(p.task));
 export const KANINER = balans('djur', {
   // hur många grupper kartan har följer harmarken (steg 16.2.4): en grupp per ytaPerGrupp rutor där en grupp får börja
   // (viltkartan över startMin), minst en och högst grupperMax (för datortiden)
@@ -311,7 +312,7 @@ export const RADJUR = balans('radjur', {
   betaSek: 40, // så länge ett rådjur betar på en plats innan det går till nästa (ungefär)
   radd: 5.5, // så nära (rutor) en människa kommer innan rådjuret springer undan ...
   fly: 6, // ... så långt (rutor) springer det ...
-  flyMax: 2, // ... och högst så här många gånger i rad
+  flyMax: 2, // ... och högst så här många språng bort (flyktplats)
   flyJakt: 12, // så långt flyr gruppen när en jägare skrämt den (kaninerna: JAKT.fly)
   upptack: 1.45, // rådjuret ser jägaren så här många gånger längre bort än JAKT.upptack, före sin skygghet: 5,4 rutor i medeltal (jakt.ts, steg 16.3.520)
   traff: 1.4, // det är stort och därför så här mycket lättare att träffa än en kanin (träden i skogskanten tar många kast, steg 16.3.401)
@@ -334,7 +335,7 @@ export const VILDSVIN = balans('vildsvin', {
   betaSek: 50, // så länge ett vildsvin bökar på en plats innan det går till nästa (ungefär)
   radd: 4, // så nära (rutor) en människa kommer innan vildsvinet springer undan ...
   fly: 5, // ... så långt (rutor) springer det ...
-  flyMax: 2, // ... och högst så här många gånger i rad
+  flyMax: 2, // ... och högst så här många språng bort (flyktplats)
   flyJakt: 10, // så långt flyr flocken när en jägare skrämt den
   upptack: 1.49, // vildsvinet märker jägaren så här många gånger längre bort än JAKT.upptack, före sin skygghet: 4,2 rutor i medeltal (jakt.ts, steg 16.3.520)
   traff: 1.2, // lite lättare att träffa än en kanin: stort, men i tät skog
@@ -480,6 +481,26 @@ function flockHall(s: State, f: FlockArt): Hall[] {
     return [{ x: g.x, y: g.y, v: g.n - vila.length * (1 - del) }, ...vila.map(q => ({ ...q, v: 1 - del }))]; // utan skog nära vilar den där den är
   });
 }
+// dit djuret i q flyr från folket (steg 16.3.635): den första torra platsen utanför skrämselavståndet från alla, inte för nära de andra
+// i flocken (nara), i hållen rakt bort från den närmaste och mer och mer åt sidan, ett språng bort eller längre. Hellre dit det kan
+// springa över land; annars simmar det. Är det omringat är det platsen längst från närmaste människa, aldrig den gamla
+const FLYKT_VARV = 8; // så många håll åt var sida som prövas, från rakt bort till rakt fram
+function flyktplats(f: FlockArt, id: number, q: { x: number; y: number }, folk: readonly { x: number; y: number }[], nara: readonly { x: number; y: number }[], vt: Uint8Array | number[]) {
+  const { radd, fly, flyMax, avstand } = f.tal, ppl = folk.filter(p => avst(p, q) < radd + fly * flyMax);
+  const fran = (c: { x: number; y: number }) => ppl.reduce((m, p) => Math.min(m, avst(p, c)), Infinity);
+  const near = ppl.reduce((a, p) => avst(p, q) < avst(a, q) ? p : a), rakt = avst(near, q) > 0.01 ? Math.atan2(q.y - near.y, q.x - near.x) : hash(id, 9, 7) * Math.PI * 2;
+  let simmar: { x: number; y: number } | undefined, bast: { x: number; y: number } | undefined, langst = -1;
+  for (let i = 0; i <= 2 * FLYKT_VARV; i++) for (let k = 2; k <= 2 * flyMax; k++) {
+    const v = rakt + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / FLYKT_VARV, c = { x: q.x + Math.cos(v) * fly * k / 2, y: q.y + Math.sin(v) * fly * k / 2 };
+    if (c.x < 0.2 || c.y < 0.2 || c.x > W - 0.2 || c.y > H - 0.2 || vt[Math.floor(c.y) * W + Math.floor(c.x)] === T.Vatten) continue;
+    const d = fran(c), fri = d > radd;
+    if (d > langst) { langst = d; bast = c; }
+    if (!fri || nara.some(o => avst(o, c) < avstand)) continue;
+    if (overLand(vt, q, c)) return c;
+    simmar ??= c;
+  }
+  return simmar ?? bast ?? q;
+}
 // artens djur vid tiden t: vart och ett betar kring flockens mitt och springer undan från folk som kommer nära (folk: var folket
 // syns, från gränssnittet). Ett fällt djur är borta
 export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean): Djur[] {
@@ -509,13 +530,6 @@ export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: n
       x = a.x + (b.x - a.x) * ga; y = a.y + (b.y - a.y) * ga;
       if (vid) { x = vid.x + (x - vid.x) * ute; y = vid.y + (y - vid.y) * ute; }
     }
-    for (let n = 0; n < R.flyMax; n++) {
-      let near: { x: number; y: number } | undefined, nd = R.radd;
-      for (const p of ppl) { const d = Math.hypot(x - p.x, y - p.y); if (d < nd) { nd = d; near = p; } }
-      if (!near) break;
-      const d = Math.max(0.01, nd);
-      x += (x - near.x) / d * R.fly; y += (y - near.y) / d * R.fly;
-    }
     let q = { x: clamp(x, 0.2, W - 0.2), y: clamp(y, 0.2, H - 0.2) };
     if (!torr(q)) q = [a, g].map(c => ({ x: clamp(c.x, 0.2, W - 0.2), y: clamp(c.y, 0.2, H - 0.2) })).find(torr) ?? landNara(vt, q);
     // flocken sprider ut sig (steg 9.2.50): ett djur som står för nära ett annat i flocken går undan till avstand
@@ -528,7 +542,14 @@ export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: n
     }
     out.push({ id, art: f.art, x: q.x, y: q.y, grupp: g.id });
   }
-  return kastade(s, t, vt, out);
+  // den som har någon inom skrämselavståndet flyr, efter att alla fått sin plats: de som står kvar håller den avstånd till
+  const djur = kastade(s, t, vt, out), radda = (d: Djur) => ppl.some(p => avst(p, d) <= R.radd), star = djur.filter(d => !radda(d));
+  return star.length === djur.length ? djur : djur.map(d => {
+    if (star.includes(d)) return d;
+    const n: Djur = { ...d, ...flyktplats(f, d.id, d, ppl, star.filter(o => o.grupp === d.grupp), vt), flyr: true };
+    star.push(n);
+    return n;
+  });
 }
 export const radjurOf = (s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean) => flockOf(s, FLOCKARTER.radjur, t, folk, bara);
 // alla flockarters djur
@@ -909,3 +930,4 @@ export function kastaDjur(s: State, d: Djur, till: { x: number; y: number }) {
 // ett djur som slagit i marken: blodet och såren efter hur svårt (grad)
 export function saraDjur(s: State, id: number, grad: number) { const h = halsaOf(s, id); satDjurHalsa(s, id, Math.max(INDIVID.minBlod, h.blod - grad), h.sar + grad); }
 import { harStaket } from './odling';
+import { gastPaKartan } from './gast';

@@ -1,6 +1,6 @@
 // det gemensamma för djurens rutor och kartan: det vilda djurets bild och porträttet (steg 16.3.337), andelen av artens bästa för ett
 // tamdjurs egenskaper (steg 16.1.27) och tamdjurets mättnad (steg 16.3.336), utan PixiJS så att scenarierna kan läsa dem.
-import { DAY, type Djur, INDIVID, TAMDJUR, TamArtId, ageIndex, iIstiden, tamArt } from '../sim';
+import { DAY, type Djur, INDIVID, TAMDJUR, TamArtId, ageIndex, avst, iIstiden, tamArt } from '../sim';
 import { type DjurHall, djurBild, fagelBild, hasIcon, iconCanvas, iconImg } from '../ikoner';
 import { bar, condBar, esc } from './hjalp';
 import { s, ui } from './lage';
@@ -43,6 +43,13 @@ export const VILDFART = { gar: 1.5, flyr: 5 }, SKYGG = { gar: 0.8, flyr: 4 };
 export function gaMot(e: { x: number; y: number }, m: { x: number; y: number }, fart: number, dt: number) {
   const dd = Math.hypot(m.x - e.x, m.y - e.y), st = Math.min(dd, fart * dt);
   return dd > 0.001 ? { x: e.x + (m.x - e.x) / dd * st, y: e.y + (m.y - e.y) / dd * st } : { x: m.x, y: m.y };
+}
+// springer det vilda djuret till sin nya plats m, eller går det: det springer när det flytt från någon (flyr, steg 16.3.635), eller när
+// någon är nära där det syns och platsen den ska till är längre från alla. folk: var alla människor syns
+const NARA = 4;
+export function springer(e: { x: number; y: number }, m: { x: number; y: number; flyr?: true }, folk: readonly { x: number; y: number }[]) {
+  const nara = folk.reduce((a, p) => Math.min(a, avst(p, e)), Infinity);
+  return !!m.flyr || nara < NARA && folk.every(p => avst(p, m) >= nara);
 }
 // porträttet på kortet (steg 9.2.51): bilden på kartan, helt och i sina egna proportioner, i hela gånger och högst 64 punkter
 export function portrattAv(k: string) {

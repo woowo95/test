@@ -50,7 +50,7 @@ import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { person as personFlik } from '../../ui/flikar/person';
 import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
-import { SKYGG, VILDBILD, VILDFART, gaMot, gangHall, minnsHall, tamBild, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
+import { SKYGG, VILDBILD, VILDFART, gaMot, gangHall, minnsHall, springer, tamBild, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
 import { DJUR_HALL, hasIcon, iconCanvas, hangBild, iRutan, kartbild, PAL, PIX } from '../../ikoner';
 import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
 import { tipHtml } from '../../ui/portrattip';
@@ -21808,5 +21808,91 @@ SCENARIER.utanmarknad = {
       ut.push([`byn lever vidare i tre dygn till utan marknad och handlar (${tal(n, ['byten']) - byten} byten)`, living(n).length > 1 && tal(n, ['marknad', 'marknadsgast']) === marknader && tal(n, ['byten']) > byten && !n.people.some(p => (p.gast?.sort as string) === 'torg')]);
     }
     return ut;
+  },
+};
+SCENARIER.skygga = {
+  text: 'Steg 16.3.635: rådjur och vildsvin står aldrig still nära en människa. De flyr för en bybo, en gäst och en rövare, vid en strand och vid kartans kant, mellan två människor och när hela byn kommer, till en torr plats utanför skrämselavståndet från alla. Bara jägaren som smyger kommer nära. I bilden springer djuret dit',
+  kor: () => {
+    const { FLOCKARTER, HOUR, T } = SIM, koll: Koll[] = [], f1 = (v: number) => SIM.kortTal(Math.round(v * 10) / 10);
+    type P = { x: number; y: number };
+    const avst = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y), narmast = (d: P, folk: readonly P[]) => folk.reduce((m, p) => Math.min(m, avst(p, d)), Infinity);
+    const nytt = () => ({ prov: 0, nara: 0, vatten: 0, kvar: 0, trangt: 0, minst: Infinity }), r = { utan: nytt(), strand: nytt(), kant: nytt(), tva: nytt(), landning: nytt(), byn: nytt() };
+    // alla artens djur med folket där: ingen inom skrämselavståndet, ingen i vattnet, och d har flyttat sig från sin plats
+    const prova = (s: SIM.State, f: SIM.FlockArt, d: SIM.Djur, folk: readonly P[], ut: ReturnType<typeof nytt>, urLaget = false) => {
+      const vt = SIM.vattenNu(s), alla = SIM.flockOf(s, f, s.now, urLaget ? undefined : folk); ut.prov++;
+      for (const q of alla) {
+        const n = narmast(q, folk); ut.minst = Math.min(ut.minst, n - f.tal.radd);
+        if (n <= f.tal.radd) ut.nara++;
+        if (vt[Math.floor(q.y) * SIM.W + Math.floor(q.x)] === T.Vatten) ut.vatten++;
+        if (q.id !== d.id && alla.some(o => o.id === d.id && o.grupp === q.grupp && avst(o, q) < f.tal.avstand - 1e-9)) ut.trangt++;
+      }
+      if (avst(alla.find(q => q.id === d.id) ?? d, d) < f.tal.fly / 2) ut.kvar++;
+    };
+    const bra = (u: ReturnType<typeof nytt>, minst: number) => u.prov >= minst && !u.nara && !u.vatten && !u.kvar && !u.trangt;
+    const visa = (u: ReturnType<typeof nytt>) => `${u.prov} prov, ${u.nara} djur för nära, ${u.vatten} i vattnet, ${u.kvar} kvar på sin plats, ${u.trangt} för nära varandra; som närmast ${f1(u.minst)} rutor utanför avståndet`;
+    const arter = Object.values(FLOCKARTER);
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) for (const kl of [12, 18.75]) {
+      const s = SIM.createState(seed, START); s.now = SIM.dygnStart(s.now) + kl * HOUR;
+      const vt = SIM.vattenNu(s);
+      for (const f of arter) for (const d of SIM.flockOf(s, f, s.now, [])) {
+        const vid = (v: number, l: number) => ({ x: d.x + Math.cos(v) * l, y: d.y + Math.sin(v) * l });
+        for (let i = 0; i < 8; i++) {
+          const v = i * Math.PI / 4, rakt = vid(v + Math.PI, f.tal.fly), inne = rakt.x >= 0.2 && rakt.y >= 0.2 && rakt.x <= SIM.W - 0.2 && rakt.y <= SIM.H - 0.2;
+          prova(s, f, d, [vid(v, 1.5)], !inne ? r.kant : vt[Math.floor(rakt.y) * SIM.W + Math.floor(rakt.x)] === T.Vatten ? r.strand : r.utan);
+          prova(s, f, d, [vid(v, 2), vid(v + Math.PI, 2)], r.tva); // mitt emellan två
+          prova(s, f, d, [vid(v, 1.5), vid(v + Math.PI, f.tal.fly + 1)], r.landning); // den andra står där det annars hade landat
+        }
+        // hela byn, tjugo människor, kommer gående mot djuret från ett håll
+        prova(s, f, d, Array.from({ length: 20 }, (_, i) => vid(1 + (i % 5 - 2) * 0.35, 1 + Math.floor(i / 5) * 2)), r.byn);
+      }
+    }
+    // stränderna är få där djuren betar: hela dygnet, och åt sexton håll, där platsen rakt bort är vatten, ensam och med en människa till på sidan
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const s = SIM.createState(seed, START), dag = SIM.dygnStart(s.now);
+      for (let kl = 0; kl < 24; kl += 2) {
+        s.now = dag + kl * HOUR; const vt = SIM.vattenNu(s);
+        for (const f of arter) for (const d of SIM.flockOf(s, f, s.now, [])) for (let i = 0; i < 16; i++) {
+          const v = i * Math.PI / 8, x = d.x + Math.cos(v) * f.tal.fly, y = d.y + Math.sin(v) * f.tal.fly, p = { x: d.x - Math.cos(v) * 1.5, y: d.y - Math.sin(v) * 1.5 };
+          if (x < 0 || y < 0 || x >= SIM.W || y >= SIM.H || vt[Math.floor(y) * SIM.W + Math.floor(x)] !== T.Vatten) continue;
+          prova(s, f, d, [p], r.strand); prova(s, f, d, [p, { x: d.x - Math.sin(v) * 3, y: d.y + Math.cos(v) * 3 }], r.strand);
+        }
+      }
+    }
+    koll.push([`en människa intill: djuret flyr (${visa(r.utan)})`, bra(r.utan, 200)]);
+    koll.push([`vid en strand, där platsen rakt bort är vatten, springer det åt ett annat håll (${visa(r.strand)})`, bra(r.strand, 20)]);
+    koll.push([`vid kartans kant likaså (${visa(r.kant)})`, bra(r.kant, 1)]);
+    koll.push([`mellan två människor (${visa(r.tva)})`, bra(r.tva, 200)]);
+    koll.push([`när en annan människa står där det skulle ha landat (${visa(r.landning)})`, bra(r.landning, 200)]);
+    koll.push([`när tjugo människor kommer (${visa(r.byn)})`, bra(r.byn, 30)]);
+
+    // ur läget, utan att folket ges: vem det än är som står där
+    const b = testBy(10, naraGranne), slag: Record<string, ReturnType<typeof nytt>> = { bybo: nytt(), gäst: nytt(), rövare: nytt() }; let smygKvar = 0, smygProv = 0;
+    const g0 = SIM.cloneState(b), kund = kundFran(g0, SIM.klanerOf(g0).find(k => k.id !== 0) ?? SIM.klanerOf(g0)[0]!)!;
+    rovarGang(g0, 1);
+    const rov = g0.people.find(p => p.gast?.sort === 'rovare')!;
+    for (const [namn, id] of [['bybo', vuxna(g0)[0]!.id], ['gäst', kund.id], ['rövare', rov.id]] as const) for (const f of arter) {
+      const s = SIM.cloneState(g0), p = s.people.find(q => q.id === id)!;
+      for (const q of s.people) if (q !== p) q.ute = {} as never; // bara den ena är på kartan
+      for (const d of SIM.flockOf(s, f, s.now, [])) {
+        p.x = d.x + 1; p.y = d.y; p.task = undefined;
+        prova(s, f, d, [p], slag[namn]!, true);
+        if (namn === 'bybo') { p.task = { act: 'jaga', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, why: '', smyg: { id: d.id } } as unknown as SIM.Task; smygProv++; if (avst(SIM.flockOf(s, f).find(q => q.id === d.id)!, d) < 1e-9) smygKvar++; }
+      }
+    }
+    for (const [namn, u] of Object.entries(slag)) koll.push([`en ${namn} (${visa(u)})`, bra(u, 3)]);
+    koll.push([`jägaren som smyger skrämmer inte (${smygKvar} av ${smygProv} står kvar)`, smygProv > 0 && smygKvar === smygProv]);
+
+    // bilden: från platsen där djuret syns till dit det flyr, bild för bild, med människan strax innanför skrämselavståndet
+    const s = SIM.createState(1, START), sek: number[] = []; let nara = 0;
+    for (const f of arter) for (const d of SIM.flockOf(s, f, s.now, [])) {
+      const p = { x: d.x + f.tal.radd - 0.3, y: d.y }, m = SIM.flockOf(s, f, s.now, [p]).find(q => q.id === d.id)!;
+      let e: P = { x: d.x, y: d.y }, n = 0;
+      while (avst(e, m) > 0.01 && n++ < 600) e = gaMot(e, m, springer(e, m, [p]) ? VILDFART.flyr : VILDFART.gar, 1 / 60);
+      sek.push(n / 60 / (avst(d, m) / VILDFART.flyr)); if (narmast(e, [p]) <= f.tal.radd) nara++;
+    }
+    koll.push([`i bilden springer det hela vägen (${sek.length} djur, som längst ${f1(Math.max(...sek))} gånger tiden i full fart) och stannar utanför avståndet (${nara} för nära)`, sek.length > 3 && Math.max(...sek) < 1.1 && !nara]);
+    const vax = readFileSync(new URL('../../ui/vaxter.ts', import.meta.url), 'utf8');
+    koll.push(['kartan skrämmer djuren med byborna och gästerna där de syns, och väljer farten med samma funktion som provet', /skrams = \[[^\n]*\.\.\.gast\]/.test(vax) && /gast = gaster\(\)/.test(vax) && vax.includes('springer(e, d, folk)')]);
+    return koll;
   },
 };

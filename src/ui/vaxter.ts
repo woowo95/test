@@ -6,9 +6,10 @@ import { s, ui, uppgiftVid, vidNyBy } from './lage';
 import * as PIXI from 'pixi.js';
 import { Ikoner, TS, app, djurFx, djurMarkLayer, figurLayer, plantLayer, rokBakLayer, world } from './scen';
 import { brandBild, brandRok, tornadoBild, tornadoFot } from './animation';
-import { type HallMinne, SKYGG, VILDFART, gaMot, minnsHall, tamBild, vildBild } from './djurskala';
+import { type HallMinne, SKYGG, VILDFART, gaMot, minnsHall, springer, tamBild, vildBild } from './djurskala';
 import { djuretNu } from './stridkarta';
 import { jagade, samlaJakt } from './jakt';
+import { gaster } from './gaster';
 import { posOf } from './manniskor';
 import { OMRITA_MS } from './terrang';
 import { type DjurHall, iconCanvas, kartbild } from '../ikoner';
@@ -213,7 +214,7 @@ export function drawAnimals() {
   for (const i of bon) { const bx = (i % W) * TS + 11, by = Math.floor(i / W) * TS + 6; for (let k = 0; k < 3; k++) { const v = performance.now() / (700 + k * 230) + k * 2.1 + i; djurFx.beginFill(0x24201d).drawRect(Math.round(bx + Math.cos(v) * (4 + k)), Math.round(by + Math.sin(v * 1.3) * (3 + k)), 1, 1).endFill(); } }
   // bina vid flustret (steg 10.10.17): i en kupa med ett samhälle flyger de ut och in på våren och sommaren, var och ett åt sitt håll
   { const ai = ageIndex(s, ui.nu); if (ai === 1 || ai === 2) for (const t of samhallen(s)) { const fx = t.x * TS + 8, fy = t.y * TS + 12; for (let k = 0; k < 4; k++) { const v = performance.now() / (900 + k * 170) + k * 1.7 + t.id, ut = Math.abs(Math.sin(v)) * (3 + k * 2), r = k * 1.9 + t.id; djurFx.beginFill(0x24201d).drawRect(Math.round(fx + Math.cos(r) * ut), Math.round(fy + Math.sin(r) * ut * 0.6 - ut * 0.4), 1, 1).endFill(); } } }
-  const folk = living(s).map(posOf), jagas = jagade(), sedda = new Set<number>(), ut: SynligtDjur[] = [];
+  const gast = gaster(), folk = [...living(s).map(posOf), ...gast], jagas = jagade(), sedda = new Set<number>(), ut: SynligtDjur[] = [];
   const jagadId = new Set(jagas.kaniner.map(k => k.id)), riktade = new Set<number>();
   for (const k of jagas.kaniner) { // den som jagas just nu ritas som jakten går (jakt.ts)
     const e = { x: k.x, y: k.y, t: ui.nu, larm: k.larm ? ui.nu + LARM : visad.get(k.id)?.larm ?? 0 };
@@ -224,7 +225,7 @@ export function drawAnimals() {
     if (!k.ligger) ut.push({ id: k.id, art, x: k.x, y: k.y, grupp: -1, u: k.u });
     if (e.larm > ui.nu) larm(k.x, k.y);
   }
-  const skrams = living(s).filter(p => !smyger(uppgiftVid(p))).map(posOf); // jägaren som smyger skrämmer inte (skrammande i djur.ts)
+  const skrams = [...living(s).filter(p => !smyger(uppgiftVid(p))).map(posOf), ...gast]; // byborna och gästerna (steg 16.3.635), men jägaren som smyger skrämmer inte (skrammande i djur.ts)
   for (const d of [...djurOf(s, ui.nu, skrams), ...flockdjurOf(s, ui.nu, skrams), ...faglarOf(s, ui.nu, skrams)]) { // harar, rådjur (steg 6.6.2), vildsvin (steg 10.10.4) och fåglar (steg 6.6.3), som flyr likadant
     if (jagadId.has(d.id)) continue;
     const e = visad.get(d.id), dt = e ? (ui.nu - e.t) / SEC : Infinity;
@@ -232,7 +233,7 @@ export function drawAnimals() {
     if (e && dt >= 0 && dt < 30) {
       const dd = Math.hypot(d.x - e.x, d.y - e.y);
       if (dd > LANGT * 0.5) { // längre än ett skutt: den springer dit, fort om den flyr från någon
-        const nara = folk.reduce((m, p) => Math.min(m, Math.hypot(p.x - e.x, p.y - e.y)), Infinity), flyr = nara < 4 && folk.every(p => Math.hypot(p.x - d.x, p.y - d.y) >= nara);
+        const flyr = springer(e, d, folk);
         ({ x, y } = gaMot(e, d, flyr ? VILDFART.flyr : VILDFART.gar, dt));
         if (flyr) { l = ui.nu + LARM; damm(x, y, (d.x - e.x) / dd, (d.y - e.y) / dd); }
       }
