@@ -54,7 +54,7 @@ Kvar röda, och varför:
 Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu chansen 0,5 per händelse (`foljdChans` i UPPLEVELSER) i stället för 0,3, som överflödet. Sederna rör sig därför lite oftare efter dem än förut, och trons skalor rör sig med samma chans. Se efter att byarnas seder inte dras för hårt åt ett håll av många svåra vintrar.
 
 Till fasens Balans, ur ihopslagningen på r163-relation:
-- `npm run strid` (24 byar, 35 dygn, 35 år i spelet): målet är att en del huggs av i ungefär var tjugonde strid med stenvapen (steg 16.3.367 och 16.3.369). Inte mätt: i molnet tog den första byn 22 minuter, och körningen avbröts.
+- `npm run strid` (24 byar, 35 dygn, 35 år i spelet): målet är att en del huggs av i ungefär var tjugonde strid med stenvapen (steg 16.3.367 och 16.3.369). Med 4 byar på v549 med farten (97835644, 2 timmar och 16 minuter i molnet) kraschade inget, och ett hugg träffade fel i 3 av 9 750 strider. Hur ofta en del huggs av är inte avläst, och 24 byar är inte körda.
 - knapphet: grönt i 4 av 6 slumpföljder, lika före och efter ihopslagningen. I en svalt någon ihjäl, och i de andra röda fångades inga harar.
 - gravvard: rött sedan hop2-ihopslagningen, men av slump: gravstolpen görs i 3 av 8 slumpföljder nu och i 5 av 8 före ihopslagningen. Den görs inom fem timmar eller inte alls på två dygn (två år i spelet), också i byar där alla lever och virket finns. Materialet och den som minns finns hela tiden (gravvardVal svarar), så frågan är varför raden i Förbättra nästan aldrig väljs efter den första dagen. Kravet är orört.
 
@@ -133,7 +133,8 @@ Kvar från 16.1:
 
 ## Röda på r163-hop2 (de korta scenarierna, cc0de39e; resten är körda efter varje ihopslagning)
 
-- Likheten på helheten (08536401: omgång 2, varld med v548 och 16.3.557, 558, 565, 570, 598, 601 och 604; 720 timmar): by 3 (med resa), 5 och 9 är lika. By 7 (nästan två timmar) och `npm run strid` körs på den sista omgången före testrundan.
+- Likheten på helheten (08536401: omgång 2, varld med v548 och 16.3.557, 558, 565, 570, 598, 601 och 604; 720 timmar): by 3 (med resa), 5 och 9 är lika. By 7 är lika på eb907ffd (720 timmar).
+- Strid på v549 med farten (97835644, 4 byar i 35 dygn, 35 år i spelet, ingen jämförelse med v548): inget kraschade. 11 054 strider, de flesta jakt. Rövarna vann 25 av 44 anfall, fast världen räknade med 82 % i snitt. Resten av körningen (24 byar mot v548) görs i Balansen. Att titta på där: på jakt räknas jägaren som för skadad i 152 strider utan att ha fått en skada; vargarnas strider slutar med död i 80 % av fallen (gränsen är 70); den lilla lerkrukan ligger kvar med skicket 0 (vakten redskap, i tre byar); ett baner låg i vattnet (63 larm i by 24758); och vakten för pronomen larmade för "henne" i en tävling (k_tavling, by 1001).
 - Uppgraderingarna av sparade byar på r163-hop2 är numrerade 86–107 efter v548. En gren som slås ihop efter det får sina nummer flyttade till 108 och uppåt.
 - forsoning (kortet b16-3-forsoning): väntar på Björns svar.
 - stridplats: grön sedan 16.3.477 (37b67352). Provet är ändrat av en provgranskare: den som är på väg till sin nästa motståndare räknas inte som långt från den, men den som står still eller går av och an gör det.
@@ -173,7 +174,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 ## Steg 16.3.500 Byns rustning hämtas vid larm
 
-- `npm run strid` (24 byar i 35 dygn, ungefär en timme datortid): hur många som är rustade och hur det går i striderna när byns och de lånade rustningarna hämtas vid larm. Sedan `koll` och `likhet` med de andra stegen i 16.3.
+- `npm run strid` (24 byar i 35 dygn, ungefär ett halvt dygn i molnet): hur många som är rustade och hur det går i striderna när byns och de lånade rustningarna hämtas vid larm. Sedan `koll` och `likhet` med de andra stegen i 16.3.
 
 ## Steg 16.3.501 Den som har träben eller krycka går igen
 
@@ -203,7 +204,7 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 ## Steg 16.3.507 Läderrustningen och läderhjälmen
 
-- `npm run strid` (steget ber om den, ungefär en timme): läderrustningen tar 50 procent av vasst och 33 av trubbigt i stället för 70 och 46, så striderna där någon bär den blir farligare. `koll` och `likhet` tillsammans med de andra stegen i 16.3.
+- `npm run strid` (steget ber om den): läderrustningen tar 50 procent av vasst och 33 av trubbigt i stället för 70 och 46, så striderna där någon bär den blir farligare. `koll` och `likhet` tillsammans med de andra stegen i 16.3.
 
 ## Steg 16.3.513 Bryggan står under vatten vid översvämning
 
