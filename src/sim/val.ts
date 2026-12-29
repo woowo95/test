@@ -804,7 +804,7 @@ export const FORBATTRA: readonly ForbRad[] = [
     // gånger hur mycket byn vill ha mer av materialet arbetet ger (steg 16.1.101, 16.3.483): ingen bär hem grenar långt över taket för
     // teknikens skull, men samlandet, jakten och fisket har hela värdet av det man kan lära sig, också när maten räcker länge
     // och gånger hur mycket som finns kvar att hämta: bland tömda snår finns lite att lära
-    const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagAv(s, p, g) : 0) * finns(ta.act);
+    const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagMaterial(s, p, g).in : 0) * finns(ta.act);
     return { sc: VAL.forbTek * ta.v * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
   } },
   // varor att byta med handlaren (steg 10.5.13)
@@ -881,12 +881,12 @@ export const FORBATTRA: readonly ForbRad[] = [
   // fritiden (steg 10.2.4): vinner den gör man inget av detta, utan valet går vidare till fritiden
   { id: 'fritidHellre', vila: true, kand: c => ({ sc: VAL.forbFritid * brus(c), gor: () => undefined }) },
   // tändmaterialet (raderna med fältet tand, steg 16.3.124: grenarna och höet, i förrådsmålens ordning) mot sitt tak; det andra
-  // redan bär hem räknas med, så att inte flera fyller över taket samtidigt
+  // har på väg in räknas med, så att inte flera fyller över taket samtidigt (pavagMaterial)
   ...MATERIAL_LIST.filter(k => arTand(k)).map(k => ({ id: 'fylla_' + k, fylla: true as const, kand: (c: Ctx): ForbKand | undefined => {
-    const { s, p } = c, pavag = pavagAv(s, p, k);
+    const { s, p } = c, pavag = pavagMaterial(s, p, k).in;
     // samma kurva som maten och veden (steg 13.8.4): fullt upp till bufferten, sedan ner mot vedens MinMatt vid taket och vidare mot noll
     // det som också är en resurs (grenarna brinner) vägs över sin egen buffert också efter resursens mjuka tak
-    const r = ocksaResurs(s, k), j = r && jagVikt(s, p, r, FORRADSMAL[r].nu(s), 0);
+    const r = ocksaResurs(s, p, k), j = r && jagVikt(s, p, r, FORRADSMAL[r].nu(s), 0);
     const kvar = materialKvar(s, p, k, pavag) * (j ? resursKvar(r!, j.harBy, j.malBy, j.takBy) : 1);
     if (!tandStalle(s, p, [k])) return undefined; // inget att hämta i närheten
     return { sc: VAL.forbFylla * kvar * turVikt(c, { act: 'samla', hamtar: k }) * brus(c), gor: () => arbeta(c, 'samla', `Mer ${sakNamn(k).toLowerCase()} till förrådet`, { hamtar: k, fyller: true }) };
@@ -1791,6 +1791,12 @@ export function varansKvar(s: State, p: Person, act: Act, pavag = 0) {
 }
 // det som är på väg in av k (fylla_, tekniken, maten och veden)
 const pavagAv = (s: State, p: Person, k: string, barBara = false) => pavagIn(s, p, h => h[k] ?? 0, barBara);
+// det av materialet k som valet räknar som på väg in (steg 16.3.645), samma gräns som jagVikt har för maten och veden: är byn under sin buffert
+// också med det de andra redan bär (och bar, det p själv bär) räknas bara det, annars också det de är ute efter
+function pavagMaterial(s: State, p: Person, k: string, bar = 0) {
+  const bars = pavagAv(s, p, k, true), under = arMaterial(k) && underBuffert(s, k, bars + bar);
+  return { in: under ? bars : pavagAv(s, p, k), under };
+}
 // allt på väg in i förrådet, räknat med tal: det de andra bär eller är ute efter, och det som ligger utanför lagret och ska bäras in (steg
 // 16.3.578). Den som ska hämta en sådan hög bär den inte än, så den räknas en gång
 function pavagIn(s: State, p: Person, tal: (h: Record<string, number>) => number, barBara: boolean) {
@@ -1841,11 +1847,12 @@ function pavagDygnNu(s: State, p: Person, k: Resurs, barBara: boolean) {
 }
 const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } = FORRADSMAL[k].behov(); let n = 0; for (const j in h) if (slag.includes(j)) n += h[j]! * (per?.[j] ?? 1); return n; };
 // resursen materialet k också är (grenarna är bränsle): över sin egen buffert tar det av samma plats och har samma lyxtak
-const ocksaResurs = (s: State, k: string) => arMaterial(k) && underBuffert(s, k) ? undefined : resursAv(k);
+const ocksaResurs = (s: State, p: Person, k: string, bar = 0) => arMaterial(k) && pavagMaterial(s, p, k, bar).under ? undefined : resursAv(k);
 // det turen t fyller förrådet mot (steg 16.3.480): materialet den hämtar, i saker, och maten eller veden, i dygn. har = det som ligger i
-// förrådet och det de andra har på väg in (barBara: bara det de redan bär), bar = det p själv bär, en = en sak till, tak = det
-// förrådet vill ha och rymmer. Under bufferten är taket bara det som får plats hemma
-interface Fyllmatt { id: string; har: number; bar: number; en: number; tak: number; at?: number }
+// förrådet och det de andra har på väg in (barBara, och under bufferten: bara det de redan bär, steg 16.3.645), alla = det som ligger där och allt de
+// andra har på väg in, bar = det p själv bär, en = en sak till, tak = det förrådet vill ha och rymmer (Infinity: inget tak). Under bufferten är
+// taket bara det som får plats hemma
+interface Fyllmatt { id: string; har: number; alla: number; bar: number; en: number; tak: number; at?: number }
 // så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
 // några bördor till (till) behöver ingen räkna, och den som bara frågar om en sak till ryms (turenFyllt) räknar inte längre än så
@@ -1854,20 +1861,23 @@ const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: nu
 const uteUtanPlats = (s: State, r: Resurs) => iResurs(r, stacksOf(s).reduce<Record<string, number>>((h, a) => { if (!isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) somMat(h, a.k, a.n); return h; }, {}));
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {
   const k = t.hamtar, ut: Fyllmatt[] = [];
-  if (k && arMaterial(k)) ut.push({ id: k, har: amountOf(s, k) + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) });
-  const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, ger) : undefined);
+  if (k && arMaterial(k)) { const n = amountOf(s, k); ut.push({ id: k, har: n + (barBara ? pavagAv(s, p, k, true) : pavagMaterial(s, p, k, bar[k]).in), alla: n + pavagAv(s, p, k, barBara), bar: bar[k] ?? 0, en: 1, tak: Math.ceil(materialTak(s, k)) }); }
+  const ger = k ?? ACTS[t.act].ger, r = (k ? undefined : ACTS[t.act].behov) ?? (ger ? ocksaResurs(s, p, ger, bar[ger]) : undefined);
   if (!r) return ut;
   const dygnNu = iFraga(s, `nu ${r}`, () => FORRADSMAL[r].nu(s));
-  const per = Math.max(1e-9, iFraga(s, `per ${r}`, () => FORRADSMAL[r].perDygn(s))), har = dygnNu + pavagDygn(s, p, r, barBara), burna = iResurs(r, bar) / per;
-  const nu = dygnNu, en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, bar: burna, en };
+  const per = Math.max(1e-9, iFraga(s, `per ${r}`, () => FORRADSMAL[r].perDygn(s))), burna = iResurs(r, bar) / per;
+  // samma gräns som jagVikt frågar: är byn under sin buffert också med det som redan bärs hem räknas inte det de andra är ute efter (steg 16.3.645)
+  const bars = pavagDygn(s, p, r, true), under = underByns(s, p, r, bars + burna), allt = barBara ? bars : pavagDygn(s, p, r), pavag = under ? bars : allt;
+  const nu = dygnNu, har = nu + pavag, en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, alla: nu + allt, bar: burna, en };
   // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593).
   // Det som fattas för den närmaste tiden (radens snart, steg 16.3.641) fattas byn också när lagret är fullt: det som då läggs utanför får lagret att växa, och äts när det burits in.
   // Det frågas bara av arbetet vid en plats (resurs), där slaget är känt när turen väljs: veden blir grenar, ved eller torv efter redskapet (withTools)
-  if (underByns(s, p, r, har - nu + burna) || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
+  if (under || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
     const at = direktAtgang(s, p, FORRADSMAL[r].behov()) / per;
     // Det räknas mot det som redan ligger ute utan plats, så att ingen går ut när högen där räcker så länge
     const snart = (FORRADSMAL[r] as Forradsmal).snart ?? 0, snartTak = har < snart ? snart - uteUtanPlats(s, r) / per : 0;
-    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, har - nu + burna, barBara ? 2 : 1000)) + at, snartTak) });
+    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, pavag + burna, barBara ? 2 : 1000)) + at, snartTak) });
+    else ut.push({ ...matt, tak: Infinity }); // ändå ett mått: turen minns vad de andra var ute efter när den valdes (raknarMed)
     return ut;
   }
   ut.push({ ...matt, tak: Math.min(nu + jagRum(s, r, vemsTur(s, p), anar(s, p)), iFraga(s, `platsNu ${r}`, () => platsNu(s, r))) }); // upp till taket per jag (jagRum)
@@ -1875,7 +1885,7 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
 }
 // så fullt räknar den som väljer turen med att förrådet blir, med det de andra har på väg in (fyller i uppgiften). Avrundat uppåt, för
 // den sparade byn har tre decimaler
-const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Object.fromEntries(fyllmatt(s, p, t, INGET, false).map(m => [m.id, Math.ceil(m.har * 1000) / 1000]));
+const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Object.fromEntries(fyllmatt(s, p, t, INGET, false).map(m => [m.id, Math.ceil(m.alla * 1000) / 1000]));
 // fylld (steg 16.3.480, 16.3.578): det som ligger i förrådet nu, det som är på väg in (det de andra redan bär och det som ska bäras in från
 // marken), det p själv bär och en sak till går över taket. Då går p hem med det hen har, i stället för att fylla händerna. Den som inget har
 // än räknar med det valet redan visste (fyller): valdes turen fast förrådet var fullt, eller skulle bli det av det de andra är ute efter, får
@@ -1888,8 +1898,8 @@ export function turenFyllt(s: State, p: Person, t: Task) {
     return m.har + m.bar + m.en > (harEn ? m.tak : Math.max(m.tak, (f[m.id] ?? 0) + m.en)) + 1e-9;
   });
 }
-// så stor del av en full börda av det turen t ger (fullTur) som fattas i förrådet upp till taket, när det andra redan har på väg in är
-// borträknat (steg 16.3.585): 1 när en full börda ryms, och för den som är hungrig och inget har, för det hen äter genast är hela hens behov (at, steg 16.3.593). Är turen till två mått (grenarna är också bränsle) gäller det
+// så stor del av en full börda av det turen t ger (fullTur) som fattas i förrådet upp till taket, när det andra har på väg in är
+// borträknat (steg 16.3.585; under byns buffert bara det de redan bär, steg 16.3.645): 1 när en full börda ryms, och för den som är hungrig och inget har, för det hen äter genast är hela hens behov (at, steg 16.3.593). Är turen till två mått (grenarna är också bränsle) gäller det
 // som är fullast
 function turDel(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar' | 'ting'>) {
   const matt = fyllmatt(s, p, t, INGET, false).filter(m => !arMaterial(m.id) || m.har >= materialBuffert(s, m.id));
