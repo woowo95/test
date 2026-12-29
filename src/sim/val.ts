@@ -1849,9 +1849,9 @@ const iResurs = (k: Resurs, h: Record<string, number>) => { const { slag, per } 
 // resursen materialet k också är (grenarna är bränsle): över sin egen buffert tar det av samma plats och har samma lyxtak
 const ocksaResurs = (s: State, p: Person, k: string, bar = 0) => arMaterial(k) && pavagMaterial(s, p, k, bar).under ? undefined : resursAv(k);
 // det turen t fyller förrådet mot (steg 16.3.480): materialet den hämtar, i saker, och maten eller veden, i dygn. har = det som ligger i
-// förrådet och det de andra har på väg in (barBara, och under bufferten: bara det de redan bär, steg 16.3.645), alla = det som ligger där och allt de
-// andra har på väg in, bar = det p själv bär, en = en sak till, tak = det förrådet vill ha och rymmer (Infinity: inget tak). Under bufferten är
-// taket bara det som får plats hemma
+// förrådet och det de andra har på väg in (barBara, och för materialet under sin buffert: bara det de redan bär, steg 16.3.645), alla = det som ligger
+// där och allt de andra har på väg in, bar = det p själv bär, en = en sak till, tak = det förrådet vill ha och rymmer. Under bufferten är taket
+// bara det som får plats hemma, och det som fattas för den närmaste tiden räknas mot det som redan bärs hem
 interface Fyllmatt { id: string; har: number; alla: number; bar: number; en: number; tak: number; at?: number }
 // så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
@@ -1866,18 +1866,22 @@ function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Rec
   if (!r) return ut;
   const dygnNu = iFraga(s, `nu ${r}`, () => FORRADSMAL[r].nu(s));
   const per = Math.max(1e-9, iFraga(s, `per ${r}`, () => FORRADSMAL[r].perDygn(s))), burna = iResurs(r, bar) / per;
-  // samma gräns som jagVikt frågar: är byn under sin buffert också med det som redan bärs hem räknas inte det de andra är ute efter (steg 16.3.645)
-  const bars = pavagDygn(s, p, r, true), under = underByns(s, p, r, bars + burna), allt = barBara ? bars : pavagDygn(s, p, r), pavag = under ? bars : allt;
-  const nu = dygnNu, har = nu + pavag, en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, alla: nu + allt, bar: burna, en };
+  // samma gräns som jagVikt frågar: är byn under sin buffert också med det som redan bärs hem fattas det (under), hur många andra som än är ute efter
+  // mer (steg 16.3.645). Platsen hemma räknas med allt de andra har på väg in, så att två inte fyller samma plats
+  const bars = pavagDygn(s, p, r, true), under = underByns(s, p, r, bars + burna), allt = barBara ? bars : pavagDygn(s, p, r);
+  const nu = dygnNu, har = nu + allt, en = ger ? iResurs(r, { [ger]: 1 }) / per : 0, matt = { id: r, har, alla: har, bar: burna, en };
   // under byns buffert, och för den som saknar egen mat eller ved, är taket det som får plats hemma av det turen ger, och det p äter direkt (steg 16.3.593).
   // Det som fattas för den närmaste tiden (radens snart, steg 16.3.641) fattas byn också när lagret är fullt: det som då läggs utanför får lagret att växa, och äts när det burits in.
   // Det frågas bara av arbetet vid en plats (resurs), där slaget är känt när turen väljs: veden blir grenar, ved eller torv efter redskapet (withTools)
-  if (under || !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0) {
+  const egen = !k && (s.delning?.andel ?? 1) < 1 && jagVikt(s, p, r, nu, 0).wEgen > 0;
+  if (under || egen) {
     const at = direktAtgang(s, p, FORRADSMAL[r].behov()) / per;
     // Det räknas mot det som redan ligger ute utan plats, så att ingen går ut när högen där räcker så länge
-    const snart = (FORRADSMAL[r] as Forradsmal).snart ?? 0, snartTak = har < snart ? snart - uteUtanPlats(s, r) / per : 0;
-    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, nu + rumHemma(s, p, r, ger!, en, pavag + burna, barBara ? 2 : 1000)) + at, snartTak) });
-    else ut.push({ ...matt, tak: Infinity }); // ändå ett mått: turen minns vad de andra var ute efter när den valdes (raknarMed)
+    const snart = (FORRADSMAL[r] as Forradsmal).snart ?? 0, snartTak = nu + bars < snart ? snart - uteUtanPlats(s, r) / per + allt - bars : 0;
+    // byns brist gäller upp till bufferten, också när lagret är fullare än så av annat, och över den bara det platserna rymmer, som i grenen nedan
+    const plats = egen ? Infinity : Math.max(buffert(s, r, anar(s, p)), iFraga(s, `platsNu ${r}`, () => platsNu(s, r)));
+    if (en > 0 && !k && ACTS[t.act].resurs) ut.push({ ...matt, at, tak: Math.max(Math.max(har, Math.min(plats, nu + rumHemma(s, p, r, ger!, en, allt + burna, barBara ? 2 : 1000))) + at, snartTak) });
+    else ut.push({ ...matt, tak: Math.max(plats, snartTak) });
     return ut;
   }
   ut.push({ ...matt, tak: Math.min(nu + jagRum(s, r, vemsTur(s, p), anar(s, p)), iFraga(s, `platsNu ${r}`, () => platsNu(s, r))) }); // upp till taket per jag (jagRum)
@@ -1899,7 +1903,7 @@ export function turenFyllt(s: State, p: Person, t: Task) {
   });
 }
 // så stor del av en full börda av det turen t ger (fullTur) som fattas i förrådet upp till taket, när det andra har på väg in är
-// borträknat (steg 16.3.585; under byns buffert bara det de redan bär, steg 16.3.645): 1 när en full börda ryms, och för den som är hungrig och inget har, för det hen äter genast är hela hens behov (at, steg 16.3.593). Är turen till två mått (grenarna är också bränsle) gäller det
+// borträknat (steg 16.3.585; det som fattas under byns buffert räknas mot det de redan bär, steg 16.3.645): 1 när en full börda ryms, och för den som är hungrig och inget har, för det hen äter genast är hela hens behov (at, steg 16.3.593). Är turen till två mått (grenarna är också bränsle) gäller det
 // som är fullast
 function turDel(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar' | 'ting'>) {
   const matt = fyllmatt(s, p, t, INGET, false).filter(m => !arMaterial(m.id) || m.har >= materialBuffert(s, m.id));
