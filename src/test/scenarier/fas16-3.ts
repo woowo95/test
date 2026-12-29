@@ -40,7 +40,7 @@ import { NATT_FRAG, morkerKvar, morkerPa, morkerSteg, nattPalett, sattMorker, sk
 import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
-import { stenvagg } from '../../ui/timmerbild';
+import { rutBild, stenvagg } from '../../ui/timmerbild';
 import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, kundFran, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump, MATARBETE } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
@@ -739,7 +739,7 @@ SCENARIER.golvmonster = {
 };
 
 SCENARIER.stenfot = {
-  text: 'Steg 16.3.16 och 16.3.404: stenfoten. En planerad vägg av timmer på stenfot väntar på 3 vanliga stenar, sedan 2 virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg; en by med seden Förutseende väljer stenfot också utan tekniken Byggsten, utan något att köra byggsten på och långt från berget; förrådsmålet för sten räknar de planerade fötterna och inget bryts vid berget för dem; byborna letar stenarna och lägger foten själva; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
+  text: 'Steg 16.3.16 och 16.3.404: stenfoten. En planerad vägg av timmer på stenfot väntar på 3 vanliga stenar, sedan 2 virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg; en by med seden Förutseende väljer stenfot också utan tekniken Byggsten, utan något att köra byggsten på och långt från berget; förrådsmålet för sten räknar de planerade fötterna och inget bryts vid berget för dem; byborna letar stenarna och lägger foten själva; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke. Steg 16.3.637: stenfoten har ingen egen bild i spelet förrän Björn valt en, så ett helt hus på stenfot har samma bildpunkter som ett av timmer, och golvet slutar vid väggens yttersida i dörröppningen',
   kor: () => {
     const { MATERIAL, living, bitsOf } = SIM;
     const s = SIM.createState(3, START); klockan(s, 8);
@@ -782,7 +782,28 @@ SCENARIER.stenfot = {
     let hem = 0, tim = 0;
     for (; tim < 72 && !(b.stat?.stenfot); tim++) { setFood(b, 400); SIM.setAmount(b, 'ved', 80); kor(b, 1, x => { hem = Math.max(hem, SIM.amountOf(x, 'sten')); }); }
     const fotter = b.stat?.stenfot ?? 0;
+    // bilden (steg 16.3.637): samma hus ritat av timmer och på stenfot, i dagsljus och när timret åldrats
+    const u = SIM.createState(3, START); klockan(u, 8);
+    const uh = medHus(u)!, bitar = () => bitsOf(u).filter(q => q.hus === uh.id);
+    const grannar = (q: SIM.Bit) => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => SIM.bitAt(u, q.x + dx!, q.y + dy!));
+    const alla = () => bitar().map(q => rutBild(u, q)?.punkter() ?? []);
+    const vaggM = (m: string) => { for (const q of bitar()) if (q.k === 'vagg') { q.m = m; q.fot = m === 'stenfot' ? 1 : undefined; } };
+    const olika = [0, 60].map(dygn => { // nytt, och när timret mörknat
+      const nu = u.now; u.now += dygn * SIM.DAY;
+      vaggM('timmer'); const timmer = alla(); vaggM('stenfot'); const fot = alla(); u.now = nu;
+      return timmer.reduce((n, r, i) => n + r.filter((c, j) => c.col !== fot[i]![j]!.col).length, 0);
+    });
+    // golvet: i den yttre dörröppningen och på väggrutorna bredvid den ritas inget golv utanför väggens yttersida (två punkter in på rutan)
+    for (const q of bitar()) if (q.k === 'golv') q.m = 'tra';
+    const dorrar = bitar().filter(q => q.k === 'oppning' && grannar(q).some(r => !r)), sidor = [(x: number) => x <= 1, (x: number) => x >= 14, (_: number, y: number) => y <= 1, (_: number, y: number) => y >= 14];
+    let utanfor = 0, inne = 0;
+    for (const d of dorrar) {
+      const ut = grannar(d).findIndex(r => !r);
+      for (const q of [d, ...grannar(d).filter(r => r?.k === 'vagg')]) rutBild(u, q!)!.punkter().forEach((c, i) => { if (c.vagg || !c.col) return; if (sidor[ut]!(i % 16, i >> 4)) utanfor++; else if (q === d) inne++; });
+    }
     return [
+      [`ett hus på stenfot ser ut som ett av timmer tills bilden är vald: ${olika.join(' och ')} bildpunkter skiljer (nytt och åldrat, ${bitar().length} rutor)`, bitar().length > 12 && olika.every(n => n === 0)],
+      [`golvet slutar vid väggens yttersida i dörröppningen (${dorrar.length} öppningar utåt, ${inne} golvpunkter i dem, ${utanfor} utanför)`, dorrar.length > 0 && inne > 100 * dorrar.length && utanfor === 0],
       [`väggen väntar först på 3 stenar (${forst}, ${vantar ? 'väntar' : 'väntar inte'} med två) och sedan på 2 virke (${sedan})`, forst === 'sten 3' && vantar && fotLagd && sedan === 'virke 2'],
       [`förrådsmålet för sten växer med de planerade fötterna (+${malMed}, sedan foten lagts +${malEfter}), och ingen byggsten bryts för dem (${bryts})`, malMed === 3 && malEfter === 0 && bryts === 0],
       [`det väggen saknar innan den är klar är både foten och virket (${saknar})`, saknar === '3 sten och 2 virke'],
