@@ -8,7 +8,7 @@ import { STATIONSELD, eldKan, eldLockar } from './stationseld';
 import { brandEllerPaVag, formasAvLera, krukaBrannBrist, krukaBrannUppgift, krukaBrannaVal } from './kruka';
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
-import { Act, DAY, HOUR, Person, SEC, State, fragMinne } from './typer';
+import { Act, DAY, HOUR, Person, SEC, State, Stock, W, fragMinne } from './typer';
 import { LAGET, medFragor } from './fraga';
 import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
@@ -26,7 +26,7 @@ import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
 import { nyttVarubruk } from './varubruk';
 import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptRep, receptTill, tasTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
-import { bynsFart, foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, villKista, mattaVal, mattaEgen, mattaLust, egnaUtanTillbehor, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
+import { bynsFart, foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, villKista, mattaVal, mattaEgen, mattaLust, egnaUtanTillbehor, tillbehorSpot, tillbehorStationer, utanTillbehor, halvbyggd, type Station } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
 import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
@@ -34,7 +34,7 @@ import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
 import { varnaVikt, vana } from './seder';
-import { SKOG, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
+import { SKOG, harHinder, hinderAttTa, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer } from './mattimme';
@@ -70,8 +70,22 @@ import { KARARBETEN, type KarArbete, VATSKEMAL, VATSKOR, ar_vatska, karSomBlirLe
 const overHusUppgift = (s: State, p?: Person): Uppgift | undefined => {
   const o = stockOverHus(s), e = o ?? (p && egenStock(s, p));
   if (!e) return undefined;
-  const act = stamTill(s, e), gor = act === 'klyva' ? 'Klyver virke ur' : 'Hugger';
-  return { act, text: o ? `${gor} en fälld stam som ligger över ett hus.` : `${gor} stammen ${han(p!)} fällde.`, tool: 'yxa', spot: { x: e.x + 0.3, y: e.y + 0.2 }, ref: e.id };
+  return stamUppgift(s, e, o ? 'en fälld stam som ligger över ett hus' : `stammen ${han(p!)} fällde`);
+};
+// stammen e tas till vara: den klyvs till virke eller huggs till ved (stamTill)
+const stamUppgift = (s: State, e: Stock, vad: string): Uppgift => {
+  const act = stamTill(s, e);
+  return { act, text: `${act === 'klyva' ? 'Klyver virke ur' : 'Hugger'} ${vad}.`, tool: 'yxa', spot: { x: e.x + 0.3, y: e.y + 0.2 }, ref: e.id };
+};
+// träden och stammarna på platsen för en påbörjad station ute (steg 16.3.647, stationHinder i skog.ts): de tas bort som en del av
+// bygget, trädet före stammen och den egna stammen före nästa träd, som i röjningen och i husbygget
+const hinderUppgift = (s: State, p: Person, t: Station): Uppgift | undefined => {
+  const h = hinderAttTa(s, p, t), d: StationDef = STATIONER[t.k as StationSlag];
+  if (!h) return undefined;
+  const o = overHusUppgift(s, p); if (o) return o;
+  const plats = `där ${bestamd(d.namn, d.ett)[1]} ska stå`;
+  if ('stam' in h) return stamUppgift(s, h.stam, `stammen som ligger ${plats}`);
+  return { act: 'falla', text: `Fäller ett träd ${plats}.`, min: fallTid(s, h.trad) / 60000, tool: 'yxa', spot: { x: h.trad % W + 0.5, y: Math.floor(h.trad / W) + 0.5 } };
 };
 
 export const PROJEKT_TAL = balans('projekt', {
@@ -249,7 +263,7 @@ const station = (k: StationSlag): ProjektDef => {
     kan: (s, p) => kanBygga(s, p, k),
     recept: (s, p) => receptStation(s, p, k),
     tar: (s, p) => { const av = receptStation(s, p, k)?.av, kvar = stationKvar(s, k, p)?.av; return av && kvar ? Object.fromEntries(Object.entries(av).map(([m, n]) => [m, Math.min(n, kvar[m] ?? 0)])) : av; }, // det som redan ligger vid bygget tas inte igen
-    uppgift: (s, p) => { const sp = stationSpot(s, k, p); return sp ? { act: 'station', text: d.bygger, min: d.min, tool: k, spot: sp } : undefined; },
+    uppgift: (s, p) => { const t = halvbyggd(s, k, p); if (t && harHinder(s, t)) return hinderUppgift(s, p, t); const sp = stationSpot(s, k, p); return sp ? { act: 'station', text: d.bygger, min: d.min, tool: k, spot: sp } : undefined; },
   };
 };
 // ett tillbehör av sorten k (steg 2.2.14): bristen är hur stor del av stationerna det hör till som saknar det

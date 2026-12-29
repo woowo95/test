@@ -185,7 +185,7 @@ function built(s: State) {
 }
 
 // rutorna en station står på
-const stationensRutor = (t: Station) => { const ut: number[] = []; for (const q of delarAv(t)) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (inMap(x, y)) ut.push(y * W + x); return ut; };
+export const stationensRutor = (t: Station) => { const ut: number[] = []; for (const q of delarAv(t)) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (inMap(x, y)) ut.push(y * W + x); return ut; };
 // något ställs på marken (steg 16.3.202): buskarna under en station ute tas bort av den som ställer den där, som en del av bygget
 // eller flytten, och under elden och runt den när den får en ny plats. I ett hus och i ett lager röjs de av projektet Röjning (skog.ts)
 export function stationPaMarken(s: State, t: Station) { if (!t.inne) { const g = groundOf(s); for (const i of stationensRutor(t)) tabortBuske(g, i); } }

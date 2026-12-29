@@ -31,6 +31,7 @@ import { kvHaller, nyKvalitet } from './kvalitet';
 import { kunnaFart, kunnaVikt } from './kunna';
 import { groundOf, stationPaMarken, tileOf } from './mark';
 import { FOREST } from './vag';
+import { harHinder, hinderAttTa, hinderTid } from './skog';
 import { brasaMal, nyEld } from './brasor';
 import { vidEld } from './eld';
 import { rumTaggar, stationIRum } from './rum';
@@ -951,12 +952,14 @@ function siteTro(s: State, k: string, p?: Person) {
 // i byns utkant (latrinen och slaktbänken), en gång i timmen och när något byggs (som siteUte): lediga rutor på gräs, sand eller i glesare skog, högst u.till rutor från byn (lägret
 // och husen, utanforByn), helst u.avst och aldrig närmare än utkantMin, och för latrinen, när byn lärt sig
 // det (s.hygien), långt från vattnet. Avståndet räknas från stationens närmaste ruta
+// träden på platsen fälls som en del av bygget (steg 8.1.14), men utan en yxa i byn kan ingen fälla dem: då är en ruta med träd ingen plats
+const kanFallas = (s: State) => nTools(s, 'yxa') > 0;
 function sokUtkant(s: State, k: string) {
   const u = stationDef(k)!.utkant!, m = getMap(s.seed), g = groundOf(s), upp = upptagna(s);
   // sökområdet: byns område och u.till rutor runt
   const { x0, y0, x1, y1 } = omrade(s), R = Math.ceil(u.till) + 1;
   const falt = u.faltNara ? faltOf(s).flatMap(faltRutor) : [], faltAv = (x: number, y: number) => Math.min(...falt.map(i => Math.hypot(i % W - x, Math.floor(i / W) - y)));
-  const yxa = nTools(s, 'yxa') > 0; // träden på platsen fälls som en del av bygget (steg 8.1.14), men utan yxa kan ingen fälla dem
+  const yxa = kanFallas(s);
   let best: { x: number; y: number; rot?: 1 } | undefined, bs = Infinity;
   // varje ruta prövas en gång per sökning, inte en gång för varje plats den ingår i: avståndet från byn om marken duger, annars NaN,
   // och om den är ledig. Det som står runt om sparas på samma sätt (friRunt). Inget i byn ändras under sökningen
@@ -996,10 +999,11 @@ function siteBrasa(s: State) {
   if (!mal) return undefined;
   const R = STATION.brasaSok, cx = Math.floor(mal.x), cy = Math.floor(mal.y);
   const eld = eldRutor(s); // inte på en ruta där en eld redan står (steg 12.1.194)
+  const g = groundOf(s), yxa = kanFallas(s);
   let best: { x: number; y: number; rot?: 1 } | undefined, bs = Infinity;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     const x = cx + dx, y = cy + dy, d = Math.hypot(x + 0.5 - mal.x, y + 0.5 - mal.y);
-    if (d > R || x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || eld.has(y * W + x) || roomAt(s, x, y) || !ledig(s, x, y) || !friRunt(s, [{ x, y }])) continue;
+    if (d > R || x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || eld.has(y * W + x) || !yxa && g.trees[y * W + x] >= FOREST || roomAt(s, x, y) || !ledig(s, x, y) || !friRunt(s, [{ x, y }])) continue;
     const sc = Math.abs(d - STATION.brasaFran);
     if (sc < bs) { bs = sc; best = { x, y }; }
   }
@@ -1097,6 +1101,7 @@ function staUte(s: State, k: string, upp: Set<number>) {
 // station av samma slag. Avståndet till byns mitt och kant räknas inte; kanten är bara gränsen för det som hör ihop med byn
 function sokUte(s: State, k: string) {
   const o = omrade(s), upp = upptagna(s);
+  const g = groundOf(s), yxa = kanFallas(s);
   const far = staUte(s, k, upp), d = stationDef(k), mal = (d?.nara ?? []).map(n => naraRutor(s, n));
   if (d?.naraEld) mal.push(eldRutorna(s));
   const lika = stationerOf(s).filter(t => t.k === k && !t.inne).map(t => ({ x: t.x, y: t.y, ...storlekAv(t) }));
@@ -1112,7 +1117,7 @@ function sokUte(s: State, k: string) {
       if (sc0 - 2 * (w + h) * STATION.uteVagg >= bs) continue;
       let mot = 0; runtOm(s, x, y, w, h, b => { if (b === 'vagg') mot++; });
       const sc = sc0 - mot * STATION.uteVagg;
-      if (sc < bs && rutorAv(x, y, w, h).some(r => inMap(r.x, r.y) && utanforByn(s, r.x, r.y) <= STATION.uteTill) && far(x, y, rot) !== undefined) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
+      if (sc < bs && rutorAv(x, y, w, h).some(r => inMap(r.x, r.y) && utanforByn(s, r.x, r.y) <= STATION.uteTill) && (yxa || rutorAv(x, y, w, h).every(r => !(g.trees[r.y * W + r.x] >= FOREST))) && far(x, y, rot) !== undefined) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
     }
   }
   return best;
@@ -1570,13 +1575,14 @@ export function stationKvar(s: State, k: string, p?: Person): { av: Record<strin
   if (d.delar && t.delar?.length) d.delar.forEach((q, i) => { if ((t.delar![i].kvar ?? 0) > 0 && !t.delar![i].mat) lagg(q.av); });
   else if (t.utanMat) lagg(d.av);
   for (const m in av) av[m] = Math.max(0, av[m] - vidBygget(s, t, m));
-  return { av, min: t.kvar / MIN };
+  return { av, min: (t.kvar + hinderTid(s, t)) / MIN }; // och träden på dess rutor (steg 16.3.647)
 }
 export function kanBygga(s: State, p: Person, k: StationSlag) {
   const d: StationDef = STATIONER[k];
   if (d.tro) return kanByggaTro(s, p, k);
   if (!enTill(s, 'station', p) || (d.brasa ? ageOf(p, s.now) < ALDER.ansvar : !kanTek(p, d)) || d.enda && harStation(s, k) || d.verktyg && !freeTools(s, p, d.verktyg)) return false;
   const h = halvbyggd(s, k, p);
+  if (h && harHinder(s, h)) return !!hinderAttTa(s, p, h); // träden och stammarna på platsen först (steg 16.3.647)
   if (h) return Object.entries(nastaAv(k, h)).every(([m, n]) => getable(s, p, m) + vidBygget(s, h, m) >= n); // nästa del tar sitt material (steg 12.1.17), och det som redan bars dit räknas (steg 15.1.43)
   if (nyPaVag(s, k, p)) return false; // en annan är redan på väg att bygga en ny av sorten: det byn saknar är under arbete
   return (!d.forvar?.privat || villKista(s, p) || byBrist(s, k) > 0) && (!d.pynt || villPynt(s, p, k)) && Object.entries(nastaAv(k)).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && !!stationSite(s, k, p);
@@ -1585,7 +1591,8 @@ export function kanBygga(s: State, p: Person, k: StationSlag) {
 function kanByggaTro(s: State, p: Person, k: StationSlag) {
   const d: StationDef = STATIONER[k], tr = troOf(s, p.tro);
   if (!tr || tr.slut !== undefined || !enTill(s, 'station', p) || ageOf(p, s.now) < ALDER.vuxen) return false;
-  if (halvbyggd(s, k, p)) return true;
+  const h = halvbyggd(s, k, p);
+  if (h) return !harHinder(s, h) || !!hinderAttTa(s, p, h);
   if (nyPaVag(s, k, p) || trosMobelBrist(s, tr, k) <= 0) return false;
   return Object.entries(d.av).every(([m, n]) => ownsId(s, kyrkaId(tr.id), m) >= n) && !!stationSite(s, k, p);
 }
@@ -1595,6 +1602,7 @@ export function receptStation(s: State, p: Person, k: StationSlag): Recept | und
   const d: StationDef = STATIONER[k];
   if (d.tro || d.brasa || !enTill(s, 'station', p) || !kanTek(p, d) || d.enda && harStation(s, k)) return undefined;
   const h = halvbyggd(s, k, p);
+  if (h && harHinder(s, h)) return { av: nastaAv(k, h), verktyg: 'yxa' }; // träden på platsen väntar på en yxa (steg 16.3.647)
   if (h) { const av = nastaAv(k, h); return Object.keys(av).length ? { av } : undefined; } // nästa del av en station i delar (steg 12.1.17)
   if (nyPaVag(s, k, p)) return undefined;
   if (d.forvar?.privat && !villKista(s, p) && !(byBrist(s, k) > 0) || d.pynt && !villPynt(s, p, k)) return undefined;
@@ -1668,6 +1676,7 @@ export function startStation(s: State, p: Person, tk: Task) {
     if (t) count(s, 'fortsatt');
   }
   if (!t) { tk.ref = undefined; tk.until = s.now; return; }
+  if (harHinder(s, t)) { tk.ref = t.id; tk.until = s.now; return; } // platsen är tagen: träden där fälls först (uppgift i projekt.ts, steg 16.3.647)
   if (!t.vem?.includes(p.id)) (t.vem ??= []).push(p.id);
   const i = delSomByggs(t);
   tk.ref = t.id; tk.until = s.now + (i >= 0 ? t.delar![i].kvar! : t.kvar) / (kunnaFart(s, p, 'station', t.k) * rivalFlit(p, 'station')); // skickligheten (steg 13.9.8)
@@ -1676,6 +1685,7 @@ export function startStation(s: State, p: Person, tk: Task) {
 export function workStation(s: State, p: Person, tk: Task, dtSec: number) {
   const t = stationById(s, tk.ref);
   if (!t) return;
+  if (harHinder(s, t)) { tk.until = s.now; return; } // ett träd eller en stam på platsen (steg 16.3.647)
   const i = delSomByggs(t), q = i >= 0 ? t.delar![i] : undefined, f = kunnaFart(s, p, 'station', t.k) * rivalFlit(p, 'station'); // skickligheten (steg 13.9.8)
   if (!q && t.utanMat) { tk.until = s.now; return; } // materialet är inte framme (steg 15.1.43)
   if (q) { // delen som byggs nu (steg 12.1.17); utan material blir det inget arbete
@@ -1690,6 +1700,7 @@ export function workStation(s: State, p: Person, tk: Task, dtSec: number) {
 // klar: första gången står det i loggen
 export function finishStation(s: State, p: Person, tk: Task) {
   const t = stationById(s, tk.ref);
+  if (t && harHinder(s, t)) return; // ett ungträd på platsen har vuxit upp under bygget: det fälls först (steg 16.3.647)
   if (t?.delar?.length && stationDef(t.k)?.delar) { // en del är klar (steg 12.1.17): stationen är klar när den sista är det
     const i = delSomByggs(t), q = i >= 0 ? t.delar[i] : undefined;
     if (q?.mat && q.kvar! <= MIN) { delete q.kvar; delete q.mat; summaKvar(t); s.byggV = (s.byggV ?? 0) + 1; count(s, 'del byggd'); }

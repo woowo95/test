@@ -7,7 +7,7 @@ import { freeTools, ledigtTing } from './agande';
 import { BEDRIFT, budTillfalle, count, forstaGang, gjort, living, log, minnasFor } from './folk';
 import { wearUsed } from './redskap';
 import { garAttNa, tingNas, allows, amountOf, capacity, laggPaRutan, lagerFulltFor, overflow, type Zone } from './lager';
-import { arbetsRuta, groundOf, isForest, tileOf } from './mark';
+import { arbetsRuta, groundOf, isForest, stationensRutor, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
@@ -26,7 +26,7 @@ import { husArbete, stubbDel } from './husarbete';
 import { heligRuta } from './kultlatt';
 import { LAG_SKOG, lagGaller } from './lagar';
 import { tradFallt, varnaVikt } from './seder';
-import { storlekAv } from './stationer';
+import { isKlar, storlekAv, type Station } from './stationer';
 export { stubbeOn, stubbRutor };
 
 // ---------- skog: fälla träd, hugga ved, flinta och yxa ----------
@@ -82,8 +82,12 @@ function rojPlatser(s: State) {
   const pl: number[][] = [], ram = (x0: number, y0: number, x1: number, y1: number) => { const r: number[] = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMap(x, y)) r.push(y * W + x); return r; };
   for (const z of s.lagren ?? []) if (z.rojs && z.hus === undefined) pl.push(ram(z.x, z.y, z.x + z.w - 1, z.y + z.h - 1));
   for (const f of faltOf(s)) { const r: number[] = []; for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') r.push(faltRuta(f, k)); if (r.length) pl.push(r); } // rutorna som ska röjas (steg 9.7.1)
-  // en station på en plats med träd: de fälls som en del av bygget (steg 8.1.14), och en ruta runt den (steg 9.2.49)
-  for (const t of s.stationer ?? []) if (!t.inne) { const { w, h } = storlekAv(t); pl.push(ram(t.x - 1, t.y - 1, t.x + w, t.y + h)); }
+  // rutan runt en station ute (steg 9.2.49), och dess egna rutor om den flyttats till en plats med träd. Medan den byggs fälls träden på
+  // dess egna rutor av den som bygger (stationHinder, steg 16.3.647)
+  for (const t of s.stationer ?? []) if (!t.inne) {
+    const { w, h } = storlekAv(t), r = ram(t.x - 1, t.y - 1, t.x + w, t.y + h), egna = isKlar(t) ? undefined : new Set(stationensRutor(t));
+    pl.push(egna ? r.filter(i => !egna.has(i)) : r);
+  }
   // träden runt husen (steg 9.2.49): en ruta fri från träd runt varje byggnad, och de träd vars krona når in över ett hus (kronaOver)
   // Varje ruta räknas en gång per plats (steg 12.1.222): ett träd på raden under huset finns både i ramen och under kronorna
   for (const h of housesOf(s)) pl.push([...new Set([...h.rek.flatMap(r => ram(r.x - 1, r.y - 1, r.x + r.w, r.y + r.h)), ...kronaOver(s, h)])]); // (en ram runt varje rektangel, steg 16.3.4)
@@ -91,6 +95,29 @@ function rojPlatser(s: State) {
   for (const v of straken(s).vagar) pl.push(v.rutor);
   return pl;
 }
+// det som står i vägen på rutorna för en station ute som byggs (steg 16.3.647): de vuxna träden, och stammarna som ligger där. Den som
+// bygger fäller och hugger dem först, som när ett hus byggs (buildJob i bygg.ts)
+export function stationHinder(s: State, t: Station): { trad: number[]; stammar: Stock[] } {
+  if (t.inne || isKlar(t)) return { trad: [], stammar: [] };
+  const g = groundOf(s), r = stationensRutor(t);
+  return { trad: r.filter(i => g.trees[i] >= FOREST), stammar: stocks(s).filter(k => k.ved > 0 && r.includes(tileOf(k.x, k.y)) && stamNas(s, k)) };
+}
+export const harHinder = (s: State, t: Station) => { const h = stationHinder(s, t); return h.trad.length + h.stammar.length > 0; };
+// det av hindren p kan ta bort nu, med en ledig yxa: det närmaste trädet som ingen annan fäller, sedan en stam som ingen annan tar hand om
+export function hinderAttTa(s: State, p: Person, t: Station): { trad: number } | { stam: Stock } | undefined {
+  const h = stationHinder(s, t);
+  if (h.trad.length + h.stammar.length === 0 || freeTools(s, p, 'yxa') <= 0) return undefined;
+  const tagna = fellingTiles(s, p), avst = (i: number) => Math.hypot(i % W + 0.5 - p.x, Math.floor(i / W) + 0.5 - p.y);
+  const fria = varnaVikt(s, p, 'falla') > 0 ? h.trad.filter(i => !tagna.has(i) && !underVatten(s, i)) : []; // (den som aldrig fäller lämnar trädet, steg 16.3.323)
+  if (fria.length) return { trad: fria.reduce((a, b) => avst(b) < avst(a) ? b : a) };
+  const tas = new Set(living(s).filter(q => q !== p && q.task && q.task.act in STAM_GER).map(q => q.task!.ref));
+  const stam = h.stammar.find(k => !tas.has(k.id));
+  return stam && { stam };
+}
+// arbetet i ms som är kvar med träden på en stations rutor, som husArbete räknar dem i ett hus
+export const hinderTid = (s: State, t: Station) => stationHinder(s, t).trad.reduce((n, i) => n + Math.max(0, fallTid(s, i) - (s.halvfallt?.[i] ?? 0)), 0);
+// rutorna under de stationer ute som byggs: träden och stammarna där ska bort ändå, som där ett hus ska stå
+const stationsBygget = (s: State) => new Set((s.stationer ?? []).filter(t => !t.inne && !isKlar(t)).flatMap(stationensRutor));
 export function skaRojas(s: State) {
   const g = groundOf(s), sett = new Set<number>(), ut: number[] = [];
   for (const r of rojPlatser(s)) for (const i of r) if (g.trees[i] >= FOREST && !sett.has(i)) { sett.add(i); ut.push(i); }
@@ -184,6 +211,7 @@ function tradVal(s: State, taken: Set<number>, p: Person): { i: number; d: numbe
   let site = -1, sd = Infinity;
   const prova = (i: number) => { if (g.trees[i] >= FOREST && !taken.has(i) && !underVatten(s, i)) { const d = utanforByn(s, i % W, Math.floor(i / W)); if (d < sd) { sd = d; site = i; } } };
   if (g.built) for (let i = 0; i < W * H; i++) if (g.built[i]) prova(i);
+  for (const i of stationsBygget(s)) prova(i); // och där en station ute byggs (steg 16.3.647)
   if (site < 0) site = rojTrad(s, taken); // i samma ordning som röjningen (steg 16.3.278)
   if (site >= 0) return [{ i: site, d: sd, forst: true }];
   // sedan ett träd som någon har börjat fälla (paborjat.ts): det närmaste
@@ -271,8 +299,8 @@ export function stamTakt(s: State, p: Person, act: StamAct, ved: number, grenar:
 const nearestStock = (s: State, p?: Person, act: StamAct = 'hugga') => {
   const over = stockOverHus(s) ?? (p && egenStock(s, p));
   if (over) return over;
-  const b = groundOf(s).built, kvar = stockarNas(s).filter(k => stamSaker(act, k.ved) > 0);
-  const site = kvar.filter(k => b?.[tileOf(k.x, k.y)]); // stammarna där huset ska stå först
+  const b = groundOf(s).built, bygge = stationsBygget(s), kvar = stockarNas(s).filter(k => stamSaker(act, k.ved) > 0);
+  const site = kvar.filter(k => b?.[tileOf(k.x, k.y)] || bygge.has(tileOf(k.x, k.y))); // stammarna där huset eller stationen ska stå först
   if (site.length || !p) return (site.length ? site : kvar).sort((a, c) => utanforByn(s, a.x, a.y) - utanforByn(s, c.x, c.y))[0];
   let best: Stock | undefined, bv = -1;
   for (const k of kvar) { const t = stamTakt(s, p, act, k.ved, k.grenar, k.x, k.y); if (t > bv) { bv = t; best = k; } }

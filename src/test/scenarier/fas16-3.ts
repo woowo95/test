@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -22129,6 +22129,77 @@ SCENARIER.rustningbrand = {
       [`rustningen hämtas vid larmen ${ja.join(', ')}`, ja.length === STRID.length],
       [`också när larmet är falskt (${jaFalskt.join(', ')})`, jaFalskt.length === STRID.length + 1],
       [`men inte vid brand, översvämning och tornado (${nej.join(', ') || 'inget av dem'})`, nej.length === 0],
+    ];
+  },
+};
+
+SCENARIER.stationstrad = {
+  text: 'Steg 16.3.647: den som bygger en station ute fäller först de vuxna träden på stationens rutor, som en del av bygget. I en by med skog tätt inpå byggs utedasset, kolmilan och komposten bland träden: platsen tas, träden där fälls och stammarna huggs, och först sedan byggs stationen. Ingen station ute blir klar med ett vuxet träd på sina rutor, och trädens ved och virke tas till vara. Utan yxa står bygget still, och yxan ärver byggets värde. Raden runt stationen röjs av projektet Röjning som förut',
+  kor: () => {
+    const { T, FOREST, utanforByn, stationSite, groundOf, W, H } = SIM, SORTER = ['utedass', 'kolmila', 'kompost'] as const;
+    const s = SIM.createState(1, START), g = groundOf(s), tiles = SIM.getMap(s.seed).tiles;
+    for (let i = 0; i < W * H; i++) { // skogen står tät runt byn, med smala gläntor att stå i framför en station
+      const x = i % W, y = Math.floor(i / W), d = utanforByn(s, x, y);
+      if (d > 0 && d <= 18 && [T.Gras, T.Skog, T.Sand].includes(tiles[i])) g.trees[i] = y % 5 === 0 && x % 6 < 2 ? 0 : 1;
+    }
+    SIM.touch(s); klockan(s, 8); tandEld(s, 8); setFood(s, 400);
+    const vux = vuxna(s);
+    for (const q of vux) q.tek = { ...q.tek, yxa: 1, utedass: 1, kolmila: 1, kompost: 1 };
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'yxa');
+    SIM.addTool(s, 'yxa', vux[0]); const yxa = SIM.tingOf(s).filter(t => t.k === 'yxa');
+    s.byggV = (s.byggV ?? 0) + 1;
+    SIM.setAmount(s, 'virke', 12); SIM.setAmount(s, 'plankor', 12); SIM.setAmount(s, 'ved', 60); tandOchFlinta(s); SIM.placeTools(s); SIM.touch(s);
+    const bra = () => { for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1, health: 1 }); };
+    const rutor = (t: SIM.Station) => { const { w, h } = SIM.storlekAv(t); return Array.from({ length: w * h }, (_, j) => (t.y + Math.floor(j / w)) * W + t.x + j % w); };
+    const trad = (r: number[]) => r.filter(i => g.trees[i] >= FOREST).length, stammar = (r: number[]) => SIM.stocks(s).filter(k => r.includes(SIM.tileOf(k.x, k.y)));
+    const p = vux[0], hitta = (k: string) => SIM.stationerOf(s).find(t => t.k === k);
+    // den första platsen tas av den som börjar, som i spelet
+    const borja = (k: string) => {
+      const u = SIM.PROJEKT[k]!.uppgift(s, p), a = stationSite(s, k); if (!u?.spot || !a) return;
+      p.task = { act: u.act, tool: k, tx: u.spot.x, ty: u.spot.y, phase: 'go', until: s.now + 2 * HOUR, carry: 0, dark: false, why: u.text } as unknown as SIM.Task;
+      for (let n = 0; n < 240 && !hitta(k); n++) { bra(); SIM.step(s, 30); }
+    };
+    // utan yxa: bygget påbörjas inte vidare, och en yxa är det som saknas
+    borja('utedass');
+    const dass = hitta('utedass'), dr = dass ? rutor(dass) : [], fore0 = trad(dr), kvar0 = dass?.kvar ?? 0;
+    s.ting = SIM.tingOf(s).filter(t => t.k !== 'yxa'); SIM.touch(s);
+    const kanUtan = SIM.kanBygga(s, p, 'utedass'), saknar = SIM.receptStation(s, p, 'utedass')?.verktyg;
+    if (dass) { const prov: SIM.Task = { act: 'station', tool: 'utedass', phase: 'work', until: s.now + HOUR, ref: dass.id } as unknown as SIM.Task; SIM.workStation(s, p, prov, 600); }
+    const still = dass?.kvar === kvar0;
+    s.ting.push(...yxa); SIM.addTool(s, 'yxa', vux[1]); SIM.touch(s);
+    const u1 = SIM.PROJEKT.utedass!.uppgift(s, p), iBygget = !!u1?.spot && u1.act === 'falla' && dr.includes(SIM.tileOf(u1.spot.x, u1.spot.y));
+    // raden runt: röjningens, och stationens egna rutor är byggets
+    const roj = SIM.skaRojas(s), ram = (t: SIM.Station) => { const { w, h } = SIM.storlekAv(t), e = rutor(t), r: number[] = []; for (let y = t.y - 1; y <= t.y + h; y++) for (let x = t.x - 1; x <= t.x + w; x++) if (!e.includes(y * W + x) && g.trees[y * W + x] >= FOREST) r.push(y * W + x); return r; };
+    const runt = dass ? ram(dass) : [], runtOk = runt.length > 0 && runt.every(i => roj.includes(i)) && !dr.some(i => roj.includes(i));
+    // byn bygger dem själv: under varje steg får ingen station ute vara klar med ett vuxet träd eller en stam på sina rutor
+    const byggda: { k: string; fore: number; tog: number }[] = [], fel: string[] = [], text = new Set<string>();
+    let huggna = 0;
+    for (const k of SORTER) {
+      if (!hitta(k)) borja(k);
+      const t = hitta(k); if (!t) continue;
+      const r = rutor(t), fore = trad(r), ids = new Set<number>(); let n = 0;
+      for (; n < 2 * 24 * 60 && !SIM.isKlar(t); n++) {
+        bra(); const kv = t.kvar, hind = trad(r); SIM.step(s, 60);
+        for (const q of stammar(r)) ids.add(q.id);
+        for (const q of living(s)) if (q.task?.act === 'falla' && r.includes(SIM.tileOf(q.task.tx, q.task.ty)) && q.task.why) text.add(q.task.why);
+        if (hind && trad(r) && t.kvar < kv) fel.push(`${k} byggdes med träd kvar`);
+        for (const q of SIM.stationerOf(s)) if (!q.inne && SIM.isKlar(q) && trad(rutor(q))) fel.push(`${q.k} klar med träd`);
+      }
+      const tagna = [...ids].filter(id => !SIM.stocks(s).some(q => q.id === id)).length;
+      if (SIM.isKlar(t)) { byggda.push({ k, fore, tog: n / 60 }); if (stammar(r).length) fel.push(`${k} klar med en stam`); if (tagna) huggna += tagna; }
+    }
+    // och raden runt en färdig station fälls av röjningen
+    const kvarRunt = SIM.stationerOf(s).filter(t => !t.inne).flatMap(ram), roj2 = SIM.skaRojas(s);
+    return [
+      [`utedasset påbörjas på en plats med träd (${fore0}) och utan yxa står bygget still`, fore0 > 0 && !kanUtan && still],
+      [`det som saknas är en yxa (${saknar})`, saknar === 'yxa'],
+      [`med en yxa är nästa uppgift i bygget att fälla trädet på platsen (${u1?.text ?? 'ingen'})`, iBygget],
+      [`träden på raden runt (${runt.length}) hör till röjningen och de på stationens rutor till bygget`, runtOk],
+      [`utedasset, kolmilan och komposten blir klara bland träden (${byggda.map(b => `${b.k} ${b.fore} träd, ${b.tog.toFixed(1)} timmar`).join('; ')})`, byggda.length === 3 && byggda.every(b => b.fore > 0)],
+      [`ingen station ute byggs eller blir klar med ett vuxet träd eller en stam på sina rutor (${[...new Set(fel)].join(', ') || 'ingen'})`, fel.length === 0],
+      [`stammarna från platserna tas till vara innan stationen är klar (${huggna} av ${byggda.reduce((n, b) => n + b.fore, 0)} träd)`, huggna > 0 && huggna >= byggda.reduce((n, b) => n + b.fore, 0)],
+      [`den som fäller vet att det är för bygget (${[...text].join(' | ') || 'ingen'})`, [...text].some(x => x.includes('ska stå'))],
+      [`träden kvar på raden runt röjs av röjningen (${kvarRunt.length})`, kvarRunt.every(i => roj2.includes(i))],
     ];
   },
 };
