@@ -9205,9 +9205,11 @@ SCENARIER.gastdod = {
     const doda = (b: By, namn = 'Gästen') => (b.k.doda ?? []).filter(d => d.namn === namn);
     const borta = (x: ReturnType<typeof sen>) => !x.gast && !x.fard && !x.fast, vis = (x: ReturnType<typeof sen>) => `gäst ${x.gast} av 30, på färd ${x.fard} av 30`;
     // sjukdomen tar gästen medan byn går
-    const a = ny(), ga = kund(a)!, kom = ga.name === 'Gästen';
+    const a = ny(), ga = kund(a)!, kom = ga.name === 'Gästen', mitt = SIM.bynsMitt(a.s);
+    ga.x = mitt.x; ga.y = mitt.y; ga.gast!.fas = 'pratar'; // mitt i byn: företaget finns inte, så hen går hem och dör på vägen
     SIM.insjukna(a.s, ga, 'lunginflammation'); ga.sjuk!.tecken = a.s.now; ga.sjuk!.grad = 0.9999;
     korTills(a.s, () => ga.died !== undefined, 3600);
+    const paVag = a.s.people.includes(ga) && (ga.gast!.fas as string) === 'gar'; // före sen(a), som tar bort gästerna
     const da = doda(a), ea = sen(a);
     // samma gäst går hem frisk
     const h = ny(), gh = kund(h)!; SIM.gastGar(h.s, gh.id, true); const eh = sen(h);
@@ -9225,7 +9227,7 @@ SCENARIER.gastdod = {
     const l = ny(), namnL = l.led.namn, gl = kund(l)!; gl.name = namnL; gl.sex = l.led.kon; SIM.gastDor(l.s, gl, 'av sjukdom'); l.s.now += 1; SIM.varldSteg(l.s);
     const nyL = SIM.radLedare(l.r)?.namn, el = sen(l, namnL);
     return [
-      [`${ga.name} kommer som gäst och dör (${ga.cause}), och står ${da.length} gång bland hembyns döda`, kom && ga.cause === 'av sjukdom' && da.length === 1 && da[0]!.av === -1],
+      [`${ga.name} kommer som gäst och dör (${ga.cause}), och står ${da.length} gång bland hembyns döda`, kom && paVag && ga.cause === 'av sjukdom' && da.length === 1 && da[0]!.av === -1],
       [`när kroppen är borta är hen borta: ${vis(ea)}`, borta(ea)],
       [`går hen i stället hem frisk kommer hen igen: ${vis(eh)}`, !doda(h).length && eh.gast > 0 && eh.fard > 0 && eh.fast],
       [`gästen som dör i en brand (${de.length} gång): ${vis(ee)}`, de.length === 1 && borta(ee)],
