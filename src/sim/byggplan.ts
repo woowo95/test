@@ -16,7 +16,7 @@ import { eldPlats, getMap } from './karta';
 import { delaMark, groundOf } from './mark';
 import { delaUttag } from './fynd';
 import { PLATS, rektAvstand } from './plats';
-import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen, harSats, nagonArbetar } from './stationer';
+import { STATIONER, husetFarPlats, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen, harSats, nagonArbetar } from './stationer';
 import { heltOrd, stor, tal, husIMening, bojd } from './ord';
 import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanForlustNu, utanPlatsSkadas, amountOf, changed, flyttaLager, inZone, lagerNy, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
@@ -1144,12 +1144,7 @@ const omkringA: AtgardDef = {
     const x0 = under[0].x, y0 = under[0].y, med = under.filter(q => q.x + q.w - x0 <= PLAN.omkringMax && q.y + q.h - y0 <= PLAN.omkringMax && q.x >= x0 - PLAN.omkringMax && q.y >= y0 - PLAN.omkringMax);
     const x = Math.min(...med.map(q => q.x)) - 1, y = Math.min(...med.map(q => q.y)) - 1, w = Math.max(...med.map(q => q.x + q.w)) + 1 - x, h = Math.max(...med.map(q => q.y + q.h)) + 1 - y;
     const kant = (xx: number, yy: number) => xx === x || yy === y || xx === x + w - 1 || yy === y + h - 1;
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
-      if (!inMap(xx, yy)) return [];
-      const i = yy * W + xx, t = getMap(s.seed).tiles[i];
-      if (t === T.Vatten || t === T.Sten || gridOf(s).at.has(i) || faltAt(s, xx, yy) || angAt(s, xx, yy)) return []; // inte heller på ett fält eller en slåtteräng
-      if (kant(xx, yy) && (paStrak(s, xx, yy) || stationRutor(s).at.has(i) || zonesOf(s).some(z => xx >= z.x && xx < z.x + z.w && yy >= z.y && yy < z.y + z.h) || (s.stackar ?? []).some(q => q.x === xx && q.y === yy))) return [];
-    }
+    if (!husetFarPlats(s, x, y, w, h)) return [];
     const dorr = dorrPlats(s, x, y, w, h, eldPlats(s));
     if (!dorr) return [];
     const ritning: Andring[] = [];
