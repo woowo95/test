@@ -22049,3 +22049,66 @@ SCENARIER.lagermark = {
     return koll;
   },
 };
+
+SCENARIER.rustningbrand = {
+  text: 'Steg 16.3.666: rustningen hämtas bara när en strid väntas. Den som bara har hört att det brinner släcker eller flyr, fast byns rustning ligger bredvid. Har hen också hört att rövare är på väg byter hen om först, utan att elden avbryter, och släcker eller flyr när rustningen sitter på. Larmen om slagsmål, rymning, rövare, varg och björn, också det falska, får hen att hämta rustningen; brand, översvämning och tornado inte',
+  kor: () => {
+    const MOTELD = ['slacka', 'flyEld'];
+    // p står nära en eld med byns läderrustning några steg bort, och har hört larmen
+    const lage = (larm: string[], eld: boolean, falskt = false) => {
+      const s = SIM.createState(6, START); klockan(s, 11); kor(s, 1.25); // klädseln har just gått igenom, så att det är larmet som tar fram rustningen
+      const p = vuxna(s)[0]!, ute = SIM.freeNear(s, SIM.eldPlats(s).x + 9, SIM.eldPlats(s).y + 3);
+      s.people = s.people.filter(q => q === p); Object.assign(p, { x: ute.x, y: ute.y, larm: undefined, task: undefined }); // ensam, så att ingen annan hinner före
+      s.ting = SIM.tingOf(s).filter(t => !SIM.arRustning(t.k) && !(t.bar === p.id && SIM.SAKER[t.k]?.klad?.plats === 'yttre'));
+      const rust = SIM.newTing(s, 'rustning_lader', 1, SIM.BYN), q = SIM.freeNear(s, p.x - 4, p.y); Object.assign(rust, { x: Math.floor(q.x), y: Math.floor(q.y), hos: undefined, bar: undefined }); SIM.touch(s);
+      const i = Math.floor(p.y) * SIM.W + Math.floor(p.x) + 3;
+      // elden brinner och larmen är färska, och p har inga andra behov
+      const hall = () => {
+        Object.assign(p, { hunger: 1, rest: 1, toa: 1, social: 1, warm: 1, torst: 1, health: 1 });
+        if (eld) s.brand = { t: s.now, x: i % SIM.W, y: Math.floor(i / SIM.W), kalla: 'gnista', r: [[i, s.now, s.now + HOUR, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0, hot: 1 } as unknown as SIM.State['brand'];
+      };
+      p.larm = Object.fromEntries(larm.map(vad => [vad, { t: s.now, vad, storlek: 2, led: 1, varnat: 1 as const, ...(falskt ? { falskt: true as const } : {}) }]));
+      hall();
+      return { s, p, rust, hall };
+    };
+    // tio minuter: uppgifterna i ordning, hur många gånger ombytet valdes, och när rustningen kom på
+    const folj = (larm: string[]) => {
+      const { s, p, rust, hall } = lage(larm, true), acts: string[] = []; let forra: unknown, valda = 0, pa = -1, efter: string | undefined;
+      for (let i = 0; i < 600 && !efter; i++) {
+        hall(); SIM.step(s, 1);
+        const t = p.task as SIM.Task | undefined;
+        if (t && t !== forra) { forra = t; if (t.act === 'rusta') valda++; if (acts.at(-1) !== t.act) acts.push(t.act); }
+        if (pa < 0 && rust.bar === p.id) pa = i;
+        if (t && MOTELD.includes(t.act) && (pa >= 0 || !larm.includes('rovare'))) efter = t.act;
+      }
+      return { acts, valda, pa, efter, avbrott: s.stat?.['brand avbryter'] ?? 0, bar: rust.bar === p.id };
+    };
+    const bara = folj(['brand']), bada = folj(['brand', 'rovare']);
+    // elden kommer medan hen redan byter om
+    const mitti = (() => {
+      const { s, p, rust, hall } = lage(['rovare'], false);
+      SIM.step(s, 1); const t = p.task as SIM.Task | undefined; if (t?.act !== 'rusta') return { bytte: false, samma: false, klar: false };
+      const i = Math.floor(p.y) * SIM.W + Math.floor(p.x) + 3; let samma = true;
+      p.larm!.brand = { t: s.now, vad: 'brand', storlek: 1, led: 0 };
+      for (let n = 0; n < 600 && rust.bar !== p.id; n++) {
+        hall(); s.brand = { t: s.now, x: i % SIM.W, y: Math.floor(i / SIM.W), kalla: 'gnista', r: [[i, s.now, s.now + HOUR, 0]], ut: [], n: 1, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0, hot: 1 } as unknown as SIM.State['brand'];
+        if (p.task !== t) samma = false;
+        SIM.step(s, 1);
+      }
+      return { bytte: true, samma, klar: rust.bar === p.id };
+    })();
+    // vilka larm som får hen att hämta rustningen
+    const hamtar = (vad: string, falskt = false) => { const { s, p, rust } = lage([vad], false, falskt); return SIM.rustaVal(s, p)?.ref === rust.id; };
+    const STRID = ['slagsmål', 'rymning', 'rovare', 'varg', 'bjorn'], ANDRA = ['brand', 'flod', 'tornado'];
+    const ja = STRID.filter(v => hamtar(v)), jaFalskt = [...STRID, 'fara'].filter(v => hamtar(v, true)), nej = ANDRA.filter(v => hamtar(v) || hamtar(v, true));
+    return [
+      [`med bara brandlarmet går hen mot elden eller undan genast (${bara.acts.join(', ')}) och rustningen ligger kvar`, !!bara.efter && MOTELD.includes(bara.acts[0]!) && bara.valda === 0 && !bara.bar],
+      [`med båda larmen byter hen om först, i ett svep (${bada.valda} val, elden avbröt ${bada.avbrott} gånger, på efter ${bada.pa} s)`, bada.acts[0] === 'rusta' && bada.valda === 1 && bada.avbrott === 0 && bada.bar],
+      [`och sedan släcker eller flyr hen (${bada.acts.join(', ')})`, bada.acts.length === 2 && !!bada.efter],
+      [`elden som syns mitt i ombytet avbryter det inte (byter om ${mitti.bytte}, samma uppgift ${mitti.samma}, klar ${mitti.klar})`, mitti.bytte && mitti.samma && mitti.klar],
+      [`rustningen hämtas vid larmen ${ja.join(', ')}`, ja.length === STRID.length],
+      [`också när larmet är falskt (${jaFalskt.join(', ')})`, jaFalskt.length === STRID.length + 1],
+      [`men inte vid brand, översvämning och tornado (${nej.join(', ') || 'inget av dem'})`, nej.length === 0],
+    ];
+  },
+};

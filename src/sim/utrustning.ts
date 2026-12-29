@@ -55,6 +55,7 @@ import { SAK_ART, arPrast, heligtAvstar, heligtBrutet, heligtFor } from './kultl
 import { farorNu } from './kult';
 import { KLADER, KLADMATERIAL, NAKEN_PLATS, arRustning, kladAv, kladSkyddStrid, skyddSumma, type PlaggFor } from './klader';
 import { fordonI, rymsI } from './fordon';
+import { LARM_VAD } from './rykten';
 
 export const UTRUSTNING = balans('utrustning', {
   kropp: 5, // det man har på sig väger lätt mot vad händerna orkar: i strid är man tung av kläder som väger så här många gånger det händerna orkar (strid.ts)
@@ -458,10 +459,10 @@ export function klaAvKlar(s: State, p: Person, tk: Task) {
 // som när kläderna väljs i vardagen (steg 16.3.500), men inte den som någon annan redan är på väg till (upptagen). Ägaren går
 // först: en rustning som ägaren har nytta av vid larmet och själv kan hämta tar ingen annan (behoverSjalv; Byta om inför strid i
 // fliken Människan). Vid en överraskning hinner man inte
-// den som kan hämta en rustning nu: har fått larmet, är i byn och på fri fot, kan gå och har inte striden inpå sig
+// den som kan hämta en rustning nu: väntar en strid (har hört ett sådant larm, strid i LARM_VAD), är i byn och på fri fot, kan gå och har inte striden inpå sig
 const kanRusta = (s: State, p: Person) => {
   if (!paKartan(p) || p.fange || !kanGa(p) || p.task?.act === 'strid') return false;
-  const t0 = Math.max(-Infinity, ...Object.values(p.larm ?? {}).map(l => l?.t ?? -Infinity)); // det senaste larmet, av vilken sort som helst
+  const t0 = Math.max(-Infinity, ...Object.values(p.larm ?? {}).map(l => l && LARM_VAD[l.vad]?.strid ? l.t : -Infinity)); // det senaste larmet om en strid (steg 16.3.666)
   return s.now - t0 <= HOUR && !rovarFlockar(s).some(f => f && Math.hypot(f.x - p.x, f.y - p.y) < 6);
 };
 // så mycket mer rustningen k skyddar än det p har på sig på samma platser

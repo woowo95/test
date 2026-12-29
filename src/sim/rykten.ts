@@ -952,8 +952,20 @@ export interface Larm { t: number; vad: string; storlek: number; led: number; fa
 
 // ett larm om vad (storleken: hur många eller hur farligt). ropare ropar först (de vet redan). om: rövargängen larmet gäller
 // (steg 15.1.63), som läggs till dem man redan vet om; utan om gäller larmet varje gäng. Returnerar de som hörde det
-// vad ett larm gällde, med ord (l_larm, steg 6.7.7); nycklarna är vad i larma()
-export const LARM_VAD: Record<string, string> = { 'slagsmål': 'det slåss i byn', fara: 'det är fara på väg', varg: 'vargarna kommer', rovare: 'rövare är på väg', brand: 'det brinner', tornado: 'en storm är på väg', rymning: 'någon slår på fängelsets dörr', bjorn: 'en björn är nära byn', flod: 'vattnet stiger mot husen' }; // björnen och översvämningen (steg 12.1.142) // rymningen (steg 11.12.5)
+// larmen, nycklarna är vad i larma(): vad larmet gällde med ord (l_larm, steg 6.7.7), och strid: larmet gör att en strid väntas, så att
+// rustningen hämtas (kanRusta i utrustning.ts, steg 16.3.666). fara är det falska larmet från den som har ett utbrott: den som hör det
+// tror att det är sant
+export const LARM_VAD: Record<string, { ord: string; strid?: true }> = {
+  'slagsmål': { ord: 'det slåss i byn', strid: true },
+  fara: { ord: 'det är fara på väg', strid: true },
+  varg: { ord: 'vargarna kommer', strid: true },
+  rovare: { ord: 'rövare är på väg', strid: true },
+  brand: { ord: 'det brinner' },
+  tornado: { ord: 'en storm är på väg' },
+  rymning: { ord: 'någon slår på fängelsets dörr', strid: true }, // steg 11.12.5
+  bjorn: { ord: 'en björn är nära byn', strid: true }, // steg 12.1.142
+  flod: { ord: 'vattnet stiger mot husen' },
+};
 export function larma(s: State, vad: string, storlek: number, ropare: Person[], falskt = false, om?: number[]): Person[] {
   // hornet hörs över hela kartan och trumman längre än ett rop (steg 8.7.11–8.7.12)
   const harHorn = ropare.some(p => (s.ting ?? []).some(t => t.k === 'horn' && tingNas(s, t) && (t.hos === p.id || t.agare === p.id || t.agare === undefined))), harTrumma = !harHorn && ropare.some(p => (s.ting ?? []).some(t => t.k === 'trumma' && tingNas(s, t) && (t.hos === p.id || t.agare === p.id)));
@@ -979,7 +991,7 @@ export function larma(s: State, vad: string, storlek: number, ropare: Person[], 
   }
   count(s, falskt ? 'larm_falskt' : 'larm');
   // raden ur mallen l_larm (steg 6.7.7): vad ropet gällde med ord ur LARM_VAD
-  if (hort.length) loggBer(s, 'l_larm', ropare[0].id, { namn: lista(ropare.map(p => p.name)), vad, vadtext: LARM_VAD[vad] ?? vad, n: tal(hort.length), ensam: hort.length === 1, falskt, horn: harHorn, trumma: harTrumma }, 'rel', ropare.map(p => p.id));
+  if (hort.length) loggBer(s, 'l_larm', ropare[0].id, { namn: lista(ropare.map(p => p.name)), vad, vadtext: LARM_VAD[vad]?.ord ?? vad, n: tal(hort.length), ensam: hort.length === 1, falskt, horn: harHorn, trumma: harTrumma }, 'rel', ropare.map(p => p.id));
   return hort;
 }
 // En person minns ett larm per sort (steg 12.1.211): ett rop om björnen skriver inte över det man vet om rövarna, och varje
