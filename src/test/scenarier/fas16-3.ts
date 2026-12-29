@@ -738,6 +738,51 @@ SCENARIER.golvmonster = {
   },
 };
 
+// bilden av väggarna i ett timmerhus (steg 16.3.638): leran syns inte förrän bilden är vald, och varje stock har en enda ton
+SCENARIER.klinbild = {
+  text: 'Steg 16.3.638: tills lerkliningens bild är vald ser den klinade väggen ut som vanligt timmer, hel, sliten och när bara varannan ruta är klinad, i alla åldrar. Stockarna i timmerväggen har samma ton i hela sin längd, utan ljusa fläckar vid rutorna, också när en del av rutorna är lagade eller tjärade. Timret mörknar för varje steg med åldern och ingen punkt blir ljusare; en lagad vägg är ljusare än den gamla och en tjärad mörkare.',
+  kor: () => {
+    const u = SIM.createState(3, START); klockan(u, 8);
+    const hus = medHus(u)!, vaggar = SIM.bitsOf(u).filter(q => q.hus === hus.id && q.k === 'vagg'), start = u.now;
+    hus.klar = hus.varKlar = start;
+    for (const q of vaggar) { q.m = 'timmer'; q.fot = q.ny = q.tj = q.kl = q.mal = undefined; }
+    const ljus = (c: string) => [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0);
+    // väggarnas punkter efter så många dygn, med ändra gjord på rutorna först (och borta igen efteråt)
+    const bild = (dygn: number, andra?: (q: SIM.Bit, i: number) => void) => {
+      u.now = start + dygn * SIM.DAY; vaggar.forEach((q, i) => andra?.(q, i));
+      const ut = vaggar.map(q => rutBild(u, q)!.punkter()); u.now = start;
+      for (const q of vaggar) q.ny = q.tj = q.kl = undefined;
+      return ut;
+    };
+    type Bild = ReturnType<typeof bild>;
+    const skiljer = (a: Bild, b: Bild) => a.reduce((n, r, i) => n + r.filter((c, j) => c.col !== b[i]![j]!.col).length, 0);
+    const blirLjusare = (a: Bild, b: Bild) => a.reduce((n, r, i) => n + r.filter((c, j) => c.vagg && ljus(b[i]![j]!.col) > ljus(c.col)).length, 0); // stockarnas punkter
+    const medel = (b: Bild) => { const p = b.flat().filter(c => c.vagg); return p.reduce((n, c) => n + ljus(c.col), 0) / p.length / 3; };
+    const ALDRAR = [0, 10, 30, 60], nytt = bild(0);
+    const lera = ALDRAR.map(d => { const utan = bild(d); return [(q: SIM.Bit) => { q.kl = 1; }, (q: SIM.Bit) => { q.kl = 0.3; }, (q: SIM.Bit, i: number) => { if (i % 2) q.kl = 1; }].reduce((n, a) => n + skiljer(utan, bild(d, a)), 0); });
+    // stockarna: de raka sträckorna av väggrutor. I varje sträcka ska en färg i det nya timret alltid bli en och samma färg
+    const vaggVid = (x: number, y: number) => vaggar.some(q => q.x === x && q.y === y);
+    const stockar = ([[1, 0], [0, 1]] as const).flatMap(([dx, dy]) => vaggar.filter(q => !vaggVid(q.x - dx, q.y - dy)).map(q => {
+      const rad: number[] = [];
+      for (let i = 0; vaggVid(q.x + dx * i, q.y + dy * i); i++) { const x = q.x + dx * i, y = q.y + dy * i; if (!vaggVid(x + dy, y + dx) && !vaggVid(x - dy, y - dx)) rad.push(vaggar.findIndex(r => r.x === x && r.y === y)); }
+      return rad;
+    })).filter(r => r.length > 1);
+    const flackar = (b: Bild) => stockar.filter(rad => { const blir = new Map<string, Set<string>>(); for (const i of rad) nytt[i]!.forEach((c, j) => { if (c.vagg) blir.set(c.col, (blir.get(c.col) ?? new Set()).add(b[i]![j]!.col)); }); return [...blir.values()].some(v => v.size > 1); }).length;
+    const lagad = (q: SIM.Bit, i: number) => { if (i % 3) q.ny = u.now - (i % 2) * 10 * SIM.DAY; }, tjarad = (q: SIM.Bit, i: number) => { if (i % 3) q.tj = Infinity; };
+    const alder = ALDRAR.map(d => bild(d)), lagade = ALDRAR.map(d => bild(d, lagad)), tjarade = ALDRAR.map(d => bild(d, tjarad));
+    const helTjarad = bild(30, q => { q.tj = Infinity; }), helLagad = bild(60, q => { q.ny = u.now; });
+    const fl = [alder, lagade, tjarade].map(l => l.map(flackar)), ton = alder.map(medel), ljusare = alder.slice(1).map((b, i) => blirLjusare(alder[i]!, b));
+    const t = (b: Bild) => medel(b).toFixed(1);
+    return [
+      [`leran syns inte: ${lera.join(', ')} bildpunkter skiljer mot oklinat timmer efter ${ALDRAR.join(', ')} dygn (${vaggar.length} väggrutor, hel, sliten och varannan)`, vaggar.length > 8 && lera.every(n => n === 0)],
+      [`varje stock har samma ton i hela sin längd: ${fl.map(l => l.join('/')).join(', ')} av ${stockar.length} stockar har fläckar (åldrat, delvis lagat, delvis tjärat)`, stockar.length > 2 && fl.flat().every(n => n === 0)],
+      [`timret mörknar för varje steg (${ton.map(n => n.toFixed(1)).join(' > ')}) och ingen punkt blir ljusare (${ljusare.join(', ')})`, ton.every((n, i) => !i || n < ton[i - 1]!) && ljusare.every(n => n === 0)],
+      [`den lagade väggen är ljusare än den gamla (${t(helLagad)} mot ${t(alder[3]!)}), och en delvis lagad ligger mellan (${t(lagade[3]!)})`, medel(helLagad) > medel(lagade[3]!) && medel(lagade[3]!) > ton[3]!],
+      [`den tjärade väggen är mörkare än den otjärade (${t(helTjarad)} mot ${t(alder[2]!)}), utan en ljusare punkt`, medel(helTjarad) < ton[2]! && blirLjusare(alder[2]!, helTjarad) === 0],
+    ];
+  },
+};
+
 SCENARIER.stenfot = {
   text: 'Steg 16.3.16 och 16.3.404: stenfoten. En planerad vägg av timmer på stenfot väntar på 3 vanliga stenar, sedan 2 virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg; en by med seden Förutseende väljer stenfot också utan tekniken Byggsten, utan något att köra byggsten på och långt från berget; förrådsmålet för sten räknar de planerade fötterna och inget bryts vid berget för dem; byborna letar stenarna och lägger foten själva; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke. Steg 16.3.637: stenfoten har ingen egen bild i spelet förrän Björn valt en, så ett helt hus på stenfot har samma bildpunkter som ett av timmer, och golvet slutar vid väggens yttersida i dörröppningen',
   kor: () => {

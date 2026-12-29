@@ -101,8 +101,17 @@ function golvM(s: State, q?: Bit): string | undefined {
   return m;
 }
 const slag = (s: State, b?: Bit) => !b ? '.' : b.k === 'vagg' ? 'W' : b.k === 'oppning' ? (golvM(s, b) ? 'P' : 'O') : 'G';
-// pixeln (lx, ly) ligger på väggens sida mot ett golv (rummet): där syns klinan (steg 16.3.11, platshållare)
-const klinadSida = (n8: string, lx: number, ly: number) => (lx <= 5 && 'GP'.includes(n8[0])) || (lx >= 10 && 'GP'.includes(n8[1])) || (ly <= 5 && 'GP'.includes(n8[2])) || (ly >= 10 && 'GP'.includes(n8[3]));
+// en stock är hela den raka sträckan av husets väggrutor åt ett håll (dx, dy), mellan hörnen och öppningarna. Den har en enda ton
+// (steg 16.3.638), så att en lagad eller tjärad ruta inte blir en ljus fläck: åldern är rutornas medel, räknad från när huset
+// blev färdigt (klar) eller rutan byggdes upp igen eller lagades efter det, och tjärad är den när mer än hälften av rutorna är det
+export function stockTon(s: State, b: Bit, dx: number, dy: number, klar: number | undefined) {
+  const med = (q?: Bit) => !!q && q.k === 'vagg' && q.hus === b.hus && !!MATERIAL[q.m]?.tjaras;
+  let n = 0, fran = 0, tj = 0;
+  const rakna = (q: Bit) => { n++; fran += Math.max(klar ?? 0, q.ny ?? -Infinity); if ((q.tj ?? 0) > s.now) tj++; };
+  rakna(b);
+  for (const d of [-1, 1]) for (let i = d; ; i += d) { const q = bitAt(s, b.x + dx * i, b.y + dy * i); if (!med(q)) break; rakna(q!); }
+  return { ald: alderSteg(s.now, klar === undefined ? undefined : fran / n), tj: tj * 2 > n };
+}
 // färgen på en målad vägg eller prydnad (steg 16.3.18 och 16.3.21): färgens ton, ljusare i tre steg när den bleknar
 const malFarg = (s: State, m?: { f: string; t: number }) => { const n = m && FARGER[m.f as FargId] ? maladNu(s, m) : 0; return n > 0 ? farg(FARGER[m!.f as FargId].ramp, n > 2 / 3 ? 1 : n > 1 / 3 ? 2 : 3) : ''; };
 // dörrposterna och gavelhuvudet (steg 16.3.20, platshållare): post = grannarna (0 vänster, 1 höger, 2 upp, 3 ner) som är öppningar med
@@ -126,10 +135,13 @@ export function rutBild(s: State, b: Bit) {
   // golvet blir smutsigare ju längre huset stått färdigt (steg 5.1.7.3), och öppningen, där alla går, ett steg till
   const hus = b.hus !== undefined ? housesOf(s).find(h => h.id === b.hus) : undefined;
   const klar = hus?.varKlar ?? hus?.klar, sg = klar !== undefined ? smutsGrad(s.now, klar) : 0, extra = egen === 'P' ? 1 : 0;
-  // timret mörknar med åldern (steg 16.3.22): från när huset blev färdigt, eller när väggen byggdes upp igen eller lagades efter det
-  const ald = egen === 'W' && MATERIAL[b.m]?.tjaras ? alderSteg(s.now, klar === undefined ? undefined : Math.max(klar, b.ny ?? -Infinity)) : 0;
-  const tj = egen === 'W' && (b.tj ?? 0) > s.now; // den tjärade väggen är mörkare (steg 13.5.1)
-  const kl = egen === 'W' && b.kl ? (b.kl >= 0.5 ? 2 : 1) : 0; // den klinade väggen (steg 16.3.11): hel eller sliten
+  // timret mörknar med åldern (steg 16.3.22) och när det är tjärat (steg 13.5.1), en ton för varje hel stock: den vågräta och den
+  // lodräta. I hörnet ligger stockändarna, med den mörkaste av de två
+  const tra = egen === 'W' && !!MATERIAL[b.m]?.tjaras, langs = [n8[0] === 'W' || n8[1] === 'W', n8[2] === 'W' || n8[3] === 'W'];
+  const ton = (dx: number, dy: number) => stockTon(s, b, dx, dy, klar);
+  const vag = tra ? ton(1, 0) : undefined, lod = tra ? ton(0, 1) : undefined;
+  const andar = vag && lod && (langs[0] === langs[1] ? { ald: Math.max(vag.ald, lod.ald), tj: vag.tj || lod.tj } : langs[0] ? vag : lod);
+  const tonNyckel = [vag, lod, andar].map(t => t ? `${t.ald}${t.tj ? 't' : ''}` : '').join('.');
   const r = egen === 'G' ? roomAt(s, b.x, b.y) : undefined;
   let rot = false;
   if (r?.tiles.length) { const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W)); rot = Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); }
@@ -139,7 +151,7 @@ export function rutBild(s: State, b: Bit) {
   const post = egen === 'W' ? [0, 1, 2, 3].filter(i => nb[i]?.pryd?.k === 'dorrpost').join('') : '', gavel = egen === 'W' && b.pryd?.k === 'gavel';
   const pm = egen !== 'W' ? '' : gavel ? malFarg(s, b.pryd!.mal) : malFarg(s, [0, 1, 2, 3].map(i => nb[i]?.pryd?.k === 'dorrpost' ? nb[i]!.pryd!.mal : undefined).find(m => m)); // den målade prydnaden (steg 16.3.21)
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen}${egen === 'W' ? b.m : ''},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${mal},${post},${gavel},${pm},${ald}`;
+  const key = `${b.x},${b.y},${egen}${egen === 'W' ? b.m : ''},${em},${n8},${m8.join('')},${sg},${rot},${q},${mal},${post},${gavel},${pm},${tonNyckel}`;
   return { key, punkter: () => {
     const ut: { col: string; vagg: boolean }[] = [];
     for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
@@ -162,9 +174,10 @@ export function rutBild(s: State, b: Bit) {
         }
       }
       if (col && golv && sg) col = smutsigFarg(col, gx, gy, sg, 0, extra);
-      if (col && !golv && ald) col = aldradFarg(col, gx, gy, ald); // platshållare: stockarna mörknar
-      if (col && !golv && tj) col = tjaradFarg(col);
-      if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#bdb39b' : '#a0947d'; // platshållare: ljus lera på sidan mot rummet
+      if (stock && andar) { // stockens ton: rutans kant hör till stocken som går ut där, mitten till stocken eller stockändarna
+        const st = kx ? vag! : ky ? lod! : andar;
+        col = aldradFarg(col, st.ald); if (st.tj) col = tjaradFarg(col);
+      }
       if (!golv || !col) { const pc = prydPx(post, gavel, lx, ly, pm); if (pc) { col = pc; golv = false; } }
       if (col && !golv && mal && malSida(n8, lx, ly)) col = mal; // platshållare: en rand i färgens ton på sidan mot rummet
       ut.push({ col, vagg: stock });
