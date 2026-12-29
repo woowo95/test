@@ -29,6 +29,17 @@
 
 - Kört i molnet på commit aca06af9: `npm run samma` gav "Samma utveckling som förut" (1747 s). `npm run utseende` med FALL=dag LAGE=ljust (dator och mobil): inget larm gäller teknikens ruta (.tinfo .tank); larmen som finns (utanfor 3, rader 16, delat 15, liten 4, kontrast 14, palett 4, finger 35, tata 8, overlapp 4, avstand 2, skala 26, punkter utanför paletten på kartan) gäller andra rutor och flikar. Kör hela `npm run utseende` (alla fall och båda lägena) på MacBooken.
 
+## Kända fel i v549, till v550
+
+Björn sa ja den 29 december till att publicera v549 med det här kvar. Hela testlistan är inte omkörd på den sista versionen (e4c7d8766). På 40d858e9c, som bara skiljer i en mening i resedagboken, är de 28 berörda scenarierna gröna och likheten exakt i by 7 och 9.
+
+- Röda: faror, tradplats (16.3.647), brand (16.3.654), bok (16.3.625), ledarstrid (16.3.619), fullaforrad i vissa slumpföljder.
+- Slingor i valet: ved i by 1511 (16.3.657) och betjana i by 48515 (16.3.658).
+- Husprovet kan påverka byn det mäter (16.3.655), och `stallPaRutan` (16.3.656).
+- Facit är inte sparat: by 1511 hann inte till dygn 50 på 150 minuter, och vakterna i by 1, 1511 och 4634 skrevs aldrig ut. Sparas i v550 när tidsgränsen är borta.
+- By 88110 och 40596 är inte omkörda sedan texten om bären rättades.
+- Spelet är ungefär 1,5 gånger tyngre att räkna än v548.
+
 ## Kända fel i v548, till v549
 
 Björn sa ja den 26 december till att publicera v548 med det här kvar. Testrundan är körd på 21dba89d5: likheten (4 av 4 byar), radmatt (16 byar) och världsgranskningen (sex världar, jämförd med v547) är klara.
