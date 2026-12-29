@@ -31,6 +31,13 @@ const hangtMs = () => Number(process.env.HANGT_S ?? HANGT_MIN * 60) * 1000;
 const PULS = fileURLToPath(new URL('./puls.ts', import.meta.url));
 let pulsNr = 0;
 const pulsBas = process.env.PULS_DIR ?? `${tmpdir()}/puls/${process.pid}`;
+// en mapp per startad process; med pid, eftersom flera processer kan ha ärvt samma PULS_DIR (ett skript som ett scenario startar)
+const pulsMapp = (nr: number) => `${pulsBas}/${process.pid}-${nr}`;
+// när processen slutar tas bara dess egna mappar bort: en ärvd PULS_DIR är den startandes, som fortfarande läser pulsen i den
+function stadaPuls() {
+  if (!process.env.PULS_DIR) { rmSync(pulsBas, { recursive: true, force: true }); return; }
+  for (let nr = 1; nr <= pulsNr; nr++) rmSync(pulsMapp(nr), { recursive: true, force: true });
+}
 // det senaste livstecknet i mappen och mapparna inuti (ms), eller undefined om inget skrivits än
 function senastePuls(dir: string): number | undefined {
   let t: number | undefined;
@@ -65,13 +72,13 @@ export function stoppaAlla() {
   for (const pid of igang) signal(pid, 'SIGKILL');
   igang.clear();
 }
-process.on('exit', () => { for (const pid of igang) signal(pid, 'SIGKILL'); rmSync(pulsBas, { recursive: true, force: true }); });
+process.on('exit', () => { for (const pid of igang) signal(pid, 'SIGKILL'); stadaPuls(); });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => { stoppaAlla(); process.exit(130); });
 // grans: tidsgränsen utan puls i ms (TIDSGRANS_MIN om inget anges). Processen startas i en egen grupp, så att hela gruppen (det den själv
 // startat, som ett scenario med egen miljö) stoppas när den hängt sig eller tiden är ute (steg 9.2.60). En process med tsx får
 // pulsen (puls.ts)
 export function korProcess(cmd: string, args: string[], env: Record<string, string> = {}, prio = 0, grans: number = TIDSGRANS_MIN * 60_000): Promise<Utfall> {
-  const dir = `${pulsBas}/${++pulsNr}`;
+  const dir = pulsMapp(++pulsNr);
   mkdirSync(dir, { recursive: true });
   const tsx = cmd === process.execPath && args[0] === '--import' && args[1] === 'tsx';
   return new Promise(ok => {
