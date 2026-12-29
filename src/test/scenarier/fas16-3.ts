@@ -1902,6 +1902,25 @@ SCENARIER.turborda = {
   },
 };
 
+SCENARIER.turbars = {
+  text: 'Steg 16.3.645: är byn under sin buffert räknar turens värde bara det som redan bärs hem, inte det de andra är ute efter (Förråden, i fliken Människan). Maten, veden och grenarna likadant, och över bufferten räknas allt de har på väg in',
+  kor: () => ([['mat', 'samla', undefined, 'bar'], ['ved', 'ved', undefined, 'ved'], ['grenar', 'samla', 'grenar', 'grenar']] as [string, SIM.Act, string | undefined, string][]).map(([vad, act, hamtar, ger]): [string, boolean] => {
+    // nio andra är ute efter det som bufferten rymmer eller har det i händerna; ryms ingen full börda till är turen värd mindre än en full (turenKlar)
+    const b = lagerBy(20, 12, 9, false), s = b.s, p = vuxna(s)[0]!, andra = vuxna(s).filter(q => q !== p).slice(0, 9);
+    Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
+    for (const q of living(s)) q.task = undefined;
+    const buf = () => vad === 'grenar' ? SIM.materialBuffert(s, 'grenar') : SIM.buffert(s, vad as 'mat' | 'ved');
+    const forr = () => vad === 'mat' ? SIM.foodDays(s) : vad === 'ved' ? SIM.woodDays(s) : SIM.amountOf(s, 'grenar');
+    const till = (del: number) => { if (vad === 'mat') b.matTill(del * buf()); else if (vad === 'ved') { SIM.setAmount(s, 'grenar', 0); b.vedTill(del * buf()); } else SIM.setAmount(s, 'grenar', Math.floor(del * buf())); SIM.touch(s); return forr() / buf(); };
+    const uppg = (q: SIM.Person, bar = 0) => ({ act, hamtar, phase: bar ? 'back' : 'go', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '', dark: false, fyller: {}, ...(bar ? { items: { [ger]: bar } } : {}) }) as SIM.Task;
+    const full = (ute: 'hemma' | 'ute' | 'bar') => { for (const q of andra) q.task = ute === 'hemma' ? undefined : uppg(q, ute === 'bar' ? 1000 : 0); const klar = SIM.turenKlar(s, p, uppg(p)); for (const q of andra) q.task = undefined; return !klar; };
+    const u = till(0.3), under = { hemma: full('hemma'), ute: full('ute'), bar: full('bar') };
+    const o = till(1.02), over = { hemma: full('hemma'), ute: full('ute') };
+    return [`${vad}: på ${u.toFixed(2)} av bufferten är en tur till fullt värd när de andra är hemma (${under.hemma}) och när de är ute med tomma händer (${under.ute}), men inte när de redan bär mer än nog (${under.bar}); på ${o.toFixed(2)} är den det inte när de är ute (${over.ute}; hemma ${over.hemma})`,
+      u < 1 && o >= 1 && under.hemma && under.ute && !under.bar && !over.ute];
+  }),
+};
+
 // steg 16.3.593: samma fattiga by med 24 invånare i slumpföljden n (slumpSkift i slump.ts, med ett annat steg än npm run foljder, så att följderna inte är varandras), väckt och räknad sex timmar (tre månader i spelet).
 // jakt = minuterna någon jagade, utanPlats = minuterna av jakten då inget fällt djur fick plats hemma (några är normala: förrådet kan fyllas medan jägaren är ute), borjar = jakterna efter mat som började, fulla = de av dem som började när inget fällt djur fick plats hemma,
 // ute = de fällda djuren som låg utanför förrådet varje timme utan att någon slaktade dem, bank = de som låg vid slaktbänken medan någon slaktade, kniv = timmarna byn hade en kniv och fällda djur i förrådet, slaktat = djuren som slaktades,
