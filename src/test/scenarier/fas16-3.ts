@@ -4792,8 +4792,41 @@ SCENARIER.motgangslut = {
   },
 };
 
+// åtta torkställningar i en by, en i taget (steg 16.3.636): avstånden till matförrådet, byns kant före bygget (områdets bortersta punkt från
+// matförrådet), hur utdragen klungan är och de rutor som gick att nå före bygget men inte efter
+function attaTorkar(s: SIM.State) {
+  const mat = SIM.zonesOf(s).find(z => z.slag === 'mat' && !z.bara && z.stn === undefined && z.ag === undefined) ?? SIM.zonesOf(s).find(z => !z.slag && !z.bara && z.stn === undefined)!;
+  const mx = mat.x + mat.w / 2, my = mat.y + mat.h / 2, o = SIM.omrade(s), M = 12;
+  let kant = 0;
+  for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) if (SIM.utanforByn(s, x, y) <= 0) kant = Math.max(kant, Math.hypot(x + 0.5 - mx, y + 0.5 - my));
+  const x0 = Math.max(0, o.x0 - M), y0 = Math.max(0, o.y0 - M), x1 = Math.min(SIM.W - 1, o.x1 + M), y1 = Math.min(SIM.H - 1, o.y1 + M);
+  // rutorna man kan gå till från en ruta
+  const natt = (fran: number) => {
+    const n = new Set([fran]), ko = [fran];
+    while (ko.length) { const c = ko.pop()!, cx = c % SIM.W, cy = (c - cx) / SIM.W;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = cx + dx, y = cy + dy, i = y * SIM.W + x;
+        if (x < x0 || y < y0 || x > x1 || y > y1 || n.has(i) || SIM.blocked(s, x + 0.5, y + 0.5)) continue; n.add(i); ko.push(i); } }
+    return n;
+  };
+  const f = SIM.eldPlats(s), fran = natt(Math.floor(f.y) * SIM.W + Math.floor(f.x));
+  const start = [...fran].find(i => { const x = i % SIM.W, y = (i - x) / SIM.W; return x === x0 || y === y0 || x === x1 || y === y1; })!; // utanför byn, dit man kan gå från elden
+  const fore = natt(start), torkar: SIM.Station[] = [];
+  for (let i = 0; i < 8; i++) { const t = medBank(s, 'tork'); if (t) torkar.push(t); }
+  const efter = natt(start), under = new Set<number>();
+  const pt = torkar.map(t => { const { w, h } = SIM.storlekAv(t); for (let y = t.y; y < t.y + h; y++) for (let x = t.x; x < t.x + w; x++) under.add(y * SIM.W + x); return { x: t.x + w / 2, y: t.y + h / 2 }; });
+  const stangda = [...fore].filter(i => !efter.has(i) && !under.has(i)).length;
+  // framkomligt runt varje ställning: minst en granne går att nå utifrån
+  const nas = torkar.every(t => { const { w, h } = SIM.storlekAv(t); for (let y = t.y - 1; y <= t.y + h; y++) for (let x = t.x - 1; x <= t.x + w; x++) if (efter.has(y * SIM.W + x)) return true; return false; });
+  // klungans bredd genom dess längd (spridningen tvärs och längs dess egen riktning): nära 0 är en rad, 1 är lika åt alla håll
+  const cx = pt.reduce((a, q) => a + q.x, 0) / pt.length, cy = pt.reduce((a, q) => a + q.y, 0) / pt.length;
+  const xx = pt.reduce((a, q) => a + (q.x - cx) ** 2, 0), yy = pt.reduce((a, q) => a + (q.y - cy) ** 2, 0), xy = pt.reduce((a, q) => a + (q.x - cx) * (q.y - cy), 0);
+  const d = Math.hypot((xx - yy) / 2, xy), bredd = Math.sqrt(Math.max(0, (xx + yy) / 2 - d) / ((xx + yy) / 2 + d));
+  const avst = pt.map(q => Math.hypot(q.x - mx, q.y - my));
+  return { n: torkar.length, kant, avst, bort: Math.max(...avst), bredd, stangda, nas };
+}
+
 SCENARIER.torkrad = {
-  text: 'Steg 16.3.145: varje torkande station är en hel rad i TORK_RAD (handlingen, räknaren, tiden och om den torkar i regn), och tiden räknas med eld när stationen har en rad i ELDSTATIONER. Raden avgör, utan villkor på stationens namn: en torkställning vars rad torkar i regn torkar vidare i regnet, en torkställning med en rad i ELDSTATIONER torkar bara medan elden brinner, ett rökeri utan en rad där röker utan eld, och tiden, räknaren och handlingen kommer ur raden. Rökeriet och torkställningen som förut',
+  text: 'Steg 16.3.145: varje torkande station är en hel rad i TORK_RAD (handlingen, räknaren, tiden och om den torkar i regn), och tiden räknas med eld när stationen har en rad i ELDSTATIONER. Raden avgör, utan villkor på stationens namn: en torkställning vars rad torkar i regn torkar vidare i regnet, en torkställning med en rad i ELDSTATIONER torkar bara medan elden brinner, ett rökeri utan en rad där röker utan eld, och tiden, räknaren och handlingen kommer ur raden. Rökeriet och torkställningen som förut. Steg 16.3.636: åtta torkställningar byggs i en by, i tre startbyar och i en stor sparad by, och varje ställs nära matförrådet och elden: alla står närmare matförrådet än byns kant gjorde före bygget, de står samlade och inte på en sned rad, och ingen väg stängs',
   kor: () => {
     const R = SIM.TORK_RAD, E = SIM.ELDSTATIONER as Record<string, SIM.EldStation | undefined>, { torrDel, DAY } = SIM;
     const sparR = { tork: { ...R.tork }, rokeri: { ...R.rokeri } }, sparE = E.rokeri, raderna = { ...E }; // raderna i sin ordning
@@ -4805,6 +4838,9 @@ SCENARIER.torkrad = {
     const del = (t: SIM.Station, k: SIM.TorkSlag) => torrDel(s, t.tork![0], k);
     // tolv timmar regn över stationerna
     const regna = () => { v.nb = 1; v.sno = false; v.lage = 'regn'; SIM.stepBlotVed(s, 12 * 3600); s.now += 12 * HOUR; v.nb = 0; v.lage = 'klart'; };
+    // var åtta torkställningar hamnar (steg 16.3.636)
+    const byar: [string, ReturnType<typeof attaTorkar>][] = [1, 6, 11].map(n => [`startbyn ${n}`, attaTorkar(SIM.createState(n, START))]);
+    byar.push(['den stora byn', attaTorkar(lasBy('test/by-v548.json.gz'))]);
     try {
       // regnet: torkställningens rad torkar inte i regn, rökeriets gör det; med regn på torkställningens rad torkar den vidare
       const ute = station('tork'), rok = station('rokeri'), t0 = rok.tork![0].t;
@@ -4852,6 +4888,11 @@ SCENARIER.torkrad = {
         [`en torkställning med en rad i ELDSTATIONER torkar inte utan eld (${ingenEld.toFixed(3)}) men medan elden brinner (${medEld.toFixed(3)} av ${eldVantat.toFixed(3)})`, ingenEld === 0 && Math.abs(medEld - eldVantat) < 1e-6],
         [`det rökta som tas ner räknas i radens räknare (${raknat})`, raknat === 2],
         [`handlingen ur raden: med torka kan byn torka (${kanTorka ? 'ja' : 'nej'}), med en handling utan station inte (${kanAnnan ? 'ja' : 'nej'})`, kanTorka && !kanAnnan],
+        ...byar.flatMap(([namn, b]): [string, boolean][] => [
+          [`${namn}: åtta torkställningar byggs (${b.n}), och alla står närmare matförrådet (${b.avst.map(a => a.toFixed(1)).join(', ')}) än byns kant före bygget (${b.kant.toFixed(1)})`, b.n === 8 && b.bort < b.kant],
+          [`${namn}: de står samlade och inte på en rad (bredden genom längden ${b.bredd.toFixed(2)})`, b.bredd > 0.3],
+          [`${namn}: ingen väg stängs (${b.stangda} rutor går inte längre att nå) och varje ställning går att nå`, b.stangda === 0 && b.nas],
+        ]),
       ] as [string, boolean][];
     } finally { Object.assign(R.tork, sparR.tork); Object.assign(R.rokeri, sparR.rokeri); for (const k in E) delete E[k]; Object.assign(E, raderna); }
   },
