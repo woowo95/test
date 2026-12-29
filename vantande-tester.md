@@ -33,7 +33,9 @@
 
 Björn sa ja den 29 december till att publicera v549 med det här kvar. Hela testlistan är inte omkörd på den sista versionen (e4c7d8766). På 40d858e9c, som bara skiljer i en mening i resedagboken, är de 28 berörda scenarierna gröna och likheten exakt i by 7 och 9.
 
-- Röda: faror, tradplats (16.3.647), brand (16.3.654), bok (16.3.625), ledarstrid (16.3.619), fullaforrad i vissa slumpföljder.
+- Röda: tradplats (16.3.647), brand (16.3.654), bok (16.3.625), ledarstrid (16.3.619), fullaforrad i vissa slumpföljder.
+- Röda sedan v549, med egna steg: grannklaner (16.3.668), hyllval (16.3.669), jaktvarde (16.3.670), kalke (16.3.671) och spjutskold (16.3.672). `faror` är grönt efter 16.3.645.
+- `rivforhus` är rött i frö 6: ingen utbyggnad österut hittas där. `saljhus` är rött när köpet prövas från dygn 30: det högsta budet är 62,4 och det lägsta priset 64,7. Båda är gröna i de slumpföljder provet använder.
 - Slingor i valet: ved i by 1511 (16.3.657) och betjana i by 48515 (16.3.658).
 - Husprovet kan påverka byn det mäter (16.3.655), och `stallPaRutan` (16.3.656).
 - Facit är inte sparat: by 1511 hann inte till dygn 50 på 150 minuter, och vakterna i by 1, 1511 och 4634 skrevs aldrig ut. Sparas i v550 när tidsgränsen är borta.
