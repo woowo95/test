@@ -34,7 +34,7 @@ SCENARIER.varldsrader = {
 };
 
 SCENARIER.nyanotiser = {
-  text: 'Steg 15.2.7 och 16.1.66: nya notiser under Folket när en sed eller en av trons skalor slår över till den andra sidan av vågen, och under Handel när ett företag öppnar, stänger eller säljs och när det är marknad; ett sålt företag ger notisen om försäljningen och ingen om ett nytt företag dygnet efter',
+  text: 'Steg 15.2.7 och 16.1.66: nya notiser under Folket när en sed eller en av trons skalor slår över till den andra sidan av vågen, och under Handel när ett företag öppnar, stänger eller säljs; ett sålt företag ger notisen om försäljningen och ingen om ett nytt företag dygnet efter',
   kor: () => {
     const antal = (s: SIM.State, id: string) => (s.notiser?.lista ?? []).reduce((a, n) => a + (n.id === id ? n.n : 0), 0);
     const rad = (s: SIM.State, id: string) => [...(s.notiser?.lista ?? [])].reverse().find(n => n.id === id)?.rader.at(-1) ?? '';
@@ -63,16 +63,9 @@ SCENARIER.nyanotiser = {
     const salt = SIM.saljForetag(ss, sb.f, sb.h, kop), saltText = rad(ss, 'foretagSalt');
     ss.now += SIM.DAY; for (const g of SIM.dygnet) g(ss);
     const efterSalj = { salt: antal(ss, 'foretagSalt'), stanger: antal(ss, 'foretagStanger'), oppnar: antal(ss, 'foretagOppnar') };
-    // marknaden: någon kallar till marknad
-    const ms = SIM.cloneState(testBy(25)), folk = SIM.living(ms).filter(q => !q.gast && SIM.ageOf(q, ms.now) >= SIM.ALDER.vuxen && SIM.kanGa(q));
-    ms.notiser = { nr: 0, lista: [] }; ms.marknad = undefined; ms.foretag = [];
-    for (const q of folk) { q.task = undefined; SIM.laggIn(ms, 'silver', 30, q.id); }
-    ms.ting = ms.ting!.filter(x => x.k !== 'benspade'); for (let i = 0; i < 12; i++) SIM.addTool(ms, 'benspade', folk[0]!); // en har benspadar över, och de andra saknar en
-    SIM.marknadDygn(ms);
-    const marknad = antal(ms, 'marknad'), mText = rad(ms, 'marknad');
     const slag = (id: string) => SIM.NOTISER[id]?.slag;
     return [
-      ['de nya notiserna står i NOTISER, sederna och tron under Folket och företagen och marknaden under Handel', slag('sed') === 'folk' && slag('troskala') === 'folk' && ['foretagOppnar', 'foretagStanger', 'marknad'].every(k => slag(k) === 'handel')],
+      ['de nya notiserna står i NOTISER, sederna och tron under Folket och företagen under Handel', slag('sed') === 'folk' && slag('troskala') === 'folk' && ['foretagOppnar', 'foretagStanger'].every(k => slag(k) === 'handel')],
       [`en sed som går till jämvikt och tillbaka till samma sida ger ingen notis (${sed0})`, sed0 === 0],
       [`en sed som slår över ger en notis ("${sedText}")`, sed1 === 1 && sedText.includes('Vila') && sedText.includes('Plikt')],
       [`en av trons skalor som slår över ger en notis ("${troText}")`, tro0 === 0 && tro1 === 1 && troText.includes('Natur') && troText.includes('Människa')],
@@ -80,7 +73,6 @@ SCENARIER.nyanotiser = {
       [`företaget som stänger ger en notis ("${stText}")`, stanger === 1 && stText.includes('stängde')],
       [`företaget som säljs ger en notis om försäljningen ("${saltText}"), ingen om att det stängt och ingen om ett nytt företag dygnet efter (${JSON.stringify(efterSalj)})`, salt && efterSalj.salt === 1 && efterSalj.stanger === 0 && efterSalj.oppnar === 0 && saltText.includes(kop.name) && SIM.NOTISER.foretagSalt?.rubrik === 'Ett företag har sålts' && SIM.NOTISER.foretagSalt?.slag === 'handel'],
       ['den nya ägarens provtid börjar vid köpet', sb.f.oppnat !== undefined && sb.f.ag === kop.id],
-      [`marknaden ger en notis ("${mText}")`, marknad === 1 && mText.includes('marknad')],
     ];
   },
 };

@@ -499,7 +499,7 @@ function bynByte(s: State, a: Person, b: Person) {
 }
 // a och b talar. Saknar någon av dem något som den andra har över? Då byter de, eller så ger den andra det. Ger true om
 // något bytte ägare
-// bytena och gåvorna i samtalen och på marknaden (steg 15.1.40): den som är gammal nog att ansvara för sig byter och ger. Ett barn
+// bytena och gåvorna i samtalen (steg 15.1.40): den som är gammal nog att ansvara för sig byter och ger. Ett barn
 // försörjs av familjen: det kan få en gåva men köper inget och ger inget bort, inte heller det det nyss fått
 export const ansvarar = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.ansvar;
 export function askForGift(s: State, a: Person, b: Person) {
@@ -763,7 +763,7 @@ export function bytaHos(s: State, m: Person, g: Person, k: string, n: number) {
   const b = brukAv(k).behov?.(), v = b ? Math.min(n, Math.floor(overEget(s, g, b) / perOf(b, k) + 1e-9), helt(ownsAmount(s, g, k))) : 0;
   return v < 1 ? 0 : byte(s, m, g, [{ k, n: v }], { minst: 1, fara: 0, typ: 'kop', utom: b!.slag });
 }
-// alla raderna, som i samtalet (marknad.ts)
+// alla raderna, som i samtalet
 export const bytenMellan = (s: State, a: Person, b: Person) => brukByte(s, a, b, BRUK, true);
 export const askForTool = (s: State, a: Person, b: Person) => brukByte(s, a, b, [BRUK_REDSKAP], true);
 

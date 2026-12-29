@@ -304,7 +304,7 @@ SCENARIER.fraganlaser = {
       const x = SIM.cloneState(testBy(1)), y = SIM.cloneState(testBy(1)), tim = () => Math.floor(x.now / HOUR), t0 = tim();
       while (tim() === t0 || x.now % HOUR < HOUR / 2) { step(x, SLAG); step(y, SLAG); }
       const [nx, ny] = [x, y].map(s => SIM.simulera(() => SIM.immigrate(s, true))!);
-      const lika0 = serialize(x) === serialize(y) && !nx.bruk && !ny.bruk, fore = serialize(x), sum = SIM.saknarNu(x, nx).length; SIM.handelslust(x); fragaByn(x);
+      const lika0 = serialize(x) === serialize(y) && !nx.bruk && !ny.bruk, fore = serialize(x), sum = SIM.saknarNu(x, nx).length; fragaByn(x);
       const efter = serialize(x); serialize(y);
       const nasta = tim() + 1, sparad = !!nx.bruk;
       while (x.now + SLAG * SEC < nasta * HOUR) { step(x, SLAG); step(y, SLAG); }
@@ -312,7 +312,7 @@ SCENARIER.fraganlaser = {
       while (tim() < nasta || x.now % HOUR < 60 * SEC) { step(x, SLAG); step(y, SLAG); }
       rader.push(
         [`en vuxen (${nx.name}) flyttade in mitt i timmen i två likadana byar, och klockan har inte räknat vad hen saknar`, lika0 && ageOf(nx, x.now) >= SIM.ALDER.vuxen],
-        [`den som frågar vad hen saknar (${sum} saker) och vad en marknad vore värd ändrar inte sparfilen`, efter === fore && !sparad],
+        [`den som frågar vad hen saknar (${sum} saker) ändrar inte sparfilen`, efter === fore && !sparad],
         ['byarna är lika tecken för tecken i slutet av timmen', lika1],
         ['klockan räknar vad hen saknar när nästa timme börjar, och byarna är lika', nx.bruk?.t === nasta && serialize(x) === serialize(y)],
       );

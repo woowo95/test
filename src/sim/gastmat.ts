@@ -14,12 +14,11 @@ import { fardPerson } from './fardfolk';
 import { fardSaknas } from './fardresa';
 import { gastMat } from './gastvardag';
 import { GASTSORTER, gastGar, gastMatKrok, nyGast, nyttGastId, type GastSortDef } from './gast';
-import { handlarPart } from './handel';
+import { gastBytPart, handlarPart } from './handel';
 import { klanById } from './klaner';
 import { vaken } from './handlingar';
 import { harBud } from './kyrka';
 import { iHelaForradet } from './lager';
-import { torgPart } from './marknadsgast';
 import { gastHemRad, gastKommer } from './ort';
 import { radNr } from './radtal';
 import { kantMot } from './grannbyar';
@@ -62,7 +61,7 @@ function gastFar(s: State, p: Person, k: string, n: number) {
   g.mat = gastMat(p) + n; (g.fick ??= {})[k] = (g.fick[k] ?? 0) + n;
 }
 // det gästen har att byta med: varorna hen bär
-const gastPart = (s: State, p: Person): Part | undefined => s.handlare?.id === p.id ? handlarPart(s, s.handlare) : p.gast!.varor || p.gast!.kop ? torgPart(s, p) : undefined;
+const gastPart = (s: State, p: Person): Part | undefined => s.handlare?.id === p.id ? handlarPart(s, s.handlare) : p.gast!.varor || p.gast!.kop ? gastBytPart(s, p) : undefined;
 const berMat = (p: Person) => !!(GASTSORTER[p.gast!.sort] as GastSortDef).ber;
 // den som väntar på mat går till den närmaste vakna vuxna när ingen är så nära att hen kan fråga; handlaren blir vid sin filt
 function sokNagon(s: State, p: Person, dtSec: number) {

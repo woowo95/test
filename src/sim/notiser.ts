@@ -95,7 +95,6 @@ export const NOTISER: Record<string, { slag: NotisSlag; rubrik: string; vikt: nu
   foretagOppnar: { slag: 'handel', rubrik: 'Ett nytt företag', vikt: 2 }, // företaget har sitt hus och öppnar (stangning.ts)
   foretagStanger: { slag: 'handel', rubrik: 'Ett företag stängde', vikt: 2 }, // stängt (stangning.ts)
   foretagSalt: { slag: 'handel', rubrik: 'Ett företag har sålts', vikt: 2 }, // en ny ägare har köpt det (saljForetag i stangning.ts, steg 16.1.66)
-  marknad: { slag: 'handel', rubrik: 'Marknad', vikt: 1 }, // någon kallade till marknad (marknad.ts)
 };
 export const NOTIS = {
   max: 300, // högst så många notiser sparas; den äldsta lästa (annars den äldsta) tas bort när det blir fler

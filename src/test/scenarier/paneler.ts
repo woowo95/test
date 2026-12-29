@@ -50,12 +50,12 @@ SCENARIER.namnskyltar = {
     const star = R({}), ligg = R({ ax: 0.5, ay: 0.5, sx: -1 }), stSang = R({ ax: 0.5, ay: 0.5, rot: -Math.PI / 2 });
     const nara = (a: number, b: number) => Math.abs(a - b) < 1e-9;
     const ramOk = nara(star.x, 112) && nara(star.topp, 50) && nara(star.botten, 66) && nara(ligg.x, 100) && nara(ligg.topp, 42) && nara(ligg.botten, 58) && nara(stSang.x, 100) && nara(stSang.topp, 38) && nara(stSang.botten, 62);
-    // sidorna (steg 16.3.62): en handlare, en marknadsgäst, en rövare i ett gäng som byn inte sett och en bybo
+    // sidorna (steg 16.3.62): en handlare, företagets gäst, en rövare i ett gäng som byn inte sett och en bybo
     const s2 = SIM.createState(3, START), [bybo2] = SIM.living(s2);
     SIM.skickaHandlare(s2);
     const handl = s2.people.find(q => q.gast?.sort === 'handlare')!;
-    const torg = SIM.nyGast(s2, { id: SIM.nyttGastId(s2), namn: 'Torgny', sex: 'm', fodd: s2.now - 30 * SIM.DAY, rad: { sort: 'torg', fas: 'kommer' }, x: bybo2.x, y: bybo2.y, nyckel: 6201 });
-    s2.people.push(torg);
+    const kund = SIM.nyGast(s2, { id: SIM.nyttGastId(s2), namn: 'Torgny', sex: 'm', fodd: s2.now - 30 * SIM.DAY, rad: { sort: 'kund', fas: 'kommer', rang: 'vanlig' }, x: bybo2.x, y: bybo2.y, nyckel: 6201 });
+    s2.people.push(kund);
     const gang = rovarGang(s2, 2), rov = SIM.rovarna(s2, gang)[0];
     const fargPa = (id: string) => SIDOR.find(d => d.id === id)!.farg.join(' ');
     const farg2 = (p: SIM.Person) => sidaAv(s2, p).farg.join(' ');
@@ -63,8 +63,8 @@ SCENARIER.namnskyltar = {
     // en bybo och en gäst på samma plats, ingen roll och ingen strid: byborns namn syns
     const krock = synligaSkyltar([handl, bybo2].map(p => ({ id: p.id, x: 100, y: 100, w: bredd(p), forst: skyltForst(s2, p, false) })), 3);
     return [
-      [`varje gäst kan ha ett namn på kartan, också rövaren innan byn sett gänget (handlaren ${medNamn.has(handl.id)}, marknadsgästen ${medNamn.has(torg.id)}, rövaren ${medNamn.has(rov.id)})`, medNamn.has(handl.id) && medNamn.has(torg.id) && medNamn.has(rov.id) && gang.sedd === undefined],
-      [`handlaren och marknadsgästen har gästens färg (${farg2(handl)}, ${farg2(torg)}; gult ${fargPa('gast')})`, sidaAv(s2, handl).id === 'gast' && sidaAv(s2, torg).id === 'gast' && farg2(handl) === 'senap 3' && farg2(torg) === 'senap 3'],
+      [`varje gäst kan ha ett namn på kartan, också rövaren innan byn sett gänget (handlaren ${medNamn.has(handl.id)}, företagets gäst ${medNamn.has(kund.id)}, rövaren ${medNamn.has(rov.id)})`, medNamn.has(handl.id) && medNamn.has(kund.id) && medNamn.has(rov.id) && gang.sedd === undefined],
+      [`handlaren och företagets gäst har gästens färg (${farg2(handl)}, ${farg2(kund)}; gult ${fargPa('gast')})`, sidaAv(s2, handl).id === 'gast' && sidaAv(s2, kund).id === 'gast' && farg2(handl) === 'senap 3' && farg2(kund) === 'senap 3'],
       [`rövaren har anfallarens färg innan byn sett gänget (${farg2(rov)}, ${sidaAv(s2, rov).id})`, sidaAv(s2, rov).id === 'anfallare' && farg2(rov) === 'rost 3'],
       [`bybon har benvitt (${farg2(bybo2)}, ${sidaAv(s2, bybo2).id})`, sidaAv(s2, bybo2).id === 'bybo' && farg2(bybo2) === 'ben 3'],
       [`en bybo och en gäst som skulle täcka varandra visar byborns namn (${[...krock].map(id => SIM.byId(s2, id)?.name).join(', ')})`, krock.size === 1 && krock.has(bybo2.id)],

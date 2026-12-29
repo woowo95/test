@@ -210,6 +210,7 @@ type R = import('./radtal').VarldRad;
 export const prisKrok = {
   pris: (_s: State, _r: R, _slag: string) => 1, andras: (_s: State, _r: R, _slag: string, _varde: number, _upp: 1 | -1) => {},
   satt: (_s: State, _r: R, _slag: string, _v: number) => {},
+  nytta: (_s: State, _r: R | undefined, _k: string): import('./byte').StyckVarde => ({ id: '', per: 1, en: () => 1 }), // vad en sak är värd för byn (radNytta)
   radPris: (_s: State, _nr: number, _sl: string) => 1, // priset på en sak, eller en grupp ("grupp:mat"), i byn med numret nr (prisminnet, minne.ts)
   grupp: (_k: string): string | undefined => undefined, gruppNamn: (_id: string) => '',
 };

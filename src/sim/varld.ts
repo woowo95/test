@@ -488,7 +488,35 @@ export const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     const f = s.vackFore?.rad;
     if (f) { tal(s.vackFore!.tek ?? [], f.tal); if (f.varor) skalaVaror(f.varor); }
   }],
+  [108, 'marknaden är borttagen ur spelet tills den byggs om (steg 16.3.634): den öppna marknaden och allt som pekar på en rad som inte finns mer tas bort, och gästerna som kom för den går hem som andra som handlat i byn', s => {
+    const g0 = s as State & { marknad?: unknown; marknadGaster?: unknown };
+    delete g0.marknad; delete g0.marknadGaster;
+    for (const p of s.people) {
+      const g = p.gast as (Omit<NonNullable<Person['gast']>, 'sort'> & { sort: string; fri?: unknown }) | undefined;
+      if (g?.sort !== 'torg') continue;
+      g.sort = 'kund'; g.fas = 'gar'; g.rang ??= 'vanlig';
+      for (const k of ['fri', 'gor', 'till', 'path', 'pk'] as const) delete g[k];
+      p.task = undefined;
+    }
+    for (const k of s.klaner ?? []) for (const q of k.personer) if (q.roll === 'torg') q.roll = 'kund';
+    for (const r of s.varld?.rader ?? []) for (const q of r.syn?.personer ?? []) if (q.roll === 'torg') q.roll = 'kund';
+    for (const p of s.people) for (const a of MARKNAD_BORTA.act) delete (p.habit as Record<string, unknown> | undefined)?.[a];
+    if (s.notiser) s.notiser.lista = s.notiser.lista.filter(n => n.id !== 'marknad');
+    for (const r of s.runstenar ?? []) if ((r.motiv as string | undefined) === 'marknad') delete r.motiv; // stenen och dess text står kvar
+    utanPekare(s, MARKNAD_BORTA, new Set());
+  }],
 ];
+// raderna marknaden hade i registren, efter fältet som pekar på dem: uppgifterna (act), intrycken (k), bevisen (h) och bildernas motiv
+const MARKNAD_BORTA: Record<string, readonly string[]> = { act: ['marknad', 'gastMarknad', 'gastSamtal', 'gastPromenad', 'gastVila', 'gastTitta'], k: ['marknadsvard'], h: ['marknad'], motiv: ['marknad'] };
+// tar bort allt i det sparade som pekar på en rad som inte finns mer: posten i en lista, eller fältet den står i
+function utanPekare(o: object, borta: Record<string, readonly string[]>, sett: Set<object>) {
+  if (sett.has(o) || ArrayBuffer.isView(o)) return;
+  sett.add(o);
+  const bort = (v: unknown) => typeof v === 'string' ? borta.k.includes(v) : !!v && typeof v === 'object' && Object.keys(borta).some(f => borta[f].includes((v as Record<string, unknown>)[f] as string));
+  if (Array.isArray(o)) { for (let i = o.length - 1; i >= 0; i--) if (bort(o[i])) o.splice(i, 1); else if (o[i] && typeof o[i] === 'object') utanPekare(o[i] as object, borta, sett); return; }
+  const r = o as Record<string, unknown>;
+  for (const k of Object.keys(r)) if (borta.k.includes(k) || bort(r[k])) delete r[k]; else if (r[k] && typeof r[k] === 'object') utanPekare(r[k] as object, borta, sett);
+}
 const SVAMP_ORD = (t: string) => t.replace(/flugsvamp/g, 'giftsvamp').replace(/Flugsvamp/g, 'Giftsvamp');
 // ordet byts i alla nycklar och texter i det sparade; finns den nya nyckeln redan läggs talen ihop
 function bytOrd(o: object, sett: Set<object>) {

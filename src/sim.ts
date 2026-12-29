@@ -204,11 +204,8 @@ export * from './sim/affar';
 export * from './sim/konkurrens';
 export * from './sim/foretagsrykte';
 export * from './sim/foretagsgast';
-export * from './sim/marknadsgast';
 export * from './sim/verksamheter';
 export * from './sim/stangning';
-export * from './sim/marknad';
-export { harOver } from './sim/utlysa'; // marknad.ts har en egen harOver (steg 15.1.173), som scenarierna läser därifrån
 export * from './sim/kopbuffert';
 export * from './sim/mattimme';
 export * from './sim/varde';

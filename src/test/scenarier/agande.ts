@@ -258,10 +258,10 @@ SCENARIER.byte = {
     }
     // när på dygnet kvällens byten blir av: i en vanlig by är de få, och vem som har något över beror på dagens arbete. Därför får folk i sex
     // vanliga byar varje timme, dag som natt, samma skäl att byta: varannan har mat över och lite trä, varannan tvärtom. Bara när de talar med
-    // varandra avgör då. Det handlaren och marknadens gäster byter räknas inte
+    // varandra avgör då. Det handlaren byter räknas inte
     let natt = 0, dag = 0, ljusa = 0, morka = 0; // ljusa, morka: steg i dagsljus och i mörker
     for (const seed of [1, 42, 2, 3, 4, 5]) {
-      const v = createState(seed, START), kv = () => v.stat?.kvallsbyten ?? 0, gast = () => (v.stat?.byte_handel ?? 0) + (v.stat?.byte_marknad ?? 0);
+      const v = createState(seed, START), kv = () => v.stat?.kvallsbyten ?? 0, gast = () => v.stat?.byte_handel ?? 0;
       for (let i = 0; i < 2 * STEG_DYGN; i++) {
         if (i % STEG_TIM === 0) {
           tomtForrad(v); addTo(v, 'bar', 20);

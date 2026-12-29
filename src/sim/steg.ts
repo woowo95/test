@@ -127,8 +127,6 @@ import { lonOmtanke, lonRegister } from './lon';
 import { lonDygn, lonRakna } from './dagsarbete';
 import { foretagDygn, foretagTimme, varuprisKrok } from './foretag';
 import { foretagMarknad } from './stangning';
-import { marknadDygn, marknadKlar } from './marknad';
-import { marknadsgasterKommer, marknadsgastSteg } from './marknadsgast';
 import { bytHosKlar, samlaTimme } from './kopbuffert';
 import { matTimme, turernaSlut, turTid } from './mattimme';
 import { finishOdla, froFynd, startOdla, stepOdling, vattnaSteg, workOdla } from './odling';
@@ -427,7 +425,6 @@ KLAR.klippa = (s, p, t) => { klippKlar(s, p, t.ref); wearUsed(s, p, 1); }; // ul
 KLAR.tatuera = (s, p, t) => tatKlar(s, p, t.ref);
 KLAR.farga = fargaKlar; // färgbadet (farg.ts, steg 13.3.2)
 MEDAN.bytHos = (s, p, t) => { if (!t.bytt) { t.bytt = true; iHelaForradet(() => bytHosKlar(s, p, t)); } }; // köpet hos grannen (kopbuffert.ts, steg 14.1.15) prövas när man kommit fram (steg 15.1.20)
-KLAR.marknad = marknadKlar; // marknaden (marknad.ts, steg 14.1.14)
 KLAR.stallaFram = stallaKlar; KLAR.koaDisk = koaKlar; KLAR.betjana = betjanaKlar; // kassan (kassa.ts, steg 14.1.6)
 KLAR.stada = stadaKlar; // städningen (stada.ts, steg 14.1.2)
 KLAR.pryda = prydaKlar; // prydnaderna på huset (prydnad.ts, steg 16.3.20)
@@ -600,7 +597,6 @@ export const TAKTER: Takt[] = [
   { namn: 'rövarna', sek: 0, fn: (s, dt, c) => rovarSteg(s, dt, c.events) }, // rövarflocken (rovare.ts, steg 4.4.5)
   { namn: 'främlingen', sek: 0, fn: (s, dt, c) => framlingSteg(s, dt, c.events) }, // som kommer gående (liv.ts, steg 9.2.115)
   { namn: 'företagens gäster', sek: 0, fn: (s, dt, c) => foretagsgastSteg(s, dt, c.events) }, // går, köper och går hem (foretagsgast.ts, steg 14.1.11)
-  { namn: 'marknadens gäster', sek: 0, fn: (s, dt, c) => marknadsgastSteg(s, dt, c.events) }, // grannbyarnas folk på marknaden (marknadsgast.ts, steg 15.2.15)
   { namn: 'besökarna', sek: 0, fn: (s, dt) => besokSteg(s, dt) }, // huvudbyns resenärer i en väckt by (vacktgast.ts, steg 11.13.10)
   { namn: 'tornadon', sek: 0, fn: s => tornadoSteg(s, { rovarTornado, handlarTornado, handlarPlats, vargTornado }) }, // drar fram (tornado.ts, steg 3.8.4), och rövarna och handlaren (steg 6.4.12) och vargarna (steg 16.3.194) drabbas
   { namn: 'blixten', sek: 3600, fn: s => blixtTimme(s) }, // blixten nära byn (brand.ts, steg 12.1.107)
@@ -680,9 +676,7 @@ export const TAKTER: Takt[] = [
   { namn: 'budgeten', sek: 86400, kl: SKATT.timme, fn: s => { if (s.budget) budgetDygn(s); lonDygn(s); } }, // budgeten delar byns förråd, efter skatten (budget.ts, steg 10.5.7)
   { namn: 'kassan', sek: 30, fn: s => { if (s.foretag?.length) kassaTakt(s); } }, // den som kan betjäna kallas till disken (kassa.ts, steg 14.1.6)
   { namn: 'företagen', sek: 3600, fn: s => { foretagTimme(s); foretagMarknad(s); } }, // företagens hus och ägare (foretag.ts, steg 14.1.5)
-  { namn: 'marknaden', sek: 86400, kl: 19, fn: s => { marknadDygn(s); } }, // är det värt att mötas på torget i morgon? (marknad.ts, steg 14.1.14)
   { namn: 'företagens gäster kommer', sek: 3600, fn: (s, dt) => foretagsgasterKommer(s, dt) }, // steg 14.1.11
-  { namn: 'marknadens gäster kommer', sek: 60, fn: s => marknadsgasterKommer(s) }, // varje grannby när dess tid att ge sig av kommit (steg 15.2.15, 16.1.164)
   { namn: 'företagens dygn', sek: 86400, kl: SKATT.timme + 1, fn: s => { foretagDygn(s); } }, // nya företag, efter skatten och lönerna
   { namn: 'rädslan', sek: 86400, kl: STR.timme, fn: (s, dt) => { raddDygn(s, dt); } }, // rädslan för handlingar bleknar och berättas vidare, också i en by utan ledare (radsla.ts, steg 12.1.60 och 12.1.84)
   { namn: 'gravDygn', sek: 86400, fas: 0.37, fn: s => { gravDygn(s); } }, // gravarna som vuxit igen helt (steg 10.4.8)

@@ -111,15 +111,6 @@ export const GASTER: Record<GastSort, GastDef> = {
     gor: (_s, p) => p.gast!.fas === 'pratar' ? 'Pratar med ledaren' : p.gast!.fas === 'gar' ? 'Går vidare' : undefined,
     rader: (_s, p) => p.gast!.tek ? [{ namn: 'Kan', varde: esc(TEK[p.gast!.tek]?.namn ?? p.gast!.tek), title: 'Det främlingen kan som ingen i byn kan' }] : [],
   },
-  // grannbyarnas folk på marknaden (steg 15.2.15, marknadsgast.ts)
-  torg: {
-    rader: (_s, p) => {
-      const g = p.gast!, hela = (v: Record<string, number> | undefined) => Object.entries(v ?? {}).filter(([q, n]) => n >= 1 && !arPengar(q)), med = hela(g.varor), kop = hela(g.kop);
-      return [silverRad((g.varor?.silver ?? 0) + (g.kop?.silver ?? 0)),
-        ...med.length ? [{ namn: 'Har med sig', varde: varorna(med), title: 'Det gästen har med sig att byta bort' }] : [],
-        ...kop.length ? [{ namn: 'Fått', varde: varorna(kop), title: 'Det gästen bytt till sig och bär hem' }] : []];
-    },
-  },
   // företagens gäster (steg 14.1.11, foretagsgast.ts)
   kund: {
     sort: (_s, p) => RANG[p.gast!.rang ?? 'vanlig'].namn,

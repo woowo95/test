@@ -1641,7 +1641,7 @@ SCENARIER.radort = {
 };
 
 SCENARIER.gastort = {
-  text: 'Gästernas platser (steg 11.4.11 och 16.3.245, gastKommer i ort.ts): varje gäst från en by i världen (handlaren och följet, främlingen, sändebudet, marknadsgästen, företagets gäst, rövaren och huvudbyns bybo på besök i en väckt by) har sin hemby som besökt och känner det hens by känner, också när hen kommer igen, så att byn i samtalen hör om platser den inte sett',
+  text: 'Gästernas platser (steg 11.4.11 och 16.3.245, gastKommer i ort.ts): varje gäst från en by i världen (handlaren och följet, främlingen, sändebudet, företagets gäst, rövaren och huvudbyns bybo på besök i en väckt by) har sin hemby som besökt och känner det hens by känner, också när hen kommer igen, så att byn i samtalen hör om platser den inte sett',
   kor: () => {
     const s = SIM.cloneState(testBy(3, x => !x.handlare)), vl = s.varld!; // ingen handlare är där redan
     SIM.skickaHandlare(s);
@@ -1667,11 +1667,9 @@ SCENARIER.gastort = {
       const l = q?.lardomar?.find(x => x.k === 'ort' && x.a === nr), hort = !!l && l.src === g?.id && l.v === SIM.O_KANT;
       return [`${namn}: ${g?.gast?.sort ?? 'kom inte'}, ${vet.length} platser, hembyn ${hemma ? 'besökt' : 'okänd'}, en bybo ${hort ? `hör om hembyn efter ${n} samtal` : 'hör inget om hembyn'}`, hemma && ratt && hort] as [string, boolean];
     };
-    const marknad = (b: SIM.State) => { const c = SIM.bynsMitt(b); return { x: c.x, y: c.y, t: b.now, slut: b.now + SIM.DAY, lust: {}, byten: 0 }; };
     const foretag = (b: SIM.State) => ({ id: 1, namn: 'Krogen', ag: SIM.living(b)[0]!.id }) as unknown as SIM.Foretag;
     const sorter = [
       sort('sändebudet', (b, k) => SIM.sandebud(b, k.rad!, 'besked')),
-      sort('marknadsgästen', (b, k) => SIM.nyMarknadsgast(b, k, marknad(b))),
       sort('företagets gäst', (b, k) => SIM.nyForetagsgast(b, foretag(b), k, 'vanlig')),
       sort('karavanens följe', (b, k) => {
         handlarenKommer(b, k.rad!, { varor: [], silver: 0, sort: 'vagn', djur: 'oxe', vagnar: 1, folk: 3 });
@@ -5306,8 +5304,7 @@ SCENARIER.vackning = {
       return storstaRad({ t0, folk: 16, niva: 2, saker: 2000, mat: 400 });
     };
     // den genast väckta byn: alla byggstegen på en gång vid samma tid som skedena startar byn, i samma värld. Världen ändras medan
-    // sällskapet går (handelsfärderna och gåvorna i världens krönika, steg 15.2.5, och gästerna från grannbyarna till marknaden,
-    // steg 15.2.15), så huvudbyn och världen går som i det levande läget nedan, och raden fryses vid samma tid
+    // sällskapet går (handelsfärderna och gåvorna i världens krönika, steg 15.2.5), så huvudbyn och världen går som i det levande läget nedan, och raden fryses vid samma tid
     const a = nyVarld(), start = t0 + SIM.DAY - SIM.VACKT.inkorning * SIM.HOUR;
     const ba = SIM.borjaVacka(a.s, a.r.nr, start, 0)!;
     ba.vackHall = 1; a.r.tal.folk = 3; sattSaker(a.r, 10);

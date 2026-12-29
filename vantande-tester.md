@@ -313,11 +313,11 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 ## Steg 16.3.618 Den som köper mat till sig själv köper mat hen äter (ändrar byarna)
 
-- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt: köpen i affären, av grannen, på marknaden och av handlaren, och bytena, värderar maten hen inte äter som överflöd, och hen köper mat också när hen bara har sådan. Hur mycket en grannby vinner på marknaden räknar inte heller med den. Inget sparat fält ändras.
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt: köpen i affären, av grannen och av handlaren, och bytena, värderar maten hen inte äter som överflöd, och hen köper mat också när hen bara har sådan. Inget sparat fält ändras.
 
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
-- Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.
+- Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen och matcherna börjar och slutar upp till en minut tidigare.
 - Provet `kalender` är rött på r163-motor ihop med r163-hop2 (2f389465) av hur det mäter precis kl. 07.00.00. Ett förslag och utskrifterna till provgranskaren ligger i `granskning/provunderlag/kalender-kloka/`. Provet är inte ändrat.
 - Provet `kloka` föll i 1 av 6 byar på 9e83231b och i 2 av 6 på 54265861. Det ser ut som slump. Utskrifterna ligger i samma mapp.
 

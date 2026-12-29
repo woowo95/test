@@ -330,6 +330,7 @@ export function radTar(r: VarldRad, k: string, n: number) {
 
 // klaner.ts frågar priserna genom sina krokar (minne.ts och handel.ts laddas före den här filen)
 prisKrok.pris = (s, r, slag) => radPaslag(s, r, slag);
+prisKrok.nytta = (s, r, k) => radNytta(s, r, k);
 prisKrok.andras = (s, r, slag, varde, upp) => radPrisAndras(s, r, slag, varde, upp);
 prisKrok.satt = (s, r, slag, v) => sattRadPris(s, r, slag, v);
 prisKrok.radPris = (s, nr, sl) => { const r = radNr(s.varld ?? {}, nr); return !r ? 1 : sl.startsWith(GRUPP) ? radGruppPaslag(s, r, sl.slice(GRUPP.length) as VarugruppId) : radPaslag(s, r, sl); };

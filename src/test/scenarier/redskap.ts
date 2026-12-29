@@ -175,7 +175,6 @@ SCENARIER.fiskespjut = {
 
 SCENARIER.redskap = {
   lang: true,
-  env: { BALANS: 'marknadsgast.antal=0' }, // utan grannbyarnas marknadsgäster, som annars köper redskapen byn inte använt än (provet gäller redskapen, inte handeln)
   text: 'Rep tvinnas av hö vid elden. Flintspjut (gren, flinta, rep) håller längre än träspjut och används till fiske och jakt. Metspö (gren, rep, ben) med mask ger mest fisk',
   kor: () => {
     const s = createState(4, START);

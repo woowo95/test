@@ -358,7 +358,6 @@ const DEF = {
   handla: { namn: 'Handlar med handlaren', yrke: 'Handlare', egenTid: true, nara: true, slag: 'prata', skiva: 'handel', stilla: true }, // byns handel vid handlarens filt (steg 4.4.1.3, handel.ts): task.ref är handlarens id. Inte social: den som handlar pratar bara med handlaren (steg 4.5.7.5)
   koa: { namn: 'Står i kö till handlaren', nara: true, slag: 'prata', skiva: 'handel', social: true, skamfri: true, stilla: true }, // den som skäms får handla (steg 13.8.10) // kön till handlaren (steg 4.5.7.5, handel.ts): de som väntar får prata med varandra
   bytHos: { namn: 'Byter hos en granne', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true, dygn: true, fardighet: 'handel', foljer: { fas: 'go' }, framme: true }, // kopbuffert.ts, steg 14.1.15
-  marknad: { namn: 'Handlar på marknaden', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true, dygn: true, fardighet: 'handel' }, // marknad.ts, steg 14.1.14
   koaDisk: { namn: 'Väntar vid disken', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true }, // kunden (kassa.ts, steg 14.1.6): task.ref är företaget
   stallaFram: { rorelse: 'plocka', namn: 'Ställer fram varor', slag: 'hantverk', skiva: 'handel', verb: 'ställer fram varor', fardighet: 'handel', kunna: 0.2 }, // till varubordet (affar.ts, steg 14.1.8)
   betjana: { namn: 'Betjänar', yrke: 'Värd', nara: true, slag: 'prata', skiva: 'handel', verb: 'betjänar', fardighet: 'handel', kunna: 0.2, stilla: true, framme: true }, // vid disken (kassa.ts, steg 14.1.6)
@@ -486,19 +485,13 @@ const DEF = {
   bjornjakt: { vaksam: true, motFara: true, namn: 'Jagar björn', slag: 'jaga', ger: 'bjorn', tungt: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 6.6.6 (bjorn.ts): en stor grupp med spjut, och den fällda björnen styckas och bärs hem
   vargjakt: { vaksam: true, motFara: true, namn: 'Jagar varg', yrke: 'Vargjägare', egenTid: true, slag: 'jaga', ger: 'varg', tungt: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 3.7.1 (varg.ts): ledaren samlar jägare, och den fällda vargen bärs hem
   // gästernas egna handlingar (steg 9.2.113, gastvardag.ts): sorten är kravet
-  gastKommer: { namn: 'Går till byn', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'besok', 'kund', 'torg'] as const },
+  gastKommer: { namn: 'Går till byn', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'besok', 'kund'] as const },
   gastLager: { namn: 'Sitter i lägret', tecken: '🔥', stilla: true, gast: ['folje'] as const }, // karavanens följe utanför byn (steg 11.11.6, handel.ts)
-  gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund', 'torg', 'sandebud'] as const },
+  gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund', 'sandebud'] as const },
   gastHandla: { namn: 'Handlar vid filten', slag: 'prata', skiva: 'handel', stilla: true, gast: ['handlare'] as const },
-  gastMarknad: { namn: 'Handlar på marknaden', slag: 'prata', skiva: 'handel', stilla: true, gast: ['torg'] as const }, // grannbyns folk på marknaden (steg 15.2.15, marknadsgast.ts)
-  // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
-  gastSamtal: { namn: 'Samtalar', tecken: '💬', slag: 'prata', gast: ['torg'] as const },
-  gastPromenad: { namn: 'Går omkring i byn', tecken: '🚶', gast: ['torg'] as const },
-  gastVila: { namn: 'Vilar', sitta: true, liggAnnars: true, tecken: '🪑', ikon: 'zzz', gast: ['torg'] as const },
-  gastTitta: { namn: 'Ser på', tecken: '👁', gast: ['torg'] as const },
   plundra: { namn: 'Plundrar byn', tecken: '💰', gast: ['rovare'] as const },
   gastFly: { namn: 'Flyr från byn', tecken: '🏃', gast: ['rovare', 'framling'] as const },
-  gaHem: { namn: 'Går hem', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'fange', 'besok', 'kund', 'torg'] as const },
+  gaHem: { namn: 'Går hem', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'fange', 'besok', 'kund'] as const },
   fangeVantar: { namn: 'Har gett upp', tecken: '🏳️', ikon: 'fangelse', stilla: true, gast: ['fange'] as const }, // steg 11.12.6 (rovare.ts): väntar på hur striden slutar
   skrika: { namn: 'Skriker och gråter', tecken: '😭', ikon: 'utb1', dygn: true, stilla: true }, // barnens (steg 3.2.4)
 } satisfies Record<string, ActDef>;

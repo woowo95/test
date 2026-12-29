@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack, sattSaker, valjIProvet } from './hjalp';
+import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack, sattSaker, valjIProvet } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -695,35 +695,6 @@ SCENARIER.resahalsa = {
     return [
       [`på vägen svälter den som saknar både mat och vatten (${vagen}), som i byn (halsaLage)`, vagen === 'svalt'],
       [`prognosen tappar lika mycket per timme (${perTim.toFixed(3)}) som resenärerna på vägen (${vagenPerTim.toFixed(3)})`, torr >= 0 && Math.abs(perTim - vagenPerTim) < 1e-6],
-    ];
-  },
-};
-
-SCENARIER.grannmarknadlust = {
-  text: 'Steg 16.1.63: det byborna vinner på grannbyarnas gäster räknas som ett byte som går att göra (gastVinst i marknadsgast.ts): det som delas ut till en bybo tas ur en kopia av packningen, och det byborna har över köps bara så långt gästens silver och varor räcker. En by där åtta saknar mat och grannbyns gäst har en fisk räknar vinsten för en fisk, inte åtta; en by utan något att byta med grannen kallar inte till marknad, och en by med mycket att byta gör det',
-  kor: () => {
-    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5))); s.marknad = undefined; klockan(s, 20);
-    const ks = SIM.klanerOf(s), nara = ks.filter(k => SIM.kantMot(s, k.id) && k.rad !== undefined).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0]!;
-    const r = s.varld!.rader!.find(q => q.nr === nara.rad)!, timme = Math.floor(s.now / SIM.HOUR);
-    const folk = SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen).slice(0, 8);
-    const sakna = (q: SIM.Person[], k: string[]) => { for (const p of SIM.living(s)) if (!p.gast) p.bruk = { t: timme, k: q.includes(p) ? k.map(x => [0, x] as [number, string]) : [] }; };
-    // åtta saknar mat, och gästen har en fisk
-    sakna(folk, ['mat']);
-    const en = SIM.gastVinst(s, r, folk, new Map(), { fisk: 1 }), enFisk = SIM.slagVarde('mat') * (SIM.DELA.saknar - SIM.DELA.over) / 2;
-    // marknaden: grannbyn är vänlig. Utan något att byta (ingen saknar något, ingen har något över som grannbyn vill ha, och
-    // grannbyn har inget att packa och inget silver) kallar ingen; med mycket att byta (alla saknar det grannbyn har) kallar någon
-    for (const k of ks) k.inst = k === nara ? 60 : SIM.KLAN.handelMin - 1;
-    const kalla = () => { s.marknad = undefined; SIM.marknadDygn(s); return !!s.marknad; };
-    const silver0 = r.tal.silver, varor0 = structuredClone(SIM.radVaror(r)), mat0 = r.tal.mat;
-    sakna([], []); r.tal.silver = 0; for (const g in SIM.radVaror(r)) SIM.radVaror(r)[g] = 0; r.tal.mat = 0;
-    const utan = kalla(), lustUtan = [...SIM.handelslust(s).values()].reduce((a, b) => a + b, 0);
-    r.tal.silver = silver0 + 500; Object.assign(SIM.radVaror(r), varor0); for (const g in varor0) SIM.radVaror(r)[g] = (varor0[g] ?? 0) * 5; r.tal.mat = mat0 + 500;
-    sakna(SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), ['mat', 'ved', 'grenar', 'skinn', 'torrfisk']);
-    const med = kalla(), lustMed = [...SIM.handelslust(s).values()].reduce((a, b) => a + b, 0);
-    return [
-      [`åtta saknar mat och gästen har en fisk: vinsten är en fisks (${en.gast.toFixed(2)} mot ${enFisk.toFixed(2)}), inte åtta`, Math.abs(en.gast - enFisk) < 1e-6],
-      [`en by utan något att byta med grannen kallar inte till marknad (${utan}, lusten ${lustUtan.toFixed(1)})`, !utan],
-      [`en by med mycket att byta gör det (${med}, lusten ${lustMed.toFixed(1)})`, med],
     ];
   },
 };
@@ -2105,87 +2076,6 @@ SCENARIER.hagdjur = {
       [`fåren står i hagen hela tiden (${utanfor} gånger utanför)`, utanfor === 0],
       [`på natten står de still (${nattRor} rörelser)`, nattRor === 0],
       [`betet går åt lika fort som när djuren hoppade (${atA.toFixed(2)} mot ${atB.toFixed(2)}, inom en tiondel)`, atB > 0 && Math.abs(atA - atB) <= atB * 0.1],
-    ];
-  },
-};
-
-SCENARIER.marknadvantan = {
-  lang: true,
-  text: 'Steg 16.1.164: gästerna från grannbyarna ger sig av så att de är framme ungefär när marknaden öppnar. Med en grannby på 60 rutors avstånd skapas gästerna vid kanten så sent att de är framme högst MGAST.vantMin plus två minuter innan marknaden öppnar, ingen står still med fas kommer, och den som är framme för tidigt väntar (fas vantar) och börjar byta när marknaden öppnar',
-  kor: () => {
-    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
-    s.marknad = undefined; klockan(s, 7);
-    const folk = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.hjalper), ks = SIM.klanerOf(s);
-    const nara = ks.filter(k => SIM.kantMot(s, k.id)).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0];
-    if (!nara) return [['en grannby med en väg från kanten', false]];
-    nara.inst = Math.max(nara.inst, 40);
-    const gaster = SIM.marknadKrok.gaster(s, folk, new Map());
-    // marknaden 60 rutor från kanten mot grannbyn, på väg mot byns mitt
-    const ut = SIM.kantMot(s, nara.id)!, mitt = SIM.bynsMitt(s), d = Math.hypot(mitt.x - ut.x, mitt.y - ut.y), f = Math.min(1, 60 / d);
-    const plats = SIM.freeNear(s, ut.x + (mitt.x - ut.x) * f, ut.y + (mitt.y - ut.y) * f), t = s.now + 2 * HOUR;
-    s.marknad = { x: plats.x, y: plats.y, t, slut: t + SIM.MARKNAD.timmar * HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { [nara.id]: Math.max(2, gaster[nara.id] ?? 0) } };
-    const avstand = Math.hypot(plats.x - ut.x, plats.y - ut.y);
-    const skapad = new Map<number, { t: number; kant: number }>(), framme = new Map<number, number>(), sist = new Map<number, { x: number; y: number; t: number }>();
-    let stilla = 0, borjade = 0;
-    const vantade = new Set<number>();
-    for (let i = 0; i < 4 * 720; i++) { SIM.step(s, 5); const x = s; // korta slag, så att platsen där gästen skapas syns
-      for (const q of x.people) {
-        const g = q.gast;
-        if (g?.sort !== 'torg' || !SIM.gastLever(q)) continue;
-        if (!skapad.has(q.id)) skapad.set(q.id, { t: x.now, kant: Math.hypot(q.x - ut.x, q.y - ut.y) });
-        if (g.fas === 'kommer') {
-          const l = sist.get(q.id);
-          if (l && l.x === q.x && l.y === q.y) { if (x.now - l.t > 2 * SIM.MIN) stilla++; } else sist.set(q.id, { x: q.x, y: q.y, t: x.now });
-        } else if (!framme.has(q.id)) framme.set(q.id, x.now);
-        if (g.fas === 'vantar') vantade.add(q.id);
-        if (g.fas === 'pratar' && vantade.has(q.id) && x.now >= t) borjade++;
-      }
-    }
-    const tidigast = Math.min(...framme.values()), fore = (t - tidigast) / SIM.MIN, kanten = [...skapad.values()].every(v => v.kant < SIM.GANG.fart * 5 + 1);
-    return [
-      [`gästerna skapas vid kanten (${skapad.size} gäster, ${avstand.toFixed(0)} rutor från marknaden)`, skapad.size >= 1 && kanten],
-      [`den första är framme ${fore.toFixed(1)} minuter innan marknaden öppnar, högst ${SIM.MGAST.vantMin + 2}`, framme.size >= 1 && fore <= SIM.MGAST.vantMin + 2],
-      [`ingen står still med fas kommer (${stilla} slag)`, stilla === 0],
-      [`den som är framme för tidigt väntar (fas vantar, ${vantade.size} gäster) och börjar byta när marknaden öppnar (${borjade > 0 ? 'ja' : 'nej'})`, vantade.size > 0 && borjade > 0],
-    ];
-  },
-};
-
-SCENARIER.marknadsliv = {
-  lang: true,
-  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien minst tre fjärdedelar av tiden, räknat i varje steg',
-  kor: () => {
-    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
-    s.marknad = undefined; klockan(s, 7);
-    const ks = SIM.klanerOf(s), nara = ks.filter(k => SIM.kantMot(s, k.id)).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0];
-    if (!nara) return [['en grannby med en väg från kanten', false]];
-    nara.inst = Math.max(nara.inst, 40);
-    const m = SIM.bynsMitt(s), t = s.now + 2 * HOUR;
-    s.marknad = { x: m.x, y: m.y, t, slut: t + SIM.MARKNAD.timmar * HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { [nara.id]: 4 } };
-    const gjort = new Map<number, Set<string>>(), still = new Map<number, { i: number; t: number }>();
-    let langst = 0, medBybo = 0, inom = 0, prov = 0;
-    for (let i = 0; i < 9 * 720 && (s.marknad && s.now < s.marknad.slut + 10 * SIM.MIN); i++) {
-      SIM.step(s, 5);
-      const oppen = !!SIM.marknadOppen(s);
-      for (const q of s.people) {
-        const g = q.gast;
-        if (g?.sort !== 'torg' || !SIM.gastLever(q) || (g.fas !== 'vantar' && g.fas !== 'pratar')) continue;
-        if (g.fri) (gjort.get(q.id) ?? gjort.set(q.id, new Set()).get(q.id)!).add(g.fri.k);
-        const med = g.fri?.med !== undefined ? s.people.find(x => x.id === g.fri!.med) : undefined;
-        if (med && !med.gast && Math.hypot(med.x - q.x, med.y - q.y) <= SIM.GASTVARD.friNara + 0.5) medBybo++;
-        const ruta = Math.floor(q.y) * SIM.W + Math.floor(q.x), l = still.get(q.id);
-        if (g.sover || q.task?.act === 'gastVila' || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
-        else langst = Math.max(langst, (s.now - l.t) / SIM.MIN);
-        if (oppen) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
-      }
-    }
-    const olika = [...gjort.values()].map(v => v.size);
-    return [
-      [`fyra gäster kom fram (${gjort.size})`, gjort.size >= 4],
-      [`varje gäst gör minst tre olika saker (${[...gjort.values()].map(v => [...v].join('/')).join(', ')})`, olika.length > 0 && olika.every(n => n >= 3)],
-      [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
-      [`ingen står på samma ruta mer än 20 minuter utom när hen sover eller sitter och vilar (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
-      [`medan marknaden är öppen är gästerna inom radien nästan hela tiden (${Math.round(100 * inom / Math.max(1, prov))} %, räknat i varje steg)`, prov > 0 && inom > prov * 0.75],
     ];
   },
 };

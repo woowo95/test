@@ -58,7 +58,7 @@ import { sumOf } from './egendom';
 import { kanterna } from './varg';
 import { bynsGrannar, kantMot } from './grannbyar';
 import { larPris, MINNE, trorPris } from './minne';
-import { KLAN, dodHemma, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
+import { KLAN, dodHemma, gastRad, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
 const gruppAvKrok = (k: string) => prisKrok.grupp(k);
 import { BYREL, klanHandelse } from './byrel';
 import { pabud } from './styre';
@@ -70,7 +70,7 @@ import { affarMed, affarRel, gastRel, gillar, glomIrritation, kravMax, kravRel, 
 import { handelsArg } from './handelsber';
 import { notis } from './notiser';
 import { barSmitta } from './sjukdom';
-import { gastAv, gastGar, hp, nyGast, nyttGastId, gastMatKrok } from './gast';
+import { gastAv, gastGar, hp, loggNamn, nyGast, nyttGastId, gastMatKrok } from './gast';
 import { valkomnaHandlare, valkomnas } from './kyrka';
 import { FORDON, lassAv } from './fordon';
 import { tamArt, type TamArtId } from './tamdjur';
@@ -93,6 +93,7 @@ export const HANDEL = balans('handel', {
   vardeVaror: [25, 45], // grundvärdet av varorna hen har med sig (ungefär arbetstimmar)
   silver: [10, 30], // silvret hen har med sig (används i handeln, steg 4.4.1.3)
   karta: 0.25, // chansen per besök att hen bär en karta över det hens by känner (steg 11.7.5)
+  gastKg: 10, // så mycket en gäst från en grannby kan bära när hen byter med byborna (gastBytPart)
   fylla: 0.7, // packningen fylls till så här stor del av det utrustningen rymmer, så att hen kan köpa något
   handel: [6, 14], // handlarens färdighet i Handel (0–20, steg 4.4.1.4)
   vinst: 0.25, // handlaren värderar sina egna varor så mycket över grundvärdet, och det byn har gott om så mycket under (steg 4.4.1.3)
@@ -455,7 +456,7 @@ export function skickaHandlare(s: State): { ok: boolean; text: string } {
 }
 
 // nästa gång klockan är kl (timmar), efter t
-function nastaKl(t: number, kl: number) { return t + ((kl - hourOf(t) + 24) % 24 || 24) * HOUR; } // precis på klockslaget: nästa dygn (som marknaden i marknad.ts)
+function nastaKl(t: number, kl: number) { return t + ((kl - hourOf(t) + 24) % 24 || 24) * HOUR; } // precis på klockslaget: nästa dygn
 const kvallNu = (t: number) => hourOf(t) >= HANDEL.kvall && hourOf(t) < HANDEL.sentKvall;
 // framme vid filtens plats: på kvällen breds filten ut, annars väntar hen på kvällen (steg 4.5.4.11)
 function framme(s: State, h: Handlare) {
@@ -748,6 +749,24 @@ export function handlarPart(s: State, h: Handlare): Part {
       if (f) f.n += w.n; else h.varor.push({ k: w.k, n: w.n });
     },
     rymmer: () => ledigt(h),
+  };
+}
+// ---------- gästen från en grannby som part i ett byte ----------
+// det gästen bär av varje slag: det hen kom med och det hen fått
+const bar = (g: NonNullable<Person['gast']>) => { const m = new Map<string, number>(); for (const l of [g.varor, g.kop]) for (const k in l) m.set(k, (m.get(k) ?? 0) + l[k]); return m; };
+export function gastBytPart(s: State, p: Person): Part {
+  const g = p.gast!, r = gastRad(s, p);
+  return {
+    id: p.id, namn: loggNamn(p), x: p.x, y: p.y, handel: p.skill.handel ?? 0,
+    varde: k => prisKrok.nytta(s, r, k).en(0), nytta: k => prisKrok.nytta(s, r, k), // hemma är saken värd det byn betalar för den; pengarna sitt grundvärde
+    // allt hen bär: det hen kom med, silvret bland det, och det hen fått (steg 16.3.121). Det hen ger tas ur det hen kom med först
+    over: utom => [...bar(g)].filter(([k, n]) => n >= 1 && !utom.includes(k)).map(([k, n]) => ({ k, n })),
+    lamna: w => { let n = w.n; for (const l of [g.varor, g.kop]) if (l && n > 0) { const d = Math.min(n, l[w.k] ?? 0); l[w.k] = (l[w.k] ?? 0) - d; n -= d; } return w; },
+    ta: w => {
+      if (w.t) s.ting = tingOf(s).filter(t => t !== w.t); // tinget följer med hem
+      const kop = g.kop ??= {}; kop[w.k] = (kop[w.k] ?? 0) + (w.t ? 1 : w.n);
+    },
+    rymmer: () => Math.max(0, HANDEL.gastKg - [...bar(g)].reduce((a, [k, n]) => a + n * viktOf(k), 0)),
   };
 }
 // ---------- byborna vid filten (steg 4.4.1.5) ----------

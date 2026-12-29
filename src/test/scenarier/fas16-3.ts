@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type TS from 'typescript';
 import * as SIM from '../../sim';
-import { BEAT, START, STEG_TIM } from '../kor';
+import { korBy, BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { valVakt } from '../../sim/val';
@@ -41,7 +41,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump, MATARBETE } from './hjalp';
+import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, kundFran, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump, MATARBETE } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -3646,7 +3646,7 @@ SCENARIER.ovrigtbruk = {
 };
 
 SCENARIER.bokkvar = {
-  text: 'Steg 16.3.441: den som äger en bok eller ett blad behåller det så länge någon har nytta av att läsa det (BRUK_SKRIFT i behov.ts, lasVarde i skrift.ts). I en by där ingen kan tekniken i en handbok på nivå 5 har ägaren boken inte över, betalar inte med den, och en gäst på marknaden får den inte. Kan alla tekniken byts den bort till gästen. En ägare som själv kan tekniken behåller den när omtanken om byn är hög eller när partnern har nytta av den, och säljer den när omtanken är nära noll. Av tre skrifter där två är till nytta är bara den tredje över',
+  text: 'Steg 16.3.441: den som äger en bok eller ett blad behåller det så länge någon har nytta av att läsa det (BRUK_SKRIFT i behov.ts, lasVarde i skrift.ts). I en by där ingen kan tekniken i en handbok på nivå 5 har ägaren boken inte över, betalar inte med den, och en gäst från en grannby får den inte. Kan alla tekniken byts den bort till gästen. En ägare som själv kan tekniken behåller den när omtanken om byn är hög eller när partnern har nytta av den, och säljer den när omtanken är nära noll. Av tre skrifter där två är till nytta är bara den tredje över',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10);
     const v = vuxna(s), [p, q] = v as [SIM.Person, SIM.Person], TEK5 = 'mjod', ANNAN = 'garvning';
@@ -3655,14 +3655,22 @@ SCENARIER.bokkvar = {
     const kan = (x: SIM.Person, id: string, ja: boolean) => { x.tek ??= {}; if (ja) x.tek[id] = 1; else delete x.tek[id]; };
     for (const x of v) { for (const k of [...krav(TEK5), ...krav(ANNAN)]) kan(x, k, true); kan(x, TEK5, false); kan(x, ANNAN, false); x.omt = 1; }
     const handbok = (tek: string, c = 1) => { const t = SIM.newTing(s, 'bok', c, p.id); t.delar = [{ slag: 'kunskap', av: { id: -1, namn: 'En skrivare' }, t: s.now, titel: `Om ${tek}`, text: '', tek }]; return t; };
-    // marknadsgästen från en by som betalar bra för böcker, med gott om silver
-    const kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!, c = SIM.bynsMitt(s);
-    const g = SIM.nyMarknadsgast(s, kl, { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 })!;
+    // gästen från en by som betalar bra för böcker, med gott om silver
+    const kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+    const g = kundFran(s, kl)!;
     g.gast!.varor = { silver: 500 }; g.gast!.kop = {};
     const pris = () => { SIM.sattRadPris(s, rad, 'bok', 3); return SIM.radPaslag(s, rad, 'bok'); }, betalar = pris();
     const over = (t: SIM.Ting) => SIM.payable(s, p, []).some(w => w.t === t), timme = () => SIM.brukTimme(s);
+    // ett byte: gästen köper en sak som p har över och hembyn betalar mer än värdet för
+    const byt = () => {
+      for (const w of SIM.payable(s, p, ['silver'])) {
+        if (SIM.radPaslag(s, rad, w.k) <= 1) continue;
+        if (SIM.bytaMed(s, SIM.gastBytPart(s, g), SIM.personPart(s, p), [{ k: w.k, n: 1, ...w.t ? { t: w.t } : {} }], { minst: 1, fara: 0, typ: 'prov', utom: [w.k], delad: true }) > 0) return true;
+      }
+      return false;
+    };
     // p byter med gästen så länge det finns något att byta: såldes tinget t?
-    const saljs = (t: SIM.Ting) => { pris(); for (let i = 0; i < 40 && SIM.tingOf(s).includes(t) && SIM.marknadKrok.byt!(s, p, g); i++) g.gast!.kop = {}; return !SIM.tingOf(s).includes(t); };
+    const saljs = (t: SIM.Ting) => { pris(); for (let i = 0; i < 40 && SIM.tingOf(s).includes(t) && byt(); i++) g.gast!.kop = {}; return !SIM.tingOf(s).includes(t); };
     // ingen kan tekniken
     const bok = handbok(TEK5); timme();
     const alla = { varde: SIM.lasVarde(s, p, bok), behall: SIM.brukAv('bok').behall(s, p, 'bok'), over: over(bok), sald: saljs(bok) };
@@ -6046,7 +6054,7 @@ SCENARIER.lagerhusbyte = {
 };
 
 SCENARIER.silverkassa = {
-  text: 'Steg 16.3.121: handlarens, marknadsgästens och företagsgästens silver ligger bland deras varor i stället för i en egen kassa, så att det som ges, lämnas och tas inte har egna grenar för silvret. En sparad by med silver i den gamla kassan (Handlare.silver och gästens silver) har samma silver bland varorna efter uppgraderingen, och handlaren betalar med det: en bybo säljer en päls och får silvret, som går ur handlarens varor. Silvret väger 0,005 kg per bit, så 100 silver väger under 1 kg',
+  text: 'Steg 16.3.121: handlarens och gästernas silver ligger bland deras varor i stället för i en egen kassa, så att det som ges, lämnas och tas inte har egna grenar för silvret. En sparad by med silver i den gamla kassan (Handlare.silver och gästens silver) har samma silver bland varorna efter uppgraderingen, och handlaren betalar med det: en bybo säljer en päls och får silvret, som går ur handlarens varor. Silvret väger 0,005 kg per bit, så 100 silver väger under 1 kg',
   kor: () => {
     const s = SIM.createState(6, START);
     rikBy(s); tandEld(s); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'grenar', 30); SIM.setAmount(s, 'torrgras', 30); // ingen fara går före handeln
@@ -6054,9 +6062,9 @@ SCENARIER.silverkassa = {
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
     const h0 = s.handlare!, kl = SIM.klanById(s, SIM.hp(s, h0).gast!.klan)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
     h0.bynKlar = true; h0.varor = [{ k: 'rep', n: 2 }]; h0.utr = 'vagn'; h0.vagnar = 1;
-    // en marknadsgäst från samma grannby, med silver ur hembyn
+    // en gäst till företaget från samma grannby, med silver ur hembyn
     rad.tal.silver = 200;
-    const c = SIM.bynsMitt(s), g0 = SIM.nyMarknadsgast(s, kl, { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 })!;
+    const g0 = kundFran(s, kl)!;
     const gSilver = g0.gast?.varor?.silver ?? 0;
     // den sparade byn från versionen före: silvret i den gamla kassan, inget bland varorna
     const json = JSON.parse(JSON.stringify(s)) as SIM.State & { handlare: SIM.Handlare & { silver?: number } };
@@ -6077,7 +6085,7 @@ SCENARIER.silverkassa = {
     const fick = SIM.ownsAmount(t, p, 'silver') - silver0, hKvar = SIM.antalI(h.varor, 'silver'), salde = SIM.ownsAmount(t, p, k) === 0;
     const kg = SIM.kgOf([{ k: 'silver', n: 100 }]);
     return [
-      [`marknadsgästen kom med silvret bland varorna (${gSilver})`, gSilver >= 1],
+      [`gästen kom med silvret bland varorna (${gSilver})`, gSilver >= 1],
       [`efter uppgraderingen har handlaren samma silver bland varorna (${hSilver} av 100) och gästen sitt (${gEfter} av ${gSilver})`, hSilver === 100 && gEfter === gSilver],
       [`ingen gammal kassa finns kvar (Handlare.silver, gästens silver)`, !kvarKassa],
       [`handlaren betalar bybon med silvret bland varorna (bybon sålde ${salde ? 'pälsen' : 'inget'} och fick ${fick} silver, handlaren har ${hKvar} kvar)`, salde && fick >= 1 && hKvar === 100 - fick],
@@ -6635,58 +6643,6 @@ SCENARIER.verkbort = {
       [`serveringen som går bra står kvar (resultat ${resS.toFixed(1)} per dygn), och företaget med den (${kvar}, ${f.namn})`, kvar && f.verk.includes('servering') && resS > 0 && f.salu === undefined],
       [`rummet blir kvar: huset är fortfarande ett näringshus (${fn0} → ${h.fn})`, h.fn === 'naringshus' && f.hus === h.id],
       [`en verksamhet som sålt (${bokAffar.toFixed(1)} kvar i boken) tas bort, och dygnet efter är kunderna mot boken inte negativa (${diff.toFixed(2)})`, bokAffar > 0 && diff >= -1e-9 && !f2.verk.includes('affar') && f2.verk.includes('servering')],
-    ] as [string, boolean][];
-  },
-};
-
-// steg 16.3.304: säljarna på marknaden räknas i köpvalet, med deras pris och gången dit, som affären och grannen
-SCENARIER.marknadkop = {
-  text: 'Steg 16.3.304: kopval räknar också med säljarna på marknaden när den är öppen, med deras pris och gången dit. Med affären dyr och marknaden stängd köper personen i affären; när marknaden öppnar och en säljare där har mat billigare än affären köper hen maten på marknaden, och väl framme byter hen till sig maten. Är affären billigast köper hen i affären också när marknaden är öppen',
-  kor: () => {
-    const { s, p, f, r, vux } = foretagBy(['affar'], 0), W = SIM.W;
-    const rik = vux[0]!, sal = vux.find(q => q !== rik && !SIM.familjOf(s, rik.id).includes(q))!;
-    // ingen har mat utom ägaren; köparen har silver, säljaren mat över
-    for (const q of SIM.living(s)) { q.task = undefined; for (const k of SIM.FOOD) { const n = SIM.ownsAmount(s, q, k); if (n > 0 && q !== p) SIM.use(s, undefined, k, n, true, q.id); } }
-    for (const q of SIM.living(s)) if (q !== p) { const n = SIM.ownsAmount(s, q, 'silver'); if (n > 0) SIM.use(s, undefined, 'silver', n, true, q.id); }
-    SIM.laggIn(s, 'silver', 200, rik.id);
-    const mat = 'notter' in SIM.SAKER ? 'notter' : SIM.FOOD[0];
-    SIM.laggIn(s, mat, 60, p.id); SIM.laggIn(s, mat, 60, sal.id);
-    for (const [a, b] of [[rik, sal], [sal, rik], [rik, p], [p, rik]]) SIM.getRel(s, a, b).op = Math.max(SIM.getRel(s, a, b).op, 0);
-    // affären med mat på varubordet
-    const d0 = r.tiles.find(t => !s.stationer!.some(q => Math.abs(q.x - t % W) < 3 && Math.abs(q.y - Math.floor(t / W)) < 2) && r.tiles.includes(t + 1))!;
-    s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x: d0 % W, y: Math.floor(d0 / W), kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
-    s.stackar!.push({ x: d0 % W, y: Math.floor(d0 / W), k: mat, n: 20, ag: { [p.id]: 20 } } as never);
-    SIM.changed(s); p.task = undefined; SIM.foretagTimme(s);
-    const d = r.tiles[0]; rik.x = d % W + 0.5; rik.y = Math.floor(d / W) + 0.5;
-    p.x = rik.x; p.y = rik.y; p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' } as never; // ägaren är ingen granne att byta med
-    for (const q of SIM.living(s)) if (q !== p && q !== rik && q !== sal) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now, carry: 0, why: '' } as never; // ingen annan granne
-    // säljaren står långt bort, längre än man går till en granne (KOPBUFFERT.langd), där marknaden ska stå
-    const ut = SIM.KOPBUFFERT.langd + 5, vinkel = [...Array(16).keys()].map(i => i * Math.PI / 8).find(a => { const x = rik.x + Math.cos(a) * ut, y = rik.y + Math.sin(a) * ut; return x >= 1 && y >= 1 && x < SIM.W - 1 && y < SIM.H - 1; }) ?? 0;
-    const mx = Math.floor(rik.x + Math.cos(vinkel) * ut), my = Math.floor(rik.y + Math.sin(vinkel) * ut);
-    sal.x = mx + 0.5; sal.y = my + 0.5; sal.task = undefined;
-    s.samlaGer = { mat: { v: 2000, h: 10 } }; // samlandet ger mycket: köpens värde per timme under taket (KOPBUFFERT.mest), så att de går att jämföra
-    const langt = Math.hypot(sal.x - rik.x, sal.y - rik.y);
-    f.pris = { affar: 1.5 }; // affären är dyr
-    const stangd = SIM.kopval(s, rik, 'mat');
-    // marknaden öppnar där säljaren står, och säljaren handlar där
-    s.marknad = { x: mx, y: my, t: s.now - SIM.HOUR, slut: s.now + 4 * SIM.HOUR, lust: {}, byten: 0 };
-    sal.task = { act: 'marknad', phase: 'do', tx: sal.x, ty: sal.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as never;
-    const pa = SIM.paMarknaden(s, s.marknad).includes(sal);
-    const oppen = SIM.kopval(s, rik, 'mat');
-    f.pris = { affar: 0.3 }; // affären billigast
-    const billig = SIM.kopval(s, rik, 'mat');
-    f.pris = { affar: 1.5 };
-    // framme på marknaden: bytet
-    const m0 = SIM.FOOD.reduce((a, k) => a + SIM.ownsAmount(s, rik, k), 0), st0 = s.stat?.kopMarknad ?? 0;
-    rik.x = sal.x + 1; rik.y = sal.y;
-    if (oppen?.k) SIM.iHelaForradet(() => SIM.bytHosKlar(s, rik, { act: 'bytHos', phase: 'do', tx: rik.x, ty: rik.y, until: s.now, carry: 0, why: '', ref: oppen.granne, tool: oppen.k } as never));
-    const m1 = SIM.FOOD.reduce((a, k) => a + SIM.ownsAmount(s, rik, k), 0);
-    return [
-      [`säljaren står längre bort än man går till en granne (${langt.toFixed(0)} rutor mot ${SIM.KOPBUFFERT.langd}) och på marknaden när den är öppen (${pa})`, langt > SIM.KOPBUFFERT.langd && pa],
-      [`marknaden stängd och affären dyr: köpet i affären (${stangd?.kund ? 'affären' : stangd?.granne !== undefined ? 'granne' : 'inget'}, ${stangd?.faktor.toFixed(2)})`, !!stangd?.kund],
-      [`marknaden öppen med mat billigare än affären: köpet på marknaden hos säljaren (${oppen?.marknad ? 'marknaden' : oppen?.kund ? 'affären' : 'inget'}, ${oppen?.faktor.toFixed(2)} mot affärens ${stangd?.faktor.toFixed(2)})`, !!oppen?.marknad && oppen.granne === sal.id && !oppen.kund && oppen.faktor > (stangd?.faktor ?? 0)],
-      [`affären billigast: köpet i affären också när marknaden är öppen (${billig?.kund ? 'affären' : billig?.marknad ? 'marknaden' : 'inget'})`, !!billig?.kund],
-      [`framme på marknaden byter hen till sig maten (${m0} → ${m1}, köp på marknaden ${(s.stat?.kopMarknad ?? 0) - st0})`, m1 > m0 && (s.stat?.kopMarknad ?? 0) > st0],
     ] as [string, boolean][];
   },
 };
@@ -8290,11 +8246,11 @@ SCENARIER.kronikavikt = {
 };
 
 SCENARIER.tidhandel = {
-  text: 'Steg 16.3.334: all handel räknas i skivan Handel i tårtan över personens tid. En person med tid i vart och ett av handelns åtta arbeten får allt i Handel och inget i Umgås, den som bara samtalar får Umgås, och den som gör båda får båda',
+  text: 'Steg 16.3.334: all handel räknas i skivan Handel i tårtan över personens tid. En person med tid i vart och ett av handelns sex arbeten får allt i Handel och inget i Umgås, den som bara samtalar får Umgås, och den som gör båda får båda',
   kor: () => {
     const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
     const p = vuxna(s)[0]!, fore = { selected: ui.selected, del: ui.personDel, tid: ui.personFall['tid'] };
-    const HANDEL: SIM.Act[] = ['handla', 'koa', 'bytHos', 'marknad', 'koaDisk', 'betjana', 'stallaFram', 'gastMarknad'];
+    const HANDEL: SIM.Act[] = ['handla', 'koa', 'bytHos', 'koaDisk', 'betjana', 'stallaFram'];
     // skivorna som panelen visar dem: namnet och procenten i listan bredvid tårtan
     const tarta = (acts: SIM.Act[]) => {
       p.habit = {}; for (const a of acts) SIM.addHabit(p, a, 1, 3);
@@ -8305,7 +8261,7 @@ SCENARIER.tidhandel = {
       ui.selected = p.id; ui.personDel = 'behov'; ui.personFall['tid'] = true;
       const alla = tarta(HANDEL), var_ = HANDEL.map(a => [a, tarta([a])] as const), fel = var_.filter(([, t]) => !bara(t, 'Handel')), filt = tarta(['gastHandla']), prat = tarta(['samtal']), bada = tarta(['handla', 'samtal']);
       return [
-        [`tid i alla åtta arbetena: ${txt(alla)}`, bara(alla, 'Handel')],
+        [`tid i alla sex arbetena: ${txt(alla)}`, bara(alla, 'Handel')],
         [`vart och ett för sig ger bara Handel${fel.length ? ` (fel: ${fel.map(([a, t]) => `${a} ${txt(t)}`).join('; ')})` : ''}`, !fel.length],
         [`handlaren vid sin egen filt handlar också: ${txt(filt)}`, bara(filt, 'Handel')],
         [`den som bara samtalar: ${txt(prat)}`, bara(prat, 'Umgås')],
@@ -8918,7 +8874,7 @@ SCENARIER.varldtid = {
 };
 
 SCENARIER.gasttro = {
-  text: 'Steg 16.3.241: gäster som kommer igen sprider sin hembys tro (Tron kommer utifrån). I en världslig by talar handlaren, marknadsgästen och företagets gäst från en by med tro med byborna, så som de gör i spelet (småpratet vid filten, fritiden på marknaden, sällskapet vid bordet). Första besöket sprider ingen av dem någon tro, hur mycket de än pratar. Samma person som gått hem och kommit igen får någon att börja tro som i hembyn (räknaren tro_gast), och tron finns då i byn. Kommer hen igen från en by utan tro sprids ingen',
+  text: 'Steg 16.3.241: gäster som kommer igen sprider sin hembys tro (Tron kommer utifrån). I en världslig by talar handlaren och företagets gäst från en by med tro med byborna, så som de gör i spelet (småpratet vid filten, sällskapet vid bordet). Första besöket sprider ingen av dem någon tro, hur mycket de än pratar. Samma person som gått hem och kommit igen får någon att börja tro som i hembyn (räknaren tro_gast), och tron finns då i byn. Kommer hen igen från en by utan tro sprids ingen',
   kor: () => {
     const TRON = { namn: 'Provtron', andel: 80, krig: 50 }, GANGER = 6000;
     // byn är världslig: ingen tro finns och ingen är andlig nog att grunda en
@@ -8955,13 +8911,6 @@ SCENARIER.gasttro = {
         throw new Error('handlaren kom inte igen');
       };
       prov('handlaren', s, rad, kommer, () => () => SIM.pratMedHandlare(s, SIM.HANDEL.pratSek), gar, () => s.stat?.handlarPrat ?? 0);
-    }
-    { // marknadsgästen har fritid på marknaden och samtalar
-      const s = SIM.createState(6, START), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
-      klockan(s, 10); const c = SIM.bynsMitt(s), m = { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
-      const kommer = () => { const g = SIM.nyMarknadsgast(s, kl, m)!; kl.folk = kl.personer.length; g.x = m.x; g.y = m.y; g.gast!.fas = 'pratar'; return g; }; // hela grannbyn är känd: samma folk kommer igen
-      const slag = (g: SIM.Person) => (i: number) => { const v = lyss(s), q = v[i % v.length]!; g.gast!.fri = { k: 'samtal', x: q.x, y: q.y, med: q.id, till: s.now + HOUR, fas: 'pratar' }; SIM.gastFritidSteg(s, g, m, true, SIM.GASTVARD.pratSek, s.now); };
-      prov('marknadsgästen', s, rad, kommer, slag, g => { SIM.gastGar(s, g.id, true); kl.folk = kl.personer.length; }, () => s.stat?.gastSamtal ?? 0);
     }
     { // företagets gäst sitter vid bordet och samtalar med dem som är där
       const { s, f, disk } = foretagBy(), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!, o = SIM.koPlats(s, disk);
@@ -9108,12 +9057,12 @@ SCENARIER.gastdod = {
       const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
       const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.BYSORTER[x.sort].ledare && SIM.radLedare(x) && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud))!;
       const k = r.syn!, led = SIM.radLedare(r)!, p = (namn: string, roll: string): SIM.KlanPerson => ({ namn, sex: 'm', roll, fodd: s.now - fodd0 });
-      k.personer = [...k.personer.filter(q => q.namn === led.namn), p('Gästen', 'torg'), p('Hemma', 'jagare'), p('Granne', 'jagare'), p('Moster', 'jagare')];
+      k.personer = [...k.personer.filter(q => q.namn === led.namn), p('Gästen', 'kund'), p('Hemma', 'jagare'), p('Granne', 'jagare'), p('Moster', 'jagare')];
       delete k.doda; r.fasta = [led, { namn: 'Gästen', kon: 'm', fodd: s.now - fodd0, roll: 'mott' }]; r.ledare = 0; r.tal.folk = k.folk = k.personer.length; // också en av radens fasta
       return { s, vl, r, k, led };
     };
     type By = ReturnType<typeof ny>;
-    const marknad = (b: By) => { const c = SIM.bynsMitt(b.s); return SIM.nyMarknadsgast(b.s, b.k, { x: c.x, y: c.y, t: b.s.now, slut: b.s.now + SIM.DAY, lust: {}, byten: 0 }); };
+    const kund = (b: By) => kundFran(b.s, b.k);
     const rovare = (b: By, namn = 'Gästen') => { const z = SIM.zoneOf(b.s)!, f = rovarGang(b.s, 1, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: b.k.id }), p = SIM.gastAv(b.s, f.folk[0]!)!; p.name = namn; p.sex = 'm'; return { f, p }; };
     // kroppen är borta: kommer hen igen bland trettio gäster, och går hen på hembyns färder?
     const sen = (b: By, namn = 'Gästen') => {
@@ -9121,7 +9070,7 @@ SCENARIER.gastdod = {
       let gast = 0, fard = 0;
       for (let i = 0; i < 30; i++) {
         const c = SIM.cloneState(b.s), l = c.varld!, r = SIM.radNr(l, b.r.nr)!; c.gastNr = (c.gastNr ?? 0) + i;
-        const m = marknad({ s: c, vl: l, r, k: r.syn!, led: b.led }); if (m?.name === namn) gast++;
+        const m = kund({ s: c, vl: l, r, k: r.syn!, led: b.led }); if (m?.name === namn) gast++;
         c.people = c.people.filter(p => !p.gast); l.farder = [];
         const f = { id: 990300 + i, fran: r.nr, till: l.huvud!, g: 'mat', n: 0, t0: c.now, t1: c.now + SIM.DAY, anfall: 4 } as SIM.RadFard; SIM.namnFolk(c, l, f, 4); if (f.folk!.includes(namn)) fard++;
       }
@@ -9130,13 +9079,13 @@ SCENARIER.gastdod = {
     const doda = (b: By, namn = 'Gästen') => (b.k.doda ?? []).filter(d => d.namn === namn);
     const borta = (x: ReturnType<typeof sen>) => !x.gast && !x.fard && !x.fast, vis = (x: ReturnType<typeof sen>) => `gäst ${x.gast} av 30, på färd ${x.fard} av 30`;
     // sjukdomen tar gästen medan byn går
-    const a = ny(), ga = marknad(a)!, kom = ga.name === 'Gästen';
+    const a = ny(), ga = kund(a)!, kom = ga.name === 'Gästen';
     SIM.insjukna(a.s, ga, 'lunginflammation'); ga.sjuk!.tecken = a.s.now; ga.sjuk!.grad = 0.9999;
     korTills(a.s, () => ga.died !== undefined, 3600);
     const da = doda(a), ea = sen(a);
     // samma gäst går hem frisk
-    const h = ny(), gh = marknad(h)!; SIM.gastGar(h.s, gh.id, true); const eh = sen(h);
-    const e = ny(), ge = marknad(e)!; SIM.die(e.s, ge, 'brand'); const de = doda(e), ee = sen(e);
+    const h = ny(), gh = kund(h)!; SIM.gastGar(h.s, gh.id, true); const eh = sen(h);
+    const e = ny(), ge = kund(e)!; SIM.die(e.s, ge, 'brand'); const de = doda(e), ee = sen(e);
     // rövaren som en bybo dödar i strid
     const f = ny(), rf = rovare(f), av = vuxna(f.s)[0]!;
     SIM.gastKrok.dod!(f.s, rf.p, av);
@@ -9147,7 +9096,7 @@ SCENARIER.gastdod = {
     const x = ny(), rx = rovare(x); x.s.styre = { ...x.s.styre!, ledare: vuxna(x.s)[0]!.id }; SIM.geUpp(x.s, rx.p); SIM.FANGERADER.dodas.gor(x.s, rx.p);
     const dx = doda(x), ex = sen(x);
     // ledaren dör som gäst
-    const l = ny(), namnL = l.led.namn, gl = marknad(l)!; gl.name = namnL; gl.sex = l.led.kon; SIM.gastDor(l.s, gl, 'av sjukdom'); l.s.now += 1; SIM.varldSteg(l.s);
+    const l = ny(), namnL = l.led.namn, gl = kund(l)!; gl.name = namnL; gl.sex = l.led.kon; SIM.gastDor(l.s, gl, 'av sjukdom'); l.s.now += 1; SIM.varldSteg(l.s);
     const nyL = SIM.radLedare(l.r)?.namn, el = sen(l, namnL);
     return [
       [`${ga.name} kommer som gäst och dör (${ga.cause}), och står ${da.length} gång bland hembyns döda`, kom && ga.cause === 'av sjukdom' && da.length === 1 && da[0]!.av === -1],
@@ -9333,7 +9282,7 @@ SCENARIER.sandebudgava = {
 
 // ---------- gästen som dör i en strid (steg 16.3.244) ----------
 SCENARIER.gaststrid = {
-  text: 'En gäst som dör i en strid på kartan dör som andra gäster (steg 16.3.244, fall i kartstrid.ts och gastDor i gastvardag.ts): sändebudet och marknadsgästen som en bybo dödar i ett slagsmål får var sin kvarleva och en notis, och deras hembyar ser att byn dödat en av dem. Dödar en annan gäst budet ändras inte synen på byn. Handlaren som dör i en strid avslutar besöket. En rövare i en flock ligger kvar som en fallen fiende',
+  text: 'En gäst som dör i en strid på kartan dör som andra gäster (steg 16.3.244, fall i kartstrid.ts och gastDor i gastvardag.ts): sändebudet och företagets gäst som en bybo dödar i ett slagsmål får var sin kvarleva och en notis, och deras hembyar ser att byn dödat en av dem. Dödar en annan gäst budet ändras inte synen på byn. Handlaren som dör i en strid avslutar besöket. En rövare i en flock ligger kvar som en fallen fiende',
   kor: () => {
     const ny = () => {
       const s = SIM.createState(6, START), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
@@ -9353,10 +9302,10 @@ SCENARIER.gaststrid = {
       return { dog: p.died !== undefined, orsak: p.cause, kvar: kvar.map(q => q.k), dar: kvar.every(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)), notiser, syn: SIM.relation(s.varld!, rad.nr, s.varld!.huvud!) };
     };
     const bud = (b: ReturnType<typeof ny>) => SIM.sandebud(b.s, b.rad.nr, 'besked')!;
-    const torg = (b: ReturnType<typeof ny>) => { const c = SIM.bynsMitt(b.s), g = SIM.nyMarknadsgast(b.s, b.kl, { x: c.x, y: c.y, t: b.s.now, slut: b.s.now + SIM.DAY, lust: {}, byten: 0 })!; g.x = c.x; g.y = c.y; g.gast!.fas = 'pratar'; return g; };
+    const kund = (b: ReturnType<typeof ny>) => { const c = SIM.bynsMitt(b.s), g = kundFran(b.s, b.kl)!; g.x = c.x; g.y = c.y; g.gast!.fas = 'pratar'; return g; };
     const a = ny(), ra = doden(a, bud(a), vuxna(a.s)[0]!);
-    const m = ny(), rm = doden(m, torg(m), vuxna(m.s)[0]!);
-    const o = ny(), ro = doden(o, bud(o), torg(o));
+    const m = ny(), rm = doden(m, kund(m), vuxna(m.s)[0]!);
+    const o = ny(), ro = doden(o, bud(o), kund(o));
     const h = ny(); SIM.handlarFram(h.s, h.rad.nr); SIM.handlarVantarTimme(h.s);
     const hand = SIM.hp(h.s, h.s.handlare!), rh = doden(h, hand, vuxna(h.s)[0]!);
     const f = ny(); rovarGang(f.s, 1); const rov = f.s.people.find(p => p.gast?.sort === 'rovare')!, flock = SIM.rovarFlockar(f.s)[0]!, rf = doden(f, rov, vuxna(f.s)[0]!, { typ: 'rovare', egen: true, flock: flock.id });
@@ -9365,7 +9314,7 @@ SCENARIER.gaststrid = {
     return [
       [`sändebudet som en bybo dödar: ${vis(ra)}`, ratt(ra)],
       [`budets hemby ser att byn dödat en av dem (${ra.syn})`, ra.syn === -SIM.BYREL.dodade],
-      [`marknadsgästen som en bybo dödar: ${vis(rm)}`, ratt(rm) && rm.syn === -SIM.BYREL.dodade],
+      [`företagets gäst som en bybo dödar: ${vis(rm)}`, ratt(rm) && rm.syn === -SIM.BYREL.dodade],
       [`sändebudet som en annan gäst dödar: ${vis(ro)}`, ratt(ro) && ro.syn === 0],
       [`handlaren: ${vis(rh)}, besöket ${h.s.handlare ? 'pågår' : 'är slut'}`, ratt(rh) && h.s.handlare === undefined && rh.syn === -SIM.BYREL.dodade],
       [`rövaren i en flock: kvarlevor ${rf.kvar.join(', ')}`, rf.dog && rf.kvar.length === 1 && rf.kvar[0] === 'fiende'],
@@ -9572,7 +9521,7 @@ SCENARIER.kandalder = {
       for (let j = 0; j < N; j++) k.personer.push({ namn: `Hemma${nr++}`, ...mall });
       for (let j = 0; j < N; j++) { // gästen kommer och går hem på samma väg som i spelet
         const namn = `Gast${nr++}`, nyckel = SIM.gastNyckel(k.id, namn);
-        const p = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn, sex: 'k', fodd: SIM.foddNar(s.seed, nyckel, 'gast', r.t), rad: { sort: 'torg', klan: k.id }, x: 1, y: 1, nyckel });
+        const p = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn, sex: 'k', fodd: SIM.foddNar(s.seed, nyckel, 'gast', r.t), rad: { sort: 'kund', klan: k.id }, x: 1, y: 1, nyckel });
         s.people.push(p); SIM.gastGar(s, p.id, true);
       }
       efter(); // byn är som den var: ingen försvinner, och åldrarna finns
@@ -13806,7 +13755,7 @@ SCENARIER.kvallklocka = {
     const visa = (t?: number) => t === undefined ? 'aldrig' : new Date(t).toTimeString().slice(0, 8), i = (t: number | undefined, h: number) => t !== undefined && Math.floor(kl(t)) === h;
     const fall = [['på vintern', prov(2026, 0, 14), 24], ['på sommaren', prov(2026, 6, 15), 24], ['när sommartiden börjat', prov(2026, 2, 29), 23], ['när vintertiden börjat', prov(2026, 9, 25), 25]] as const;
     return [
-      ['raderna för kvällen, skatten, budgeten, företagen, marknaden och kyrkan har kl', ['kvällen före styret', 'styrets kväll', 'hirden', 'rädslan', 'skatten', 'budgeten', 'företagens dygn', 'marknaden', 'kyrkans dygn'].every(n => namn.includes(n))],
+      ['raderna för kvällen, skatten, budgeten, företagen och kyrkan har kl', ['kvällen före styret', 'styrets kväll', 'hirden', 'rädslan', 'skatten', 'budgeten', 'företagens dygn', 'kyrkans dygn'].every(n => namn.includes(n))],
       ...fall.flatMap(([nar, r, tim]): [string, boolean][] => [
         [`${nar} (ett dygn på ${r.timmar} timmar): den väntande frågan avgörs klockan ${SIM.STR.timme} (${visa(r.fraga)})`, r.timmar === tim && i(r.fraga, SIM.STR.timme)],
         [`${nar}: domen faller samma timme (${visa(r.dom)})`, i(r.dom, SIM.STR.timme)],
@@ -14584,7 +14533,7 @@ function gastBild(s: SIM.State) {
   return { ut, slag, till: (om: () => boolean, max: number) => { for (let i = 0; i < max && !om(); i++) slag(); return om(); } };
 }
 SCENARIER.gaststalle = {
-  text: 'Gästerna sitter, ligger och sover i bild som byborna (16.3.394): en kund som köpt mat går till bordet och sitter när hen äter, en kund som köpt en bädd ligger i sängen och en besökare som somnar ligger på marken, båda med Zzz över huvudet. En marknadsgäst som vilar sitter när det finns en sittplats och ligger annars på marken, aldrig stående. Ingen gäst ritas gående när hen står still, och den som går ritas aldrig sittande eller liggande',
+  text: 'Gästerna sitter, ligger och sover i bild som byborna (16.3.394): en kund som köpt mat går till bordet och sitter när hen äter, en kund som köpt en bädd ligger i sängen och en besökare som somnar ligger på marken, båda med Zzz över huvudet. Ingen gäst ritas gående när hen står still, och den som går ritas aldrig sittande eller liggande',
   kor: () => {
     utanWebblasare();
     const ut: [string, boolean][] = [];
@@ -14613,37 +14562,19 @@ SCENARIER.gaststalle = {
     ut.push([`besökaren som somnar ligger och har symbolen för sömn (${vb?.hur}, ${vb?.ikon})`, vb?.hur === 'ligga' && vb.ikon === 'zzz']);
     besok.rest = 1; sovare.rest = 1; bild.till(() => !sovare.gast!.sover && !besok.gast!.sover, 60);
     ut.push([`vakna ligger de inte längre (${vid(besok)?.hur}, ${vid(sovare)?.hur})`, vid(besok)?.hur === 'sta' && !!vid(sovare) && vid(sovare)!.hur !== 'ligga' && vid(besok)?.ikon !== 'zzz']);
-    // marknadsgästen, i en by utan sittplatser och sedan med ett bord bredvid marknaden: platsen kommer ur gästens egen vila (GASTFRITID)
-    const s2 = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length)), k2 = SIM.klanerOf(s2).find(q => q.rad !== undefined)!, VILA = SIM.GASTFRITID.find(q => q.akt === 'gastVila')!;
-    s2.stationer = (s2.stationer ?? []).filter(t => { const d = SIM.stationDef(t.k); return !d?.platser && !d?.sitt; }); SIM.touch(s2);
-    klockan(s2, 12);
-    const mitt = SIM.freeNear(s2, vuxna(s2)[0]!.x + 3, vuxna(s2)[0]!.y + 3), oppen = s2.marknad = { x: mitt.x, y: mitt.y, t: s2.now - HOUR, slut: s2.now + 6 * HOUR, lust: {}, byten: 0 } as SIM.Marknad;
-    const gast = SIM.nyMarknadsgast(s2, k2, oppen)!; gast.x = mitt.x + 6; gast.y = mitt.y; gast.gast!.fas = 'pratar'; gast.rest = 0.5;
-    setByn(s2);
-    const bild2 = gastBild(s2), vila = () => {
-      const q = VILA.val({ s: s2, p: gast, m: oppen, oppen: true, kvar: 1, bybor: 0, med: [] })!;
-      gast.gast!.fri = { k: VILA.id, x: q.x, y: q.y, till: s2.now + 3 * HOUR, fas: 'pratar' }; gast.gast!.path = undefined; gast.gast!.pk = undefined;
-      bild2.till(() => Math.hypot(gast.x - q.x, gast.y - q.y) < 0.01, 60); bild2.slag();
-      return { ...bild2.ut.vid.get(gast.id)!, plats: SIM.sittAt(s2, q.x, q.y) };
-    };
-    const utan = vila(), t = SIM.stationSite(s2, 'bord');
-    ut.push([`marknadsgästen som vilar utan sittplats ligger på marken (${utan.hur}, ${utan.ikon}, sittplats: ${utan.plats})`, utan.hur === 'ligga' && !utan.plats && utan.ikon === 'zzz']);
-    if (t) { s2.stationer.push({ id: s2.nextStation = (s2.nextStation ?? 0) + 1, k: 'bord', x: t.x, y: t.y, rot: t.rot, kvar: 0 } as unknown as SIM.Station); SIM.touch(s2); oppen.x = t.x + 1; oppen.y = t.y + 4; }
-    const med = vila();
-    ut.push([`och med ett bord nära sitter hen på en av stubbarna (${med.hur}, sittplats: ${med.plats})`, !!t && med.plats && med.hur === 'sitta' && med.bord]);
-    const alla = [bild.ut, bild2.ut], fel = alla.flatMap(q => q.fel);
-    ut.push([`ingen gäst ritas gående när hen står still, eller sittande och liggande när hen går (${alla[0]!.bilder + alla[1]!.bilder} bilder, ${alla[0]!.gar + alla[1]!.gar} gående${fel.length ? `; ${fel.length} fel: ${fel.slice(0, 3).join(', ')}` : ''})`, !fel.length && alla.every(q => q.gar > 0)]);
+    const { fel, bilder, gar } = bild.ut;
+    ut.push([`ingen gäst ritas gående när hen står still, eller sittande och liggande när hen går (${bilder} bilder, ${gar} gående${fel.length ? `; ${fel.length} fel: ${fel.slice(0, 3).join(', ')}` : ''})`, !fel.length && gar > 0]);
     // samma regel för alla handlingar man vilar i: fältet på raden, inget namn i bilden
     const kod = (n: string) => readFileSync(new URL(`../../ui/${n}.ts`, import.meta.url), 'utf8'), man = kod('manniskor'), gastKod = man.slice(man.indexOf('function ritaGasterna('), man.indexOf('const utseenden'));
     ut.push(['bilden frågar figurLage för gästerna som för byborna, med gästens uppgift, och ritar symbolen ur markOf', /figurLage\([^\n]*gor: tk\?\.phase === 'do'/.test(gastKod) && /tk = g\.uppgift/.test(gastKod) && /l\.st === 'sitta' \? 'sitta'/.test(gastKod) && /ligga: ligger/.test(gastKod) && /ritaMark\(g\.id, markOf\(g\.p, g\.uppgift\)/.test(man) && /ritaMark\(p\.id, markOf\(p\)/.test(man)]);
-    ut.push(['att man ligger utan sittplats är ett fält i ACTS, för bybon och gästen', !!SIM.ACTS.vila.liggAnnars && !!SIM.ACTS.gastVila.liggAnnars && !/=== 'vila'/.test(kod('stalle'))]);
+    ut.push(['att man ligger utan sittplats är ett fält i ACTS', !!SIM.ACTS.vila.liggAnnars && !/=== 'vila'/.test(kod('stalle'))]);
     return ut;
   },
 };
 
 // Steg 16.3.395: gästens utseende är en funktion (skapad i ui/utseende.ts) för kartan och porträttet, och sortens eget står i GASTSORTER
 SCENARIER.gastutseende = {
-  text: 'Gästens utseende står på gästsortens rad (16.3.395): för varje gästsort är kartfiguren och porträttet samma utseende, med det hen bär. En sort utan eget utseende har personens egna drag, så att två marknadsgäster ser olika ut också när de heter lika, och ett sändebud eller en kund inte ser ut som en handlare. Rövaren ser likadan ut när hen blir fånge, ansiktet i striden läggs ovanpå utan att resten ändras, och ritningen nämner ingen gästsort vid namn',
+  text: 'Gästens utseende står på gästsortens rad (16.3.395): för varje gästsort är kartfiguren och porträttet samma utseende, med det hen bär. En sort utan eget utseende har personens egna drag, så att två kunder ser olika ut också när de heter lika, och ett sändebud eller en kund inte ser ut som en handlare. Rövaren ser likadan ut när hen blir fånge, ansiktet i striden läggs ovanpå utan att resten ändras, och ritningen nämner ingen gästsort vid namn',
   kor: () => {
     utanWebblasare(); glomArv();
     const s = SIM.cloneState(testBy(3)), ut: [string, boolean][] = [], [v] = vuxna(s), SORTER = Object.keys(SIM.GASTSORTER) as SIM.GastSort[];
@@ -14676,10 +14607,10 @@ SCENARIER.gastutseende = {
     ut.push([`för varje gästsort (${SORTER.length}) visar utseendet personens drag och det hen bär${fel.length ? `: ${[...new Set(fel)].slice(0, 5).join(', ')}` : ''}`, !fel.length]);
     const antal = folk.map(({ sort, l }) => ({ sort, n: new Set(l.map(p => ansikte(skapad(s, p)))).size }));
     ut.push([`och gästerna av samma sort är olika personer (${antal.map(q => `${q.sort} ${q.n}`).join(', ')} av ${N})`, antal.every(q => q.n >= N - 2)]);
-    // två marknadsgäster med samma namn, och den som inte är handlare ser inte ut som en
-    const a = ny('torg', 'Tora'), b = ny('torg', 'Tora'), h = ny('handlare', 'Tora'), figur = (p: SIM.Person) => { const F = KARNA.kartFigur(skapad(s, p), 'fram', 'sta', 'hanga', {}); return JSON.stringify(F); };
-    ut.push(['två marknadsgäster ser olika ut, i ansiktet och på kartan, också när de heter lika', ansikte(skapad(s, a)) !== ansikte(skapad(s, b)) && figur(a) !== figur(b)]);
-    const som = (['torg', 'kund', 'sandebud', 'framling', 'folje', 'besok'] as const).filter(sort => ansikte(skapad(s, ny(sort, 'Tora'))) === ansikte(skapad(s, h)));
+    // två kunder med samma namn, och den som inte är handlare ser inte ut som en
+    const a = ny('kund', 'Tora'), b = ny('kund', 'Tora'), h = ny('handlare', 'Tora'), figur = (p: SIM.Person) => { const F = KARNA.kartFigur(skapad(s, p), 'fram', 'sta', 'hanga', {}); return JSON.stringify(F); };
+    ut.push(['två kunder ser olika ut, i ansiktet och på kartan, också när de heter lika', ansikte(skapad(s, a)) !== ansikte(skapad(s, b)) && figur(a) !== figur(b)]);
+    const som = (['kund', 'sandebud', 'framling', 'folje', 'besok'] as const).filter(sort => ansikte(skapad(s, ny(sort, 'Tora'))) === ansikte(skapad(s, h)));
     ut.push([`ingen annan sort får handlarens utseende (${som.join(', ') || 'ingen'})`, !som.length && ansikte(skapad(s, h)) !== ansikte(drag(s, h))]);
     // fången är samma rövare
     const r = ny('rovare', 'Rolf', 'm'), fore = skapad(s, r); r.gast!.sort = 'fange'; const efter = skapad(s, r); r.gast!.sort = 'rovare';
@@ -14701,21 +14632,23 @@ SCENARIER.gastutseende = {
 
 // Steg 16.3.396: vem som pratar är ett svar (pratNu i ui/prat.ts) för bubblan, rutan i hörnet och personsidan, för bybor och gäster
 SCENARIER.gastprat = {
-  text: 'Gästernas samtal syns och går att läsa (16.3.396): en marknadsgäst som samtalar med en bybo ger en händelse och en bubbla hos båda, och rutans text för gästens plats har gästens namn, vad hen gör, samtalets ord och vem hen pratar med. När samtalet är slut är bubblan och orden borta hos båda. Handlaren, rövarna och byborna får sina bubblor på samma sätt, och byn blir densamma med och utan bildens händelser',
+  text: 'Gästernas samtal syns och går att läsa (16.3.396): en gäst till företaget som samtalar med en bybo ger en händelse och en bubbla hos båda, och rutans text för gästens plats har gästens namn, vad hen gör, samtalets ord och vem hen pratar med. När samtalet är slut är bubblan och orden borta hos båda. Handlaren, rövarna och byborna får sina bubblor på samma sätt, och byn blir densamma med och utan bildens händelser',
   kor: () => {
     utanWebblasare();
-    const s = SIM.cloneState(testBy(3, x => !!x.varld?.rader?.length)), ut: [string, boolean][] = [], k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
+    const { s, f, disk } = foretagBy(), ut: [string, boolean][] = [], k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
     klockan(s, 12); setByn(s); setFood(s, 5000);
-    const b0 = vuxna(s)[0]!, mitt = SIM.freeNear(s, b0.x + 3, b0.y + 3), marknad = s.marknad = { x: mitt.x, y: mitt.y, t: s.now - HOUR, slut: s.now + 12 * HOUR, lust: {}, byten: 0 } as SIM.Marknad;
-    const gast = SIM.nyMarknadsgast(s, k, marknad)!; gast.x = mitt.x; gast.y = mitt.y; gast.gast!.fas = 'pratar'; gast.rest = 1;
-    // en helt vanlig stund på marknaden: gästen väljer själv samtalet och med vem (GASTFRITID), och händelserna är slagets
+    // gästen sitter vid bordet, och de vuxna står lediga där
+    const gast = SIM.nyForetagsgast(s, f, k, 'vanlig')!, o = SIM.koPlats(s, disk), till = s.now + 8 * HOUR; gast.x = o.x; gast.y = o.y; gast.rest = 1;
+    Object.assign(gast.gast!, { fas: 'pratar', gor: 'ater', till, vx: gast.x, vy: gast.y }); gast.task = { act: 'maltid', phase: 'do', tx: gast.x, ty: gast.y, until: till, carry: 0, why: '' } as SIM.Task;
+    for (const [i, q] of vuxna(s).slice(0, 6).entries()) { q.x = gast.x + 0.3 + i * 0.05; q.y = gast.y; q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; }
+    // en helt vanlig stund: gästen samtalar i sällskapet vid bordet (gastSallskap), och händelserna är slagets
     const ev: SIM.TalkEvent[] = []; let e: SIM.TalkEvent | undefined, slag = 0, sover = 0;
     const by = (id: number) => s.people.find(p => p.id === id)!;
     for (; slag < 8 * 60 * 60 / SIM.BEAT && !e; slag++) {
       ev.length = 0; gast.social = Math.min(gast.social, 0.2); SIM.step(s, SIM.BEAT, ev); if (gast.gast!.sover) sover++;
       e = ev.find(x => x.a === gast.id && !by(x.b).gast);
     }
-    ut.push([`marknadsgästens samtal med en bybo ger en händelse (${e ? `${gast.name} och ${by(e.b).name}, ${e.kind}` : 'ingen'}, efter ${slag} slag, ${sover} sovande)`, !!e]);
+    ut.push([`gästens samtal med en bybo ger en händelse (${e ? `${gast.name} och ${by(e.b).name}, ${e.kind}` : 'ingen'}, efter ${slag} slag, ${sover} sovande)`, !!e]);
     if (!e) return ut;
     const bybo = by(e.b), nu = performance.now();
     ui.nu = s.now - 1; ut.push(['bubblan väntar tills tiden som visas nått samtalet', !pratNu(gast) || gast.prat!.t <= ui.nu]);
@@ -17749,7 +17682,7 @@ SCENARIER.agarvaror = {
       const lyss = valVakt.lyss, till = () => { for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
       // turerna räknas vid ägarens varje val: en tur kan börja och ta slut mellan två av klockans slag (fem minuter). Affären kan sälja något annat under dygnet
       valVakt.lyss = (b, q, fore) => { lyss?.(b, q, fore); const t = q.task; if (b === s && q === p && t && t !== fore && t.why?.includes('Varorna i affären tar slut') && VAROR.includes(t.hamtar ?? String(t.sok))) turer++; };
-      try { if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ s.marknad = undefined; /* och ingen marknad, där hen kan köpa varan i stället för att hämta den */ kor(s, 0.5, till); } }); } finally { valVakt.lyss = lyss; }
+      try { if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); p.skador = undefined; /* en olycka eller ett slagsmål lägger inte ägaren på sängen: det är arbetet som prövas */ kor(s, 0.5, till); } }); } finally { valVakt.lyss = lyss; }
       return { k: b?.k, varde: b?.varde ?? 0, fler, turer };
     };
     const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 40);
@@ -20303,7 +20236,7 @@ function ringMedVagg(s: SIM.State, oppning?: 'mellan' | 'bort') {
   return { inne: { x: x + 3.95, y: y + 2.5 }, ute: { x: x + 5.05, y: y + 2.5 } };
 }
 SCENARIER.vaggprat = {
-  text: 'Steg 16.3.583: en hel vägg stoppar varje samtal, också marknadsgästens, handlarens och rövarnas (Samtalen och avståndet, fliken Människan). Två står en vägg ifrån varandra: ingen av dem samtalar, och gästen och rövaren som valt att prata väljer om när ingen väg finns. Med en öppning i väggen samtalar de, och ligger öppningen på andra sidan går gästen och rövaren runt tills de hör varandra. Och den som samtalar med flera väljer bara bland dem som hör',
+  text: 'Steg 16.3.583: en hel vägg stoppar varje samtal, också handlarens, företagsgästens och rövarnas (Samtalen och avståndet, fliken Människan). Två står en vägg ifrån varandra: ingen av dem samtalar, och rövaren som valt att prata väljer om när ingen väg finns. Med en öppning i väggen samtalar de, och ligger öppningen på andra sidan går rövaren runt tills de hör varandra. Och den som samtalar med flera väljer bara bland dem som hör',
   kor: () => {
     const ut: [string, boolean][] = [], fall = [undefined, 'mellan', 'bort'] as const;
     const by = () => { const s = SIM.createState(6, START); klockan(s, 12); for (const p of living(s)) p.task = undefined; return s; };
@@ -20324,12 +20257,6 @@ SCENARIER.vaggprat = {
       ut.push([`${vem}: med en öppning mellan dem samtalar de (${mellan!.n} samtal, gick ${mellan!.gick.toFixed(1)} rutor)`, mellan!.n > 0 && mellan!.gick < 0.1]);
       ut.push([`${vem}: med öppningen på andra sidan går hen runt (${bort!.gick.toFixed(1)} rutor) och samtalar när de hör varandra (${bort!.n} samtal, ${bort!.genom} genom väggen)`, bort!.gick > 5 && bort!.n > 0 && bort!.genom === 0]);
     };
-    rad('marknadsgästen', fall.map(o => {
-      const s = by(), r = ringMedVagg(s, o), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, m = { x: r.ute.x, y: r.ute.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
-      const g = SIM.nyMarknadsgast(s, kl, m)!, q = vuxen(s)[0]!; pratar(s, q, r.inne); Object.assign(g, r.ute); g.gast!.fas = 'pratar';
-      const fri = g.gast!.fri = { k: 'samtal', x: q.x, y: q.y, med: q.id, till: s.now + HOUR, fas: 'pratar' };
-      return kor(s, g, q, ev => { SIM.gastFritidSteg(s, g, m, true, 2, s.now - 2 * SIM.SEC, ev); return fri.till <= s.now; });
-    }));
     rad('rövaren', fall.map(o => {
       const s = by(), r = ringMedVagg(s, o), f = rovarGang(s, 2, r.ute), [p, q] = SIM.rovarna(s, f) as [SIM.Person, SIM.Person];
       Object.assign(p, r.ute); Object.assign(q, r.inne); p.gast!.gorTill = s.now + HOUR;
@@ -20343,6 +20270,13 @@ SCENARIER.vaggprat = {
       return { n: ev.filter(e => e.a === p.id).length, d: Math.hypot(H.x - p.x, H.y - p.y) };
     });
     ut.push([`handlaren ${h[0]!.d.toFixed(1)} rutor bort: genom en hel vägg blir det inget småprat (${h[0]!.n} på 20 försök), med en öppning pratar de (${h[1]!.n})`, h[0]!.n === 0 && h[1]!.n === 20]);
+    // och inte heller gästen till ett företag: hen pratar med de lediga som hör
+    const k = fall.slice(0, 2).map(o => {
+      const s = by(), r = ringMedVagg(s, o), g = kundFran(s, SIM.klanerOf(s).find(q => q.rad !== undefined)!)!, p = vuxen(s)[0]!; Object.assign(g, r.ute); g.gast!.fas = 'pratar'; pratar(s, p, r.inne);
+      const ev: SIM.TalkEvent[] = []; for (let i = 0; i < 20; i++) SIM.gastSallskap(s, g, SIM.GASTVARD.pratSek * 2, ev);
+      return ev.filter(e => e.b === p.id).length;
+    });
+    ut.push([`företagets gäst: genom en hel vägg blir det inget samtal (${k[0]} på 20 försök), med en öppning samtalar de (${k[1]})`, k[0] === 0 && k[1] === 20]);
     // samtalet självt: bara de som hör, vem som än frågar
     const s = by(), r = ringMedVagg(s), [a, b, c] = vuxen(s) as [SIM.Person, SIM.Person, SIM.Person]; pratar(s, a, r.ute); pratar(s, b, r.inne); pratar(s, c, { x: r.ute.x + 1, y: r.ute.y });
     const ev: SIM.TalkEvent[] = []; for (let i = 0; i < 40; i++) SIM.converse(s, a, [b, c], ev);
@@ -20351,57 +20285,6 @@ SCENARIER.vaggprat = {
     return ut;
   },
 };
-
-SCENARIER.marknadsplats = {
-  text: 'Steg 16.3.584: gästen som väljer att stå kvar vid stånden på marknaden byter plats varje gång (Marknaden, fliken Människan). Hen väljer marknaden 40 gånger i rad i tre byar: efter varje val går hen till en ny ledig ruta, högst GASTVARD.friStand rutor från sin plats, och står aldrig på samma ruta mer än 20 minuter (fem dygn i spelet). Är alla rutor runt hen väggar utom en går hen dit och tillbaka, och finns ingen ledig ruta står hen kvar',
-  kor: () => {
-    const andraRader = SIM.GASTFRITID.filter(r => r.id !== 'marknaden'), vikter = andraRader.map(r => r.vikt);
-    for (const r of andraRader) r.vikt = () => 0; // bara marknaden har en vikt, så att gästen väljer den varje gång
-    try { return marknadsplatsProv(); } finally { andraRader.forEach((r, k) => { r.vikt = vikter[k]!; }); }
-  },
-};
-function marknadsplatsProv() {
-  const ut: [string, boolean][] = [], R = SIM.GASTVARD.friStand, SEK = 5;
-  const by = (fro: number) => {
-    const s = SIM.createState(fro, START); klockan(s, 12);
-    const kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, mitt = SIM.bynsMitt(s), m = { x: mitt.x, y: mitt.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
-    const g = SIM.nyMarknadsgast(s, kl, m)!, plats = { x: g.gast!.vx!, y: g.gast!.vy! }; Object.assign(g, plats); g.gast!.fas = 'pratar';
-    return { s, g, m, plats };
-  };
-  const ruta = (q: { x: number; y: number }) => Math.floor(q.y) * SIM.W + Math.floor(q.x);
-  // n val i rad: rutan hen står på när varje val är slut, hur långt från sin plats hen gick och hur länge hen som mest stod på samma ruta
-  const folj = ({ s, g, m, plats }: ReturnType<typeof by>, n: number) => {
-    const rutor = [ruta(g)]; let langst = 0, bort = 0, i = ruta(g), t = s.now, andra = 0, hinder = 0;
-    for (let k = 0; k < n; k++) {
-      let forst = true;
-      do {
-        s.now += SEK * SIM.SEC; SIM.gastFritidSteg(s, g, m, true, SEK, s.now - SEK * SIM.SEC);
-        if (forst) { forst = false; if (g.gast!.fri!.k !== 'marknaden') andra++; }
-        if (ruta(g) !== i) { i = ruta(g); t = s.now; } else langst = Math.max(langst, (s.now - t) / SIM.MIN);
-      } while (s.now + SEK * SIM.SEC < g.gast!.fri!.till); // nästa slag väljer hen om
-      rutor.push(ruta(g)); bort = Math.max(bort, Math.hypot(g.gast!.fri!.x - plats.x, g.gast!.fri!.y - plats.y)); if (SIM.blocked(s, g.x, g.y)) hinder++;
-    }
-    return { nya: rutor.filter((r, j) => j > 0 && r !== rutor[j - 1]).length, olika: new Set(rutor).size, langst, bort, andra, hinder };
-  };
-  for (const fro of [6, 11, 25]) {
-    const v = folj(by(fro), 40);
-    ut.push([`by ${fro}: en ny ruta efter ${v.nya} av 40 val av marknaden (${v.olika} olika rutor, ${v.andra} andra val), längst ${v.langst.toFixed(1)} minuter på samma ruta`, v.nya === 40 && v.andra === 0 && v.langst <= 20]);
-    ut.push([`by ${fro}: högst ${v.bort.toFixed(2)} rutor från sin plats (friStand ${R}), aldrig i en vägg eller vatten (${v.hinder})`, v.bort <= R && v.hinder === 0]);
-  }
-  // väggar på alla rutor runt gästen, utom de lediga som ska vara kvar. Byborna står långt bort, utom en på den lediga rutan när upptagen är sant
-  const inne = (kvar: number, upptagen = false) => {
-    const b = by(6), { s, plats } = b, bits = SIM.bitsOf(s), x0 = Math.floor(plats.x), y0 = Math.floor(plats.y); let id = Math.max(0, ...bits.map(q => q.id));
-    for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) if (dy !== 0 || dx < 0 || dx > kvar) bits.push({ id: ++id, x: x0 + dx, y: y0 + dy, k: 'vagg', m: 'timmer', b: 1, mat: 0, c: 1 });
-    SIM.touch(s); living(s).forEach((q, i) => { if (q !== b.g) { q.x = 10.5 + i; q.y = 10.5; } });
-    if (upptagen) Object.assign(living(s).find(q => q !== b.g)!, { x: x0 + 1.5, y: y0 + 0.5 });
-    return folj(b, 10);
-  };
-  const en = inne(1), ingen = inne(0), tagen = inne(1, true);
-  ut.push([`med en enda ledig ruta bredvid går hen dit och tillbaka (${en.nya} byten på 10 val, ${en.olika} rutor)`, en.nya === 10 && en.olika === 2]);
-  ut.push([`utan någon ledig ruta står hen kvar (${ingen.nya} byten på 10 val)`, ingen.nya === 0 && ingen.olika === 1]);
-  ut.push([`och en ruta där en bybo står är inte ledig (${tagen.nya} byten på 10 val)`, tagen.nya === 0 && tagen.olika === 1]);
-  return ut;
-}
 
 SCENARIER.framme = {
   lang: true,
@@ -21638,14 +21521,14 @@ SCENARIER.gavaater = {
 };
 
 SCENARIER.matkop = {
-  text: 'Steg 16.3.618 (Behovsstegen, i fliken Människan): den som köper mat till sig själv köper mat hen äter. Affären, en granne och en gäst på marknaden har fläsk, som köparens tro förbjuder, och bröd: den hungriga köper brödet. Finns bara fläsk köper hen inget, och den utan tron köper det. Fläsket hen redan har räknas inte som mat. Det går fortfarande att köpa för den som säljer vidare: som betalning och för byn',
+  text: 'Steg 16.3.618 (Behovsstegen, i fliken Människan): den som köper mat till sig själv köper mat hen äter. Affären och en granne har fläsk, som köparens tro förbjuder, och bröd: den hungriga köper brödet. Finns bara fläsk köper hen inget, och den utan tron köper det. Fläsket hen redan har räknas inte som mat. Det går fortfarande att köpa för den som säljer vidare: som betalning och för byn',
   kor: () => {
-    type Sort = 'affar' | 'granne' | 'marknad';
+    type Sort = 'affar' | 'granne';
     const NEJ = 'svinkott', JA = 'brod';
     // köparen k är hungrig och har silver. Den som säljer (sort) har varorna, och alla andra sover. tro: k:s tro förbjuder kött
     const by = (sort: Sort, varor: string[], tro: boolean) => {
       const { s, p, f, r, vux } = foretagBy(['affar'], 0), W = SIM.W, k = vux[0]!, sal = vux.find(q => q !== k && !SIM.familjOf(s, k.id).includes(q))!;
-      s.marknad = undefined; if (sort !== 'affar') s.foretag = [];
+      if (sort !== 'affar') s.foretag = [];
       for (const q of SIM.living(s)) for (const m of [...SIM.FOOD, 'silver']) { const n = SIM.ownsAmount(s, q, m); if (n > 0) SIM.use(s, undefined, m, n, true, q.id); }
       for (const m of SIM.FOOD) SIM.setAmount(s, m, 0);
       SIM.laggIn(s, 'silver', 200, k.id); const rik = vux.find(q => q !== k && q !== sal)!; SIM.laggIn(s, 'torrkott', 400, rik.id); // en by med mat hos en som sover och inte säljer: ingen svält, som häver budet
@@ -21655,54 +21538,37 @@ SCENARIER.matkop = {
       k.hunger = 0.1; k.task = undefined;
       for (const [a, b] of [[k, sal], [sal, k], [k, p], [p, k]] as const) SIM.getRel(s, a, b).op = 20;
       s.samlaGer = { mat: { v: 2000, h: 10 } };
-      let g: SIM.Person | undefined;
       if (sort === 'affar') {
         const d0 = r.tiles.find(t => !s.stationer!.some(q => Math.abs(q.x - t % W) < 3 && Math.abs(q.y - Math.floor(t / W)) < 2) && r.tiles.includes(t + 1))!, x = d0 % W, y = Math.floor(d0 / W);
         s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x, y, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
         varor.forEach((v, i) => s.stackar!.push({ x: x + i, y, k: v, n: 40, c: 1, ag: { [p.id]: 40 } }));
         k.x = r.tiles[0]! % W + 0.5; k.y = Math.floor(r.tiles[0]! / W) + 0.5; f.pris = { affar: 0.3 };
-      } else if (sort === 'granne') {
+      } else {
         for (const v of varor) SIM.laggIn(s, v, 60, sal.id);
         sal.x = k.x + 1; sal.y = k.y; sal.task = undefined;
-      } else {
-        const m = SIM.bynsMitt(s), kl = SIM.klanerOf(s).filter(q => q.rad !== undefined && SIM.kantMot(s, q.id))[0]!; kl.inst = 40;
-        s.marknad = { x: m.x, y: m.y, t: s.now - SIM.HOUR, slut: s.now + 4 * SIM.HOUR, lust: {}, byten: 0 };
-        g = SIM.nyMarknadsgast(s, kl, s.marknad)!; g.x = m.x + 1; g.y = m.y; g.gast!.fas = 'pratar'; g.gast!.varor = Object.fromEntries(varor.map(v => [v, 5])); g.gast!.kop = {};
-        k.x = m.x; k.y = m.y;
       }
       SIM.changed(s); if (sort === 'affar') { p.task = undefined; SIM.foretagTimme(s); }
-      return { s, p, f, k, sal, g };
+      return { s, p, f, k, sal };
     };
     type By = ReturnType<typeof by>;
     const har = ({ s, k }: By, m: string) => SIM.iHelaForradet(() => SIM.ownsAmount(s, k, m)) + (k.task?.act === 'bara' ? k.task.items?.[m] ?? 0 : 0); // med det hen bär hem från affären
-    // köparen väljer köpet själv (kopval) och gör det: vid disken, eller framme hos grannen eller gästen på marknaden
+    // köparen väljer köpet själv (kopval) och gör det: vid disken, eller framme hos grannen
     const kop = (sort: Sort, varor: string[], tro: boolean, f0: (b: By) => void = () => {}) => {
-      const b = by(sort, varor, tro), { s, p, f, k, sal, g } = b; f0(b);
+      const b = by(sort, varor, tro), { s, p, f, k, sal } = b; f0(b);
       const n0 = har(b, NEJ), j0 = har(b, JA), v = SIM.kopval(s, k, 'mat');
       if (v?.kund) {
         const o = SIM.stallIKo(s, k, v.kund); k.x = o.spot.x; k.y = o.spot.y; k.task = { act: 'koaDisk', phase: 'do', tx: k.x, ty: k.y, until: s.now + SIM.HOUR, carry: 0, why: '', ref: f.id } as SIM.Task;
         p.task = { act: 'betjana', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: f.id } as SIM.Task; SIM.betjanaKlar(s, p, p.task);
-      } else if (g) { if (v?.marknad) for (let i = 0; i < 3; i++) SIM.marknadKrok.byt(s, k, g); // bytet på marknaden
       } else if (v?.k) SIM.iHelaForradet(() => SIM.bytHosKlar(s, k, { act: 'bytHos', phase: 'do', tx: k.x, ty: k.y, until: s.now, carry: 0, why: '', ref: sal.id, tool: v.k } as SIM.Task));
       return { nej: har(b, NEJ) - n0, ja: har(b, JA) - j0 };
     };
-    const SORT: [Sort, string][] = [['affar', 'i affären'], ['granne', 'av grannen'], ['marknad', 'av gästen på marknaden']], ut: [string, boolean][] = [];
+    const SORT: [Sort, string][] = [['affar', 'i affären'], ['granne', 'av grannen']], ut: [string, boolean][] = [];
     for (const [sort, namn] of SORT) {
       const bada = kop(sort, [NEJ, JA], true), bara = kop(sort, [NEJ], true), utan = kop(sort, [NEJ], false), eget = kop(sort, [NEJ, JA], true, b => SIM.laggIn(b.s, NEJ, 60, b.k.id));
       ut.push([`${namn} finns fläsk och bröd: den hungriga köper bröd (${bada.ja}) och inget fläsk (${bada.nej})`, bada.ja > 0 && bada.nej === 0]);
       ut.push([`${namn} finns bara fläsk: hen köper inget (${bara.nej}), och den utan tron köper det (${utan.nej})`, bara.nej === 0 && utan.nej > 0]);
       ut.push([`${namn}: den som redan har fläsk men inget hen äter köper bröd (${eget.ja})`, eget.ja > 0 && eget.nej === 0]);
     }
-    // marknadsbesöket (marknadByt): gästens dyraste mat är den förbjudna, och lusten räknar bara maten köparen äter
-    const torg = (varor: string[], tro: boolean) => {
-      const b = by('marknad', varor, tro), { s, k, g } = b, r = s.varld!.rader!.find(q => q.nr === SIM.klanById(s, g!.gast!.klan)!.rad)!;
-      const vinst = SIM.iHelaForradet(() => SIM.gastVinst(s, r, [k], new Map(), Object.fromEntries(varor.map(v => [v, 1]))).gast);
-      SIM.marknadKrok.byt(s, k, g!);
-      return { vinst, nej: har(b, NEJ), ja: har(b, JA) };
-    };
-    const DYR = [NEJ, 'bar'], t1 = torg([NEJ], true), t2 = torg([NEJ], false), t3 = torg([NEJ, JA], true), t4 = (() => { const b = by('marknad', DYR, true); SIM.marknadKrok.byt(b.s, b.k, b.g!); return { nej: har(b, NEJ), bar: har(b, 'bar') }; })();
-    ut.push([`på marknaden byter hen inte till sig gästens fläsk (${t1.nej}) och väntar sig inget av det (${t1.vinst}); den utan tron gör det (${t2.nej}, ${t2.vinst.toFixed(1)})`, t1.nej === 0 && t1.vinst === 0 && t2.nej > 0 && t2.vinst > 0]);
-    ut.push([`har gästen också bröd eller bär byter hen till sig det (${t3.ja} bröd, ${t4.bar} bär), fast fläsket är värt mer än bären (${SIM.grundvarde(NEJ).toFixed(1)} mot ${SIM.grundvarde('bar').toFixed(1)})`, t3.ja > 0 && t3.nej === 0 && t4.bar > 0 && t4.nej === 0 && SIM.grundvarde(NEJ) > SIM.grundvarde('bar')]);
     // att sälja vidare: hen tar emot fläsk som betalning, och köper det av grannen för byn, som saknar mat
     const b1 = by('granne', [NEJ], true), over = SIM.nyttaAv(b1.s, b1.k, NEJ).en(0);
     SIM.laggIn(b1.s, 'skinn', 6, b1.k.id);
@@ -21871,6 +21737,75 @@ SCENARIER.mobelvikt = {
       const lyft = () => { p.x = at.x; p.y = at.y; p.task = { act: 'baraStation', phase: 'do', tx: at.x, ty: at.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task; SIM.baraKlar(s, p, p.task); return p.task?.station === t; };
       t.eld = { ved: 1, lit: 1 }; const varmt = SIM.flyttJobb(s, p)?.t === t || lyft(); t.eld = undefined; const tomt = SIM.flyttJobb(s, p)?.t === t && lyft();
       ut.push([`fyrfatet ska bäras och inte plockas isär (${bars}), står medan kolet brinner i det (${varmt ? 'lyfts' : 'står'}) och lyfts när det är tomt (${tomt ? 'lyfts' : 'står'})`, bars && !varmt && tomt]);
+    }
+    return ut;
+  },
+};
+SCENARIER.utanmarknad = {
+  text: 'marknaden är borttagen ur spelet (steg 16.3.634): en by håller ingen marknad på 35 dygn men handlar, och en sparad by med en öppen marknad laddas och gästerna går hem',
+  lang: true,
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    // allt som räknades, stod i loggen eller blev en notis när det var marknad: kvällsmarknaden (HANDEL) och husmarknaden är andra saker
+    const MARKNADSTAL = ['marknad', 'marknadBesok', 'marknadByte', 'marknadBedrift', 'marknadsgast', 'marknadsgastHem', 'byte_marknad', 'notis_marknad', 'rykte_marknad'];
+    const omMarknad = (t: string) => /(^|[^\p{L}])marknad/iu.test(t), text = (o: unknown) => JSON.stringify(o) ?? '';
+    const tal = (s: SIM.State, ks: string[]) => ks.reduce((n, k) => n + (s.stat?.[k] ?? 0), 0);
+    {
+      const s = SIM.createState(1, START), sett = new Set<string>(), handlare = new Set<number>(), kunder = new Set<number>();
+      let nasta = 0;
+      korBy(1, 35, b => {
+        for (const p of b.people) if (p.gast) { sett.add(p.gast.sort); if (p.gast.sort === 'kund') kunder.add(p.id); }
+        if (b.handlare) handlare.add(b.handlare.id);
+        if (b.now < nasta) return;
+        nasta = b.now + HOUR;
+        if (['marknad', 'marknadGaster'].some(k => k in b)) sett.add('fältet marknad');
+        for (const p of b.people) if (p.task && omMarknad(p.task.act + ' ' + (p.task.why ?? ''))) sett.add(`${p.name}: ${p.task.act}`);
+        for (const l of b.log) if (omMarknad(text(l))) sett.add(text(l));
+        for (const n of b.notiser?.lista ?? []) if (omMarknad(text(n))) sett.add(text(n));
+      }, s);
+      const spar = [...sett].filter(omMarknad);
+      ut.push([`en by i ${Math.round((s.now - START) / SIM.DAY)} dygn håller aldrig marknad: ingen gäst kommer för den (gästerna: ${[...sett].filter(x => !omMarknad(x)).join(', ') || 'inga'}), och ingen uppgift, loggrad, notis eller räknare handlar om den${spar.length ? ` (utom ${spar.slice(0, 3).join('; ')})` : ''}`,
+        s.now - START >= 35 * SIM.DAY - HOUR && living(s).length > 1 && !spar.length && !sett.has('torg') && tal(s, MARKNADSTAL) === 0]);
+      ut.push([`byn handlar ändå: ${tal(s, ['byten'])} byten, ${handlare.size} handlare har varit där och gjort ${tal(s, ['byte_handel'])} av dem, och ${kunder.size} kunder har kommit till företagen`, tal(s, ['byten']) > 20 && handlare.size > 1 && tal(s, ['byte_handel']) > 0 && tal(s, ['byten']) > tal(s, ['byte_handel'])]);
+    }
+    // den sparade byn: en öppen marknad med en bybo och fyra gäster på den, som spelet sparade den före steget
+    {
+      const s = SIM.cloneState(testBy(10, naraGranne)); klockan(s, 12);
+      const k = SIM.klanerOf(s).find(q => q.rad !== undefined && SIM.kantMot(s, q.id))!, mitt = SIM.bynsMitt(s), bo = vuxna(s)[0]!;
+      const gaster = (['kommer', 'vantar', 'pratar', 'gar'] as const).map(fas => ({ fas, p: kundFran(s, k) })).filter(g => g.p) as { fas: string; p: SIM.Person }[];
+      const los = (o: unknown) => o as Record<string, unknown>;
+      for (const [i, { fas, p }] of gaster.entries()) {
+        const q = SIM.freeNear(s, mitt.x + i, mitt.y + 1);
+        if (fas !== 'kommer') { p.x = q.x; p.y = q.y; }
+        const g = los(p.gast!); for (const f of ['mal', 'rang', 'path', 'pk']) delete g[f];
+        Object.assign(g, { sort: 'torg', fas, vx: q.x, vy: q.y, varor: { silver: 5 }, kop: { honung: 2 } });
+        if (fas === 'pratar') { g.fri = { gor: 'titta', till: s.now + HOUR }; p.task = { act: 'gastTitta', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, why: '' } as unknown as SIM.Task; }
+      }
+      for (const q of k.personer) if (los(q).roll === 'kund') los(q).roll = 'torg';
+      Object.assign(s, { v: 107, marknad: { x: Math.floor(mitt.x), y: Math.floor(mitt.y), t: s.now - HOUR, slut: s.now + 2 * HOUR, lust: { [bo.id]: 2 }, byten: 3, gaster: { [k.id]: gaster.length }, vem: bo.id }, marknadGaster: { [k.id]: gaster.length } });
+      bo.task = { act: 'marknad', phase: 'do', tx: bo.x, ty: bo.y, until: s.now + HOUR, carry: 0, why: 'På marknaden' } as unknown as SIM.Task;
+      los(bo.habit ??= {}).marknad = 3;
+      (bo.intryck ??= []).push({ om: vuxna(s)[1]!.id, namn: vuxna(s)[1]!.name, k: 'marknadsvard', v: 0.5, c: 1, t: s.now, bev: [{ h: 'marknad', t: s.now }] } as unknown as SIM.Intryck);
+      const sten = { id: 9999, x: Math.floor(mitt.x) + 3, y: Math.floor(mitt.y) + 3, t: s.now, slag: 'minne', av: { id: bo.id, namn: bo.name }, om: { id: bo.id, namn: bo.name }, text: `${bo.name} höll marknad.`, runor: 'ᛘ', bild: 1, motiv: 'marknad' } as unknown as SIM.Runsten;
+      SIM.runstenarOf(s).push(sten);
+      (s.notiser ??= { nr: 1, lista: [] } as unknown as NonNullable<SIM.State['notiser']>).lista.push({ nr: 99999, id: 'marknad', t: s.now, ar: 10, rader: ['Marknad i byn'], n: 1, ids: [] } as unknown as SIM.Notis);
+      const forr = s.notiser!.lista.length, n = SIM.migrate(JSON.parse(SIM.serialize(s))), ids = gaster.map(g => g.p.id), bo2 = n.people.find(p => p.id === bo.id)!;
+      const kvar = () => n.people.filter(p => ids.includes(p.id));
+      ut.push([`en sparad by med en öppen marknad, en bybo på den och ${gaster.length} gäster laddas: marknaden är borta, ${bo2.name} är inte på väg dit och har varken vanan eller intrycket kvar, och alla ${kvar().length} gäster är på väg hem`,
+        gaster.length === 4 && !('marknad' in n) && !('marknadGaster' in n) && !bo2.task && !('marknad' in (bo2.habit ?? {})) && !(bo2.intryck ?? []).some(e => omMarknad(e.k))
+        && kvar().length === 4 && kvar().every(p => p.gast!.sort === 'kund' && p.gast!.fas === 'gar')]);
+      const st = n.runstenar?.find(r => r.id === 9999);
+      ut.push([`stenen står kvar med sin text (${st?.text ?? 'borta'}) men utan motivet, och bara notisen om marknaden är borta (${forr} blev ${n.notiser!.lista.length})`, !!st && st.text === sten.text && !st.motiv && n.notiser!.lista.length < forr && !n.notiser!.lista.some(q => (q.id as string) === 'marknad')]);
+      const rad = SIM.radNr(n.varld!, k.rad!)!, silver0 = rad.tal.silver, hem: number[] = []; let hemSilver = 0, forra = silver0;
+      const sek = korTills(n, () => !kvar().length, 12 * 3600, () => {
+        const borta = ids.filter(id => !hem.includes(id) && !n.people.some(p => p.id === id));
+        if (borta.length) { hem.push(...borta); hemSilver += rad.tal.silver - forra; }
+        forra = rad.tal.silver;
+      });
+      ut.push([`gästerna går hem inom ${(sek / 3600).toFixed(1)} timmar och har silvret med sig till ${k.namn} (${hemSilver.toFixed(1)} av ${5 * gaster.length})`, hem.length === 4 && hemSilver > 5 * gaster.length - 1]);
+      const byten = tal(n, ['byten']), marknader = tal(n, ['marknad', 'marknadsgast']);
+      kor(n, 24 * 3);
+      ut.push([`byn lever vidare i tre dygn till utan marknad och handlar (${tal(n, ['byten']) - byten} byten)`, living(n).length > 1 && tal(n, ['marknad', 'marknadsgast']) === marknader && tal(n, ['byten']) > byten && !n.people.some(p => (p.gast?.sort as string) === 'torg')]);
     }
     return ut;
   },

@@ -29,7 +29,7 @@ const motByn = (s: State, p: Person) => kartStrider(s).some(g => {
 });
 // sidorna (steg 16.3.62): namnets färg visar vilken sida personen står på, en rad per sida, prövade i tur och ordning; den
 // första raden personen hör till gäller. farg = färgen i paletten, forst = hur mycket namnet går före de andra bland dem utan
-// roll som inte slåss (byborna före gästerna, så att en stor marknad inte gömmer byns namn). En sida till är en rad till
+// roll som inte slåss (byborna före gästerna, så att många gäster inte gömmer byns namn). En sida till är en rad till
 export const SIDOR: { id: string; namn: string; farg: [string, number]; forst: number; har: (s: State, p: Person) => boolean }[] = [
   // den som anfaller byn: en gäst av en sort som kommer för att anfalla (GASTSORTER.anfaller, rövaren) eller den som slåss på sidan mot byn
   { id: 'anfallare', namn: 'Anfaller byn', farg: ['rost', 3], forst: 0, har: (s, p) => (!!p.gast && !!(GASTSORTER[p.gast.sort] as GastSortDef).anfaller) || motByn(s, p) },

@@ -376,7 +376,6 @@ export function fragaByn(s: State): number {
   for (const k of SIM.MATERIAL_LIST) { tal(SIM.materialBuffert(s, k)); tal(SIM.materialTak(s, k)); }
   for (const g of Object.keys(SIM.REDSKAPMAL)) tal(SIM.REDSKAPMAL[g]!(s));
   tal(SIM.morkaPlatser(s).length); tal(SIM.fronFamiljer(s)); tal(SIM.vildFronPlats(s)?.x); tal(SIM.faltSite(s, 6, 24)?.x); tal(SIM.blommaVill(s)); tal(SIM.vikter(s).length);
-  for (const v of SIM.handelslust(s).values()) tal(v);
   for (const r of gridOf(s).rooms) tal(SIM.rumTaggar(s, r).size);
   for (const k of ['samla', 'jakt', 'fiske'] as Kind[]) tal(SIM.prospect(s, k));
   for (const q of vuxna) {
@@ -555,3 +554,6 @@ export function vittjaHem(s: SIM.State, p: SIM.Person, m: SIM.Mjarde) {
     SIM.vittja(s, p, m, t); SIM.storeLoad(s, t, undefined, undefined, p.id);
   }
 }
+// en vanlig kund från grannbyn k (gästen som besöker ett företag, foretagsgast.ts) i en by utan företag: gästen från en grannby i proven av gästerna.
+// undefined när alla därifrån redan är här
+export const kundFran = (s: State, k: SIM.Klan): Person | undefined => SIM.nyForetagsgast(s, { id: 1, namn: 'Krogen', ag: living(s)[0]!.id } as unknown as SIM.Foretag, k, 'vanlig');

@@ -43,7 +43,6 @@ import { onskan } from './naring';
 import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
 import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer } from './mattimme';
-import { marknadVal, marknadVikt } from './marknad';
 import { DELA, MAT, direktAtgang, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, kanStjalaMat, takeMaterial, vatskaMaterial, farHjalpaUr } from './behov';
 import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
@@ -590,7 +589,7 @@ const koa = (s: State, p: Person, v: Val, e: Erbjudande) => { const k = stallIKo
 const kopa = (c: Ctx, k = c.kop) => { // affären eller grannen (kopbuffert.ts)
   if (!k) return false;
   if (k.kund) return koa(c.s, c.p, c.v, k.kund);
-  set(c.v, 'bytHos', `Köper ${sakNamn(k.k!).toLowerCase()} ${k.marknad ? 'på marknaden' : 'av en granne'}`); c.v.spot = k.spot; c.v.dur = k.dur; c.v.ref = k.granne; c.v.tool = k.k; return true;
+  set(c.v, 'bytHos', `Köper ${sakNamn(k.k!).toLowerCase()} av en granne`); c.v.spot = k.spot; c.v.dur = k.dur; c.v.ref = k.granne; c.v.tool = k.k; return true;
 };
 // skälet för nattens vila får platsen på slutet när den är vald: i huset eller vid elden (steg 13.10.22)
 const viloSkal = (v: Val) => (v.viloPlats = true);
@@ -2414,10 +2413,6 @@ export const FRITID: readonly FritidRad[] = [
   { id: 'framtradande', nar: 'natt', kraver: 'en kväll utan framträdande, och att inte skämmas', ger: 'humör åt publiken och färdighet', drar: 'skaldskapet och karisman', helst: 'uppträda för de andra', akt: ['upptrada'],
     vikt: c => skams(c.p, c.s.now) ? 0 : framVikt(c.s, c.p),
     gor: c => { const fr = framVal(c.s, c.p); if (!fr) return false; const v = c.v; set(v, fr.act, fr.why); v.spot = fr.spot ?? spotFor(c.s, 'beratta', c.p); v.dur = fr.dur; v.ref = fr.ref; v.tool = fr.tool; return true; } },
-  // marknaden (steg 14.1.14, marknad.ts): lusten är vad hen själv vinner på att mötas
-  { id: 'marknad', nar: 'dag', kraver: 'en öppen marknad', ger: 'saker, silver och sällskap', drar: 'det man saknar och det man har över', helst: 'gå på marknaden', akt: ['marknad'],
-    vikt: c => c.a >= ALDER.hjalper ? marknadVikt(c.s, c.p) : 0,
-    gor: c => { const m = marknadVal(c.s, c.p); if (!m) return false; const v = c.v; set(v, 'marknad', m.why); v.spot = m.spot; v.dur = m.dur; v.ref = m.ref; return true; } },
   { id: 'titta', nar: 'dag', kraver: 'en match som pågår', ger: 'humör', drar: 'lugnet', helst: 'titta på matcherna', akt: ['titta'],
     vikt: c => tittaVikt(c.s, c.p, c.calm), // att titta på matchen (steg 10.7.16)
     gor: c => { const ti = tittaVal(c.s, c.p); if (!ti) return false; const v = c.v; set(v, 'titta', ti.why); v.spot = ti.spot; v.dur = ti.dur; v.ref = ti.ref; v.tool = ti.tool; return true; } },
