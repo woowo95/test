@@ -309,7 +309,7 @@ export function byteKlart(s: State, m: Part, g: Part, fatt: Vara[], betal: Vara[
   } else { overlamna(s, fatt, g, m); overlamna(s, betal, m, g); }
   // raden ur mallen l_byte (steg 6.7.7); vardagens byten samlas (steg 6.7.5)
   const vardag = !hf && !stort && !desperat, slag = (v: Vara[]) => och([...new Set(v.map(w => SAKER[w.k]?.namn.toLowerCase() ?? w.k))]);
-  const rad = loggBer(s, 'l_byte', Math.abs(m.id) * 997 + Math.abs(g.id), { namn: m.namn, med: g.namn, fatt: varorText(fatt), betal: varorText(betal), desperat, stort, handlare: hf?.handlare === g.id ? 'med' : hf?.handlare === m.id ? 'namn' : undefined }, 'rel', [m.id, g.id].filter(i => i > 0), vardag ? { slag: 'byte', k: 0, n: '', d: `${slag(fatt)} mot ${slag(betal)}` } : undefined);
+  const rad = loggBer(s, 'l_byte', Math.abs(m.id) * 997 + Math.abs(g.id), { namn: m.namn, med: g.namn, fatt: varorText(fatt), betal: varorText(betal), desperat, stort, handlare: hf?.handlare === g.id ? 'med' : hf?.handlare === m.id ? 'namn' : undefined }, 'rel', [m.id, g.id].filter(i => i > 0), vardag ? { slag: 'byte', k: 0, n: '', d: [fatt, betal].filter(v => v.length).map(slag).join(' mot ') } : undefined);
   const text = rad.text;
   loggaByte(s, rad, minne, [m.p, g.p]);
   const varde = byteVarde(alla);

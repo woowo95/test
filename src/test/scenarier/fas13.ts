@@ -785,12 +785,16 @@ SCENARIER.gropplats = {
     let langt: { x: number; y: number } | undefined;
     for (let y = 2; y < SIM.H - 2 && !langt; y += 4) for (let x = 2; x < SIM.W - 2; x += 4) if (gs.every(g => Math.hypot(g.x - x, g.y - y) > R)) { langt = { x, y }; break; }
     const utan = !!langt && !SIM.fallPlats(s, langt, 'grop');
-    const g0 = SIM.radjurGrupper(s)[0]!; p.x = g0.x + 12; p.y = g0.y; // den som gräver är en bit från en rådjursgrupp
+    // den som gräver är en bit från en rådjursgrupp: den som går längst från gropens andra arter (vildsvinen), för gropen grävs där de stora djuren är flest
+    const andra = SIM.FALLOR.grop.arter!.filter(a => a !== 'radjur').flatMap(a => SIM.flockGrupper(s, SIM.FLOCKARTER[a]!));
+    const ifran = (g: { x: number; y: number }) => Math.min(...andra.map(q => Math.hypot(q.x - g.x, q.y - g.y)));
+    const g0 = SIM.radjurGrupper(s).sort((a, b) => ifran(b) - ifran(a))[0]!; p.x = g0.x + 12; p.y = g0.y;
     const at = SIM.fallPlats(s, p, 'grop')!, vag0 = radjurNara(at.x, at.y);
-    // en ruta med harar men utan rådjur: den med mest vilt i viltkartan av dem som ligger långt från rådjurens väg
+    // en ruta med harar men utan stora djur: den med mest vilt i viltkartan av dem där inget stort djur håller till inom gropens räckhåll under dygnet
+    const vag = SIM.viltVag(s, SIM.FALLOR.grop.arter!, SIM.MJARDE.viltR);
     let hare: { x: number; y: number } | undefined, hv = 0;
     for (let y = 2; y < SIM.H - 2; y++) for (let x = 2; x < SIM.W - 2; x++) {
-      if (SIM.iByn(s, x, y) || stora().some(g => Math.hypot(g.x - x, g.y - y) < 60)) continue; // långt från de stora djuren
+      if (SIM.iByn(s, x, y) || vag.at(x, y) > 0) continue;
       const v = SIM.richness(s, 'jakt', x, y); if (v > hv) { hv = v; hare = { x, y }; }
     }
     s.mjardar = [];

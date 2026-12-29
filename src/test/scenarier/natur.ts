@@ -642,6 +642,7 @@ SCENARIER.slaktbank = {
         qb.x = plats.x; qb.y = plats.y; qb.rot = undefined; SIM.touch(q); vattenPlats = `${plats.x},${plats.y}`;
         iVattnet = !SIM.framFri(q, qb) && stationFor(q, 'slakta') !== qb;
         for (const r of living(q)) r.task = undefined;
+        setAmount(q, 'slaktko', DJUR.ko.timme); // djur för en timmes arbete väntar: utan dem är en bänk som plockats isär inte värd att bygga igen (steg 16.3.521)
         stepStationer(q); // någon bär den, eller plockar isär den och bygger en ny (steg 16.1.159)
         const ny = () => stationerOf(q).find(t => t.k === 'slaktbank' && isKlar(t) && (t.x !== plats!.x || t.y !== plats!.y));
         korTills(q, () => !!ny(), 24 * 3600);

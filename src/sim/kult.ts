@@ -21,7 +21,7 @@ import { FOREST } from './vag';
 import { freeNear, roomAt } from './byggnad';
 import { iByn } from './omrade';
 import { eldPlats } from './karta';
-import { tingNas, amountOf, bordanAv, iBordan, iRackhall, mayTake, ownsAmount, ownsId, put, use } from './lager';
+import { avFamiljen, farTaSjalv, tingNas, amountOf, bordanAv, iBordan, iRackhall, ownsAmount, ownsId, put, use } from './lager';
 import { kyrkaId } from './egendom';
 import { ata } from './naring';
 import { budIn, foljer, gravolKan, gravolSlut, hogtidKrav, hogtidMat, hogtidOlKvade, kyrkansAv, sorgkvade } from './kyrka';
@@ -411,7 +411,7 @@ export function ritualMat(s: State, p: Person): { av: Record<string, number>; fr
     if (k) { av[k] = 1; fran = { [k]: [kyrkaId(tr.id), 1] }; }
     if (m) { av[m] = 1; fran = { [m]: [p.id, 1] }; }
     if (p.tro === tr.id && budIn(tr, 'offer') && foljer(p, 'offer')) { const o = FOOD.filter(q => ownsAmount(s, p, q) >= 1 + (q === k ? 0 : av[q] ?? 0)).sort((a, b) => ownsAmount(s, p, b) - ownsAmount(s, p, a))[0]; if (o) av[o] = (av[o] ?? 0) + 1; }
-  } else if (mat) { const k = FOOD.filter(q => mayTake(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0]; if (k) av[k] = 1; }
+  } else if (mat) { const k = FOOD.filter(q => farTaSjalv(s, p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0]; if (k) av[k] = 1; }
   return Object.keys(av).length ? { av, fran } : undefined;
 }
 // bröllopets fest (steg 8.5.13, 10.11.10): när den är slut äter var och en som var med en portion ur förrådet, av det byn har mest av, som vid gillet (ata);
@@ -421,9 +421,9 @@ function festMat(s: State, med: Person[]) {
   let n = 0;
   // var och en äter det hen har med sig eller når där hen står (steg 11.1.77; ritualMat ger det hen tar med)
   for (const p of med) iRackhall(p.x, p.y, () => {
-    const k = FOOD.filter(q => mayTake(s, p, q) + iBordan(p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0];
+    const k = FOOD.filter(q => farTaSjalv(s, p, q) + iBordan(p, q) >= 1).sort((a, b) => amountOf(s, b) - amountOf(s, a))[0];
     if (!k) return;
-    use(s, p, k, 1); ata(p, { [k]: KROPP.mattar }); count(s, 'atit', 1); n++;
+    avFamiljen(s, p, k, use(s, p, k, 1)); ata(p, { [k]: KROPP.mattar }); count(s, 'atit', 1); n++;
   });
   if (n) count(s, 'festmat');
 }

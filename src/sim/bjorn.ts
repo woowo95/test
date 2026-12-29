@@ -23,9 +23,8 @@ import { kronikaBer, och, personFalt } from './berattelser';
 import { han, heltOrd, honom, svaraText, tal } from './ord';
 import { blodas } from './blod';
 import { freeNear, roomAt } from './byggnad';
-import { djurStrid } from './kampar';
 import { type JaktRad, jaktFoljer, jaktKalla, jaktKallare, jaktPlatsVid, jaktSamlas, rovdjurOverlevt } from './rovdjursjakt';
-import { bjornarOf, dodaDjur, halsaOf, satDjurHalsa } from './djur';
+import { bjornarOf, dodaDjur, dragOf, halsaOf, kroppAv, satDjurHalsa } from './djur';
 import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk';
 import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
@@ -37,7 +36,7 @@ import { motFara, vaken } from './handlingar';
 import { LARM, handelse, larma, larmNu } from './rykten';
 import { chansPer, clamp, rnd } from './slump';
 import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
-import { SLAGSMAL, VAPEN, Avsikt, personKampe, efterKampen, harSlagits } from './strid';
+import { SLAGSMAL, VAPEN, Avsikt, djurKampe, personKampe, efterKampen, harSlagits } from './strid';
 import { DjurMed, KartStrid, djurIKartStrid, djurSpel, kartStridBorja, kartStridMed } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { DJUR } from './redskap';
@@ -281,8 +280,9 @@ export function bjornjaktSteg(s: State, p: Person, tk: Task) {
 // står kvar och kan stycka den; annars ligger den kvar där den föll
 export const BJORN_MOT_ROVARNA = 'Björnen mot rövarna';
 export function bjornStrid(s: State, id: number, folk: Person[], medUngar: boolean, avsikt: Avsikt) {
-  const d = djurStrid('bjorn'), b = bjornarOf(s).find(q => q.id === id) ?? { x: folk[0].x + 1, y: folk[0].y }, bp = freeNear(s, b.x, b.y);
-  const k: DjurMed['k'] = { id: 0, namn: d.namn, sida: 1, djur: 'bjorn', st: { styrka: d.styrka, uthallighet: d.uthallighet, mod: d.mod, smidighet: d.smidighet, skicklighet: d.skicklighet }, vapen: d.vapen, klader: [], fart: d.fart, x: bp.x, y: bp.y, anfall: anfallAvst(medUngar), ...(medUngar ? { ungar: true as const } : {}) }; // honan med ungar följer längre (KAMPAR.fly.ungar, steg B.25)
+  const b = bjornarOf(s).find(q => q.id === id) ?? { x: folk[0].x + 1, y: folk[0].y }, bp = freeNear(s, b.x, b.y);
+  // björnens egen kropp och fart, som vargens och bytets (steg 16.3.520); honan med ungar följer längre (KAMPAR.fly.ungar, steg B.25)
+  const art = djurKampe('bjorn', 0, 1, bp.x, bp.y), k: DjurMed['k'] = { ...art, fart: dragOf('bjorn', id).snabbhet, st: { ...art.st, ...kroppAv('bjorn', id) }, anfall: anfallAvst(medUngar), ...(medUngar ? { ungar: true as const } : {}) };
   const med = folk.filter(p => p.gast ? p.died === undefined && p.left === undefined : alive(p)) /* också rövarna (steg 10.2.29) */, jakt = avsikt === 'doda';
   if (!med.length) return;
   // striden bär själv vad den gällde (steg 12.1.258): björnen mot rövarna är inget anfall mot byn, och det avgörs när striden

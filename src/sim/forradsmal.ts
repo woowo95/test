@@ -45,11 +45,11 @@ import { fargKrok } from './fargkrok';
 import { balans } from './balans';
 import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, tandTim, vedPerDygn, woodDays } from './eld';
 import { foodDays, foodDaysAll, matPerDygn } from './ekonomi';
-import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
+import { utanforKretsen, MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn } from './behov';
 import { ERSATT, SAKER, bransleOf, gruppOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { stockLager, virkeKrok } from './skog';
-import { tingNas, type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
+import { farTaSjalv, tingNas, type Zone, allows, amountOf as iForradet, iHelaForradet, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
 const amountOf = (s: State, k: string) => iHelaForradet(() => (ERSATT[k] ?? []).reduce((n, q) => n + iForradet(s, q), iForradet(s, k)));
@@ -207,7 +207,7 @@ const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsI
 // TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
 // Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn
 // har ett ledigt, och då materialet till redskapet (yxan till virket, och flintan till yxan)
-const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
+export const kravs = (act?: string) => { const r = act ? ACTS[act as Act]?.redskap : undefined; return r && Object.keys(r).find(q => r[q]!.kravs && gruppOf(q) === q); };
 const receptFor = (k: string): { av: Record<string, number>; ger: number; verktyg?: string } | undefined => {
   const r = SAKER[k]?.skaffa, t = r?.av ? undefined : Object.values(TILLVERKA).find(d => d.ger === k), verktyg = t?.verktyg ?? kravs(t?.act ?? r?.act);
   return r?.av ? { av: r.av, ger: r.ger ?? 1, verktyg } : t?.av ? { av: t.av, ger: t.n, verktyg } : verktyg ? { av: {}, ger: 1, verktyg } : undefined;
@@ -411,9 +411,9 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
   return iHelaForradet(() => ({
     a, by: villageAmount(s, k), bBy: b * a, takBy: tak * a,
     fam: fam.reduce((m, q) => m + ownsAmount(s, q, k), 0), bFam: b * (1 - a) * fam.length / n,
-    // personen sin för det egna (som den egna maten, egnaMatDygn): det hen får ta (sitt eget och byns) och det familjen äger,
+    // personen sin för det egna (som den egna maten, egnaMatDygn): det hen får ta (sitt eget, familjens och byns) och det de andra i familjen äger,
     // mot hens del av hela bufferten
-    jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
+    jag: farTaSjalv(s, p, k) + utanforKretsen(s, p, q => ownsAmount(s, q, k)), bJag: b / n,
   }));
 }
 // vems något är när förrådet frågas om det vill ha det: byns (by), och de personer som äger resten
@@ -616,7 +616,7 @@ function langhusBrist(s: State, k: string) {
 }
 // arbetet som väntar vid stationen k (steg 12.1.150), i minuter: projekt.ts fyller i kroken (bristen i projekten för det som görs
 // där gånger receptets minuter), eftersom projekten läser den här filen
-export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false, vantar: (_s: State, _k: StationSlag) => 0 }; // harKo: något projekt görs vid stationen (steg 16.1.157). vantar: bristen som det som väntar på en station byn saknar ger (steg 16.3.486)
+export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false, vantar: (_s: State, _k: StationSlag) => 0 }; // harKo: stationens arbete har en kö: projekten, raderna i KO eller djuren (steg 16.1.157, 16.3.521). vantar: bristen som det som väntar på en station byn saknar ger (steg 16.3.486)
 // köns brist (steg 12.1.150, 16.3.159): hur mycket mer arbete som väntar vid stationerna av sorten k än de hinner
 // (STATION.hinner minuter var); väntar dubbelt så mycket är bristen full
 function koBrist(s: State, k: StationSlag, har: number) {

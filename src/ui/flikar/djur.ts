@@ -1,5 +1,5 @@
 import { egAndel, portrattAv, pr, rad, tamBild, tamMattnadRad, vildPortratt } from '../djurskala';
-import { DAY, HONS, HOUR, INDIVID, byId, tamArt, fahusOf, hageById, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
+import { DAY, HONS, HOUR, INDIVID, byId, tamArt, fahusOf, hageById, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, artDrag, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
 import { iconImg } from '../../ikoner';
 import { esc, pLink } from '../hjalp';
 import { arTamt, djurSynliga } from '../vaxter';
@@ -7,8 +7,8 @@ import { s, ui } from '../lage';
 import type { Flik } from '../panel';
 
 // ett djur (steg 3.7.13): öppnas genom att trycka på det på kartan. Egenskaperna som staplar, som människornas (Björn efter
-// v159): namnet, stapeln och talet, och texten syns när man håller musen över raden. Stapeln för styrka och snabbhet är full
-// för den starkaste och snabbaste av arten (artens värde plus spannet mellan individerna, INDIVID.spann)
+// v159): namnet, stapeln och talet, och texten syns när man håller musen över raden. Stapeln är full för den
+// bästa av arten (artens värde plus spannet mellan individerna, INDIVID.spann)
 // det tama djurets porträtt (steg 15.1.150): artens egen bild från sidan (tamBild, samma som på kartan), annars dess symbol
 function tamPortratt(d: { id: number; art: string; born: number }) {
   const k = tamBild(d)('sida');
@@ -55,17 +55,17 @@ function djurHtml() {
   const d = djurSynliga().find(x => x.id === ui.djurId) ?? [...djurOf(s, ui.nu), ...flockdjurOf(s, ui.nu), ...faglarOf(s, ui.nu), ...bjornarOf(s, ui.nu), ...vargarOf(s)].find(x => x.id === ui.djurId);
   if (!d) return '<p class="muted">Djuret syns inte längre här.</p>';
   const art = stridOf(d.art), drag = dragOf(d.art, d.id), h = halsaOf(s, d.id), g = d.art === 'kanin' ? grupperOf(s, ui.nu).find(x => x.id === d.grupp) : FLOCKARTER[d.art] ? flockGrupper(s, FLOCKARTER[d.art], ui.nu).find(x => x.id === d.grupp) : d.art === 'fagel' ? fagelFlockar(s, ui.nu).find(x => x.id === d.grupp) : undefined;
-  const f = d.art === 'varg' ? s.vargar?.find(x => x.id === d.grupp) : undefined, topp = 1 + INDIVID.spann;
+  const f = d.art === 'varg' ? s.vargar?.find(x => x.id === d.grupp) : undefined, topp = 1 + INDIVID.spann, vanlig = artDrag(d.art);
   return `
     <div class="phead">${vildPortratt(d)}<div><h2 class="rutrub" data-passa="12">${esc(art.art)}</h2></div></div>
     <dl class="kv">
       ${rad('Ålder', drag.alder / art.alder, `${drag.alder} år`, `${drag.alder} år gammal. Arten blir högst ${art.alder} år.`)}
       ${rad('Styrka', Math.min(1, drag.styrka / (art.styrka * topp)), pr(Math.min(1, drag.styrka / (art.styrka * topp))), `Styrka ${kortTal(drag.styrka)}, ${jfr(drag.styrka, art.styrka)}. ${pr(Math.min(1, drag.styrka / (art.styrka * topp)))} av artens bästa`)}
       ${rad('Snabbhet', Math.min(1, drag.snabbhet / (art.fart * topp)), pr(Math.min(1, drag.snabbhet / (art.fart * topp))), `Snabbhet ${kortTal(drag.snabbhet)}, ${jfr(drag.snabbhet, art.fart)}. ${pr(Math.min(1, drag.snabbhet / (art.fart * topp)))} av artens bästa${drag.alder / art.alder > 0.7 ? '. Den är gammal och har blivit långsammare' : ''}`)}
-      ${rad('Tålighet', drag.talighet / topp, pr(drag.talighet), 'Hur mycket skador och svält den tål', 'skill')}
+      ${rad('Tålighet', egAndel(drag, vanlig, 'talighet'), pr(egAndel(drag, vanlig, 'talighet')), `Hur mycket skador den tål i en strid, ${jfr(drag.talighet, vanlig.talighet)}. ${pr(egAndel(drag, vanlig, 'talighet'))} av artens bästa`, 'skill')}
       ${rad('Hälsa', h.blod, pr(h.blod), h.sar > 0 ? 'Skadad: blodet och såren läker med tiden' : 'Frisk', 'cond')}
       ${h.sar > 0 ? `<dt title="Summan av såren. De läker med tiden">Sår</dt><dd title="Summan av såren. De läker med tiden"><span>${kortTal(h.sar)}</span></dd>` : ''}
-      ${rad('Mod', drag.mod, pr(drag.mod), d.art === 'varg' ? 'Hur modig vargen är. Flocken blir modigare ju fler den är, och den flyr när en varg faller eller ledarvargen dör' : 'Hur modig den är. Den skygga märker den som smyger tidigt och flyr', 'skill')}
+      ${rad('Mod', egAndel(drag, vanlig, 'mod'), pr(egAndel(drag, vanlig, 'mod')), `${d.art === 'varg' ? 'Hur modig vargen är. Flocken blir modigare ju fler den är, och den flyr när en varg faller eller ledarvargen dör' : 'Hur modig den är. Den skygga märker den som smyger tidigt och flyr'}. ${pr(egAndel(drag, vanlig, 'mod'))} av artens bästa`, 'skill')}
       ${rad('Tamhet', 0, '0 %', 'Ett vilt djur är inte tamt alls', 'skill')}
       ${f ? rad('Mättnad', 1 - f.hunger, pr(1 - f.hunger), 'Flockens mättnad: full stapel är mätt. En hungrig flock jagar harar, smyger till förrådet på natten och kan anfalla den som är ensam', f.hunger > 0.6 ? 'low' : '') : ''}
       ${f ? `<dt>Flock</dt><dd title="${esc(f.vargar.length > 1 ? `Flocken har ${f.vargar.length} vargar${f.vargar[0] === d.id ? '. Den här är ledarvargen' : ''}` : 'En ensam varg')}"><span>${f.vargar.length} ${f.vargar.length === 1 ? 'varg' : 'vargar'}</span></dd>` : ''}

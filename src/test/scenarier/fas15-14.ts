@@ -50,18 +50,20 @@ SCENARIER.jaktval = {
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10);
     const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, tiles = SIM.getMap(s.seed).tiles;
-    // en plats med en hare på 4 rutor och ett rådjur på 10 (där cirklarna kring dem möts)
+    // en plats med en hare på 4 rutor och ett rådjur på 10 (där cirklarna kring dem möts), och ingen annan hare eller fågel närmare:
+    // värdet minskar med avståndet. Djuren där jägaren ser dem: byns folk skrämmer dem, jägaren själv gör det inte
+    const folk = () => SIM.skrammande(s).filter(q => q !== p);
     let plats: { x: number; y: number; h: number; r: number } | undefined;
     for (let t = 0; t < 400 && !plats; t++) {
       s.now += SIM.HOUR / 2;
-      const hararna = SIM.djurOf(s, s.now, []), rad = SIM.flockOf(s, SIM.FLOCKARTER.radjur, s.now, []);
+      const hararna = SIM.djurOf(s, s.now, folk()), rad = SIM.flockOf(s, SIM.FLOCKARTER.radjur, s.now, folk()), sma = [...hararna, ...SIM.faglarOf(s, s.now, folk())];
       for (const h of hararna) for (const r of rad) {
         const d = Math.hypot(r.x - h.x, r.y - h.y);
         if (d < 7 || d > 13) continue;
         const a = (16 - 100 + d * d) / (2 * d), b = Math.sqrt(16 - a * a), ux = (r.x - h.x) / d, uy = (r.y - h.y) / d;
         for (const sg of [1, -1]) {
           const x = h.x + ux * a - uy * b * sg, y = h.y + uy * a + ux * b * sg;
-          if (!plats && SIM.inMap(Math.floor(x), Math.floor(y)) && tiles[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && !SIM.blocked(s, x, y)) plats = { x, y, h: h.id, r: r.id };
+          if (!plats && SIM.inMap(Math.floor(x), Math.floor(y)) && tiles[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && !SIM.blocked(s, x, y) && sma.every(q => q === h || Math.hypot(q.x - x, q.y - y) >= 4)) plats = { x, y, h: h.id, r: r.id };
         }
       }
     }
@@ -69,7 +71,7 @@ SCENARIER.jaktval = {
     p.x = plats.x; p.y = plats.y;
     const tk = jaktFran(s, p, 'flintspjut', plats);
     SIM.jaktForsok(s, p, tk);
-    const val = tk.smyg?.id, valt = SIM.flockArtAv(val ?? -1)?.art ?? (val === undefined ? 'inget' : 'hare eller fågel'), alla = [...SIM.djurOf(s, s.now), ...SIM.flockOf(s, SIM.FLOCKARTER.radjur, s.now)];
+    const val = tk.smyg?.id, valt = SIM.flockArtAv(val ?? -1)?.art ?? (val === undefined ? 'inget' : 'hare eller fågel'), alla = [...SIM.djurOf(s, s.now, folk()), ...SIM.flockOf(s, SIM.FLOCKARTER.radjur, s.now, folk())];
     const avs = (id: number) => { const d = alla.find(q => q.id === id); return d ? Math.hypot(d.x - p.x, d.y - p.y).toFixed(1) : '?'; };
     return [
       [`haren på ${avs(plats.h)} rutor och rådjuret på ${avs(plats.r)}`, true],

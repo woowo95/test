@@ -32,7 +32,7 @@ import { ALDER, ageOf, count, forstaGang, living, log } from './folk';
 import { chance, clamp, rnd } from './slump';
 import { DAY, HOUR, HOUR_S, Person, State } from './typer';
 import { kn, learnK, useK } from './kunskap';
-import { garAttNa, amountOf, iHelaForradet, mayTake, stackarAv, use } from './lager';
+import { farTaSjalv, garAttNa, amountOf, iHelaForradet, stackarAv, use } from './lager';
 import { forbrukat } from './forradsmal';
 import { insjukna, SJUKDOMAR } from './sjukdom';
 import { tanke } from './tankar';
@@ -126,7 +126,7 @@ export function synDos(p: Person, id: RusmedelId, mangd: number) { p.syn = Math.
 export function rusmedelFor(s: State, p: Person, id: RusmedelId): string | undefined {
   const r = rad(id);
   if (r.vatska) return synVatska.av(s, r.vatska) >= 1 ? r.vatska : undefined;
-  return r.saker?.find(k => mayTake(s, p, k) >= 1);
+  return r.saker?.find(k => farTaSjalv(s, p, k) >= 1);
 }
 export const harRusmedel = (s: State, p: Person, id: RusmedelId) => !!rusmedelFor(s, p, id);
 // byn har rusmedlet id i förrådet (riten och budet frågar)

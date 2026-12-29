@@ -15,7 +15,7 @@ import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { tingNas, garAttNa, amountOf, capacity, ownsAmount, ownsId } from './lager';
-import { REDSKAPMAL, arMaterial, fattasAv, foretagBrist, foretagSaknar, foretagVaror, hotNu, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
+import { REDSKAPMAL, arMaterial, fattasAv, foretagBrist, foretagSaknar, foretagVaror, hotNu, koKrok, kravs, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, gruppOf, isFood, isTool } from './saker';
 import { iBorda } from './utrustning';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
@@ -34,7 +34,7 @@ import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
 import { varnaVikt, vana } from './seder';
-import { SKOG, stamTill, fallTid, fellingTiles, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
+import { SKOG, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer } from './mattimme';
@@ -570,9 +570,10 @@ export const PROJEKT_LIST = Object.keys(PROJEKT);
 // recepten som väntar på en ledig behållare (steg 16.3.209): ett arbete per projekt
 KARARBETEN.recept = s => PROJEKT_LIST.flatMap(k => { return PROJEKT[k].kar?.(s) ?? []; });
 // arbetet som väntar vid stationen k (steg 12.1.150, koKrok i forradsmal.ts): för varje sak som görs där, bristen i projektet gånger
-// receptets minuter
+// receptets minuter. harKo: stationen har en kö när ett projekt görs där, när någon av handlingarna där har en rad i KO (stationfalt.ts)
+// eller slaktar eller rensar en djurart (steg 16.3.521), alltså allt det vantarMin räknar. Utan kö finns inget mått på det som väntar
 const MED_KO = new Map<string, boolean>();
-koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
+koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) { const gor: readonly string[] = STATIONER[k].gor; MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && gor.includes(ko.act); }) || gor.some(a => !!KO[a]) || DJURARTER.some(d => gor.includes(d.act))); } return v; };
 // arbetet som väntar på handlingarna acts, i minuter. Stationerna frågar för det som görs där, redskapen för det de används till (arbTimmar)
 // gar: bara det som går att göra (projektet, och arbetet med djuren), när frågan gäller ett redskap (koAv i arbetsvantan.ts)
 export interface Gar { projekt: (k: string) => boolean; act: (act: string) => boolean }
@@ -878,7 +879,7 @@ export function fattas(s: State, p: Person, k: string, f: ProjektFara) {
   const r = PROJEKT[k]?.recept?.(s, p, f);
   if (!r) return undefined;
   if (r.verktyg && !freeTools(s, p, r.verktyg)) return r.verktyg;
-  return saknatAv(s, p, r.av, r.spar);
+  return saknatAv(s, p, r.av, r.spar, r.torr);
 }
 // arbetet som hämtar materialet m (skaffa.act i SAKER: hö och flinta samlas, grenar och ved med arbetet ved) och om det letas
 // vid stenarna (det sällsynta, flintan). Annat material (skinn, ben) kommer av andra arbeten, och då väntar projektet
@@ -919,6 +920,11 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
     // jagar efter (den som jagar efter mat bär också hem skinn och ben, steg 16.2.7), och djuret som väntar på slakt
     if (Math.max(1, at === undefined ? s.projektSaknar?.[m]?.n ?? 0 : 0, foretagSaknar(s, agareFor(p), m)) - paVagAv(s, p, ka.act, ka.ur, m) < 1) return undefined;
   }
+  // kräver arbetet som ger materialet ett redskap (kravs i ACTS) och finns inget ledigt, är det redskapet som fattas: det görs först och
+  // ärver, som redskapet i ett recept. Går det inte att göra, eller finns inget att använda det på, väntar projektet (steg 16.3.612)
+  const act = SAKER[m]?.skaffa?.act, red = kravs(act);
+  if (red && !freeTools(s, p, red)) return djup < 2 ? arv(s, p, red, f, djup + 1) : undefined;
+  if (red && !finnsAttTa(s, p, act!)) return undefined;
   return hamtas(m) ? { sak: m } : undefined;
 }
 // det mest värda projekt p kan göra nu, med uppgiften och värdet (lika värde: registrets ordning). Är det mest värda ett som p

@@ -13,7 +13,7 @@ import { blodas } from './blod';
 import { bedFor } from './bygg';
 import { varmareInne } from './byggnader';
 import { Bit, Rum, bitAt, bitsOf, dorrDef, roomAt, freeNear, gridOf } from './byggnad';
-import { FLOCKARTER, VARG_ID, dodaDjur, dragOf, djurOf, saraDjur, flockGrupper, flockOf, grupperOf, halsaOf, satDjurHalsa } from './djur';
+import { type VildArt, FLOCKARTER, VARG_ID, dodaDjur, dragOf, saraDjur, flockGrupper, grupperOf, halsaOf, kroppAv, satDjurHalsa, viltNara } from './djur';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
@@ -146,8 +146,7 @@ export const VARG = balans('varg', {
   anfallFart: 4, // flocken springer så här många gånger flyFart när den anfaller
   kraftBas: 0.5, kraftSkada: 2, // en jägares styrka i jaktens kvot: kraftBas + kraftSkada × vapnets skada ...
   kallarBas: 0.7, kallarMod: 0.6, // ... och kvoten gånger kallarBas + kallarMod × kallarens mod / 20
-  stridModBas: 0.6, stridModDrag: 0.8, // vargens mod i striden gånger stridModBas + stridModDrag × vargens drag (0–1) ...
-  stridHungerBas: 0.7, stridHunger: 0.6, // ... och gånger stridHungerBas + stridHunger × flockens hunger
+  stridHungerBas: 0.7, stridHunger: 0.6, // vargens mod i striden (kroppAv i djur.ts) gånger flockens storlek och gånger stridHungerBas + stridHunger × flockens hunger
 });
 
 const flockarna = (s: State) => s.vargar ?? [];
@@ -262,17 +261,17 @@ function kommer(s: State, dt: number) {
   count(s, 'vargflockar'); count(s, 'vargar', n);
 }
 
-// en hungrig flock nära en kaningrupp tar en kanin, och nära en rådjursflock ett rådjur (steg 15.1.139): det närmaste bytet
+// de vilda djur flocken tar, med hur mycket hungern sjunker och vad statistiken räknar
+const VARGBYTEN: Partial<Record<VildArt, { mat: number; rakna: string }>> = { kanin: { mat: VARG.kaninMat, rakna: 'vargKanin' }, radjur: { mat: VARG.radjurMat, rakna: 'vargRadjur' } };
+const VARGARTER = Object.keys(VARGBYTEN) as VildArt[];
+// en hungrig flock nära en hare eller ett rådjur tar det (steg 15.1.139): det närmaste bytet, där djuren står (steg 16.3.518)
 function bytesJakt(s: State, f: Vargflock, dt: number) {
   if (f.hunger < VARG.kaninHunger) return;
-  const g = grupperOf(s).find(q => q.n > 0 && avst(q, f) < VARG.kaninR), r = flockGrupper(s, FLOCKARTER.radjur).find(q => q.n > 0 && avst(q, f) < VARG.kaninR);
-  const radjur = !!r && (!g || avst(r, f) < avst(g, f));
-  if (!(g || r) || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
-  const k = radjur ? flockOf(s, FLOCKARTER.radjur).find(d => d.grupp === r!.id) : djurOf(s).find(d => d.grupp === g!.id);
-  if (!k) return;
+  const k = viltNara(s, VARGARTER, f.x - 0.5, f.y - 0.5, VARG.kaninR).sort((a, b) => avst(a, f) - avst(b, f))[0], byte = k && VARGBYTEN[k.art as VildArt];
+  if (!k || !byte || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
   dodaDjur(s, k.id); blodas(s, k.x, k.y, 'jakt', 1);
-  f.hunger = Math.max(0, f.hunger - (radjur ? VARG.radjurMat : VARG.kaninMat));
-  count(s, radjur ? 'vargRadjur' : 'vargKanin');
+  f.hunger = Math.max(0, f.hunger - byte.mat);
+  count(s, byte.rakna);
 }
 // byn drar flocken till sig först när den är hungrigare än stjalHunger + bytesTryck × tätheten av byten nära (steg 15.1.139):
 // harars grupper och rådjursflockar inom vandra × 2, delat med 3. Tätheten räknas bara när hungern kan räcka
@@ -700,7 +699,7 @@ export function vargStrid(s: State, f: Vargflock, folk: Person[], avsikt: Avsikt
   const n = f.vargar.length, modF = 1 + VARG.flockMod * (n - 1);
   const djur: DjurMed[] = f.vargar.map((id, j) => {
     const d = dragOf('varg', id), v = j / Math.max(1, n) * Math.PI * 2, q = freeNear(s, clamp(f.x + (n > 1 ? Math.cos(v) : 0), 0.5, W - 0.5), clamp(f.y + (n > 1 ? Math.sin(v) : 0), 0.5, H - 0.5)), k = djurKampe('varg', 0, 1, q.x, q.y);
-    k.fart = d.snabbhet; k.st.styrka = d.styrka; k.st.mod = clamp(k.st.mod * (VARG.stridModBas + VARG.stridModDrag * d.mod) * modF * (VARG.stridHungerBas + VARG.stridHunger * f.hunger), 1, 20);
+    k.fart = d.snabbhet; k.st = { ...k.st, ...kroppAv('varg', id) }; k.st.mod = clamp(k.st.mod * modF * (VARG.stridHungerBas + VARG.stridHunger * f.hunger), 1, 20);
     if (j === 0 && n > 1) { k.ledare = 'fram'; k.namn = 'Ledarvargen'; } else if (n > 1) k.namn = `Varg ${j + 1}`; // ledarvargen: faller den sjunker modet hos de andra
     return { art: 'varg', id, k, blod: halsaOf(s, id).blod };
   });

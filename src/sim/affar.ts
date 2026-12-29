@@ -8,7 +8,7 @@ import { MIN, W, type Person, type State, type Task } from './typer';
 import { iFraga } from './fraga';
 import { balans } from './balans';
 import { count, familjOf, hushall, living } from './folk';
-import { brukAv, MAT, ownFor, saknarNu } from './behov';
+import { type Behov, brukAv, gar, MAT, ownFor, saknarNu } from './behov';
 import { VED } from './eld';
 import { FORETAG, foretagare, foretagOf, foretagRum, type Foretag } from './foretag';
 import { tingNas, garAttNa, arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
@@ -46,11 +46,14 @@ function hyllanNu(s: State, f: Foretag): HyllVara[] {
   for (const t of lying(s)) if (t.agare === f.ag && r.has(t.y! * W + t.x!) && tingNas(s, t)) ut.push({ k: t.k, n: 1, x: t.x!, y: t.y!, t });
   return ut;
 }
-// så många av k som p skulle köpa: det hen saknar till sitt arbete och sina behov
+// det p vill köpa av behovet b, utöver det hen saknar nu: upp till det hen vill ha kvar (maten till den egna gränsen, steg 14.1.15), mot
+// det hen äger och använder (steg 16.3.618)
+const tillSitt = (s: State, p: Person, b: Behov) => brukAv(b.id).behall(s, p, b.id) - ownFor(s, p, b, p);
+// så många av k som p skulle köpa: det hen saknar till sitt arbete och sina behov, och inget av maten hen inte äter (steg 16.3.618)
 export function vilMangd(s: State, p: Person, k: string): number {
   const r = brukAv(k);
   if (arPengar(k)) return 0; // pengar köps inte (steg 16.3.120)
-  if (r.behov) { const b = r.behov(); return Math.ceil(Math.max(r.saknar(s, p, b.id), r.behall(s, p, k) - ownFor(s, p, b)) / (b.per?.[k] ?? 1) - 1e-9); } // upp till det hen vill ha kvar (maten till den egna gränsen, steg 14.1.15)
+  if (r.behov) { const b = r.behov(); return gar(s, p, b, k) ? Math.ceil(Math.max(r.saknar(s, p, b.id), tillSitt(s, p, b)) / (b.per?.[k] ?? 1) - 1e-9) : 0; }
   return Math.ceil(r.saknar(s, p, k) - 1e-9);
 }
 // ---------- att ställa fram ----------
@@ -78,7 +81,7 @@ function efterfragatNu(s: State, ag: number): Map<string, number> {
   const fam = ag > 0 ? familjOf(s, ag) : [];
   for (const p of living(s)) if (!p.gast && p.id !== ag && !fam.includes(p)) for (const k of saknarNu(s, p)) if (BEHOVEN.includes(k) || vilMangd(s, p, k) > 0) m.set(k, (m.get(k) ?? 0) + 1);
   // maten och veden vill man också ha upp till det man själv vill ha kvar (steg 14.1.15)
-  for (const p of living(s)) if (!p.gast && p.id !== ag && !fam.includes(p)) for (const b of [MAT, VED]) if (brukAv(b.id).behall(s, p, b.id) - ownFor(s, p, b) >= 1) m.set(b.id, (m.get(b.id) ?? 0) + AFFAR.buffert);
+  for (const p of living(s)) if (!p.gast && p.id !== ag && !fam.includes(p)) for (const b of [MAT, VED]) if (tillSitt(s, p, b) >= 1) m.set(b.id, (m.get(b.id) ?? 0) + AFFAR.buffert);
   return m;
 }
 const BEHOVEN: string[] = [MAT.id, VED.id]; // deras nyckel är behovets

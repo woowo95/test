@@ -147,8 +147,7 @@ Kvar från 16.1:
 - fullaforrad: röd av slump i slumpföljd 4 och 9 på raden "i byn vars förråd ligger mellan bufferten och taket fylls maten eller veden på", också utan r163-jagtak.
 - bok (16.3.228): raden om att någon i en by hinner lära sig en teknik ur en bok är röd. Boken tar 20 timmar att läsa, den flitigaste läste sig till knappt hälften på tio dygn, och en bok som ligger ute faller sönder efter 8 till 10 dygn. Rättas i spelet (`bokLangsam`, lärotiden efter teknikens egen tid), inte i provet.
 - tidsvarde (16.3.548, finns inte i v548): röd i två av fyra slumpföljder på fb8561856. Orsaken är inte undersökt.
-- lyxplats: röd tills 16.3.612. Utan yxa går byn efter ved till nävern om och om igen och får bara grenar, långt över taket. Provets jämförelserad görs om i samma steg.
-- vapenhot, kravsredskap, slaktredskap, torkandras, andrasfisk, valmaterial och baner: röda här, rättade på r163-hop2-helhet (sista omgången). I valmaterial är raden om varda kvar röd tills 16.3.613.
+- vapenhot, kravsredskap, slaktredskap, torkandras, andrasfisk, valmaterial och baner: röda här, rättade på r163-hop2-helhet (sista omgången). Raden om varda i valmaterial är grön sedan 16.3.613.
 - hamndstrid (16.3.376): grönt sedan 16.3.556, med yxor och samma krav, i sex slumpföljder (3 till 8 av 20 snabba kom undan). Kvar för 16.3.556: `npm run likhet`, och `npm run strid` i full storlek mot 1b8d12f7 (döda, flydda och hur länge striderna är).
 
 - svamp är långt och inte kört klart sedan 16.3.497. By 17 larmade före steget för slakten (vakten).
@@ -280,6 +279,41 @@ Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra
 
 - Kör `npm run samma` (spelet ska vara oförändrat: bara det som visas ändras) och `npm run utseende` på den senaste committen. För långa för molnet; scenariot `djurlager` är grönt. Två byar i åtta timmar, en i istiden och en på sommaren, var lika före och efter steget.
 
+## Steg 16.3.518 Rådjuren betar i skymningen
+
+- Kör `npm run likhet` och `npm run samma` på den senaste committen (skillnader väntas där någon jagar rådjur, vargarna tar ett eller en fångstgrop ligger nära: djuren står på andra rutor än förut). Fångstgropen och buren grävs och sätts där flest djur håller till under dygnet, vägt mot vägen dit; det jagade djuret (alla arter) springer till platsen det sedan har, runt vatten och väggar; och vargflocken tar den hare eller det rådjur som står närmast. En grupp eller flock som skräms vid kartans kant eller i ett hörn springer längs kanten i stället för att stå kvar (`gruppFlyr`), så skillnader väntas också där. Inget sparat fält ändras. För långa för molnet; scenariot `skymningsbete` är grönt.
+- Balansen: rådjuren är ute två timmar om dygnet (klockan 6.30 till 7.30 och 18.30 till 19.30) och står annars i skogen, där de märker jägaren senare (`JAKT.skog` 0,5) men träden tar fler kast. Se i fasens Balans hur många rådjur byarna fäller.
+
+## Steg 16.3.561 Ett företag säljs bara när dess hus står färdigt
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas först när ett företag som är till salu mister sitt hus eller har ett hus som rasat eller byggs ut, och när en familj som skulle köpa ett hus inte längre har råd med säljarens lägsta pris (`husAffar` i byggplan.ts). Texterna för vanliga byten är desamma. Inget sparat fält ändras.
+
+## Steg 16.3.559 Ett projekt som kräver torr ved skaffar torr ved (ändrar byarna)
+
+- `npm run likhet` (steget ber om den) och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar som vill ha kol eller järn när veden är blöt: folk hugger då ny ved till kolmilan i stället för att vänta på att den gamla torkar. Före den första milan ska byarna vara lika. Inget sparat fält ändras.
+- Mätt på den hopslagna koden, blaster i sex byar med myr (kartan 120 × 120, före = recepten utan fältet torr): timmar till det första järnet före och efter 25/25, 30/30, 52/53, 30/30, 35/35, och i den sjätte (frö 41) kom inget järn på 72 timmar i någon av dem. Veden i förrådet var i medel 57–86 före och 57–75 efter, som mest 163 före och 90 efter. Rättningen gör alltså sällan skillnad när veden är torr från början; i blotmila, där all ved är blöt, tänds milan efter 0,6–1,2 timmar mot 6,3, aldrig och 0,8 utan den.
+
+## Steg 16.3.612 Redskapet görs före materialet (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där ett projekt saknar ved: utan ledig yxa görs yxan med projektets värde, och går det inte väntar projektet i stället för att folk samlar grenar eller gräver torv. Inget sparat fält ändras.
+- blotmila: provet är ändrat av en provgranskare (9c2641d67) och grönt i fyra slumpföljder. Raden om regnet räknar nu bara veden och tiden som går till kolet, inte veden från träden som fälls där långhuset och fälten ska vara.
+
+## Steg 16.3.613 Den skadade och hjälparen turas inte om att trycka (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där någon blöder ur ett stort sår: hjälparen trycker i pass på tio minuter (`HALSA.tryckPass`) i stället för att välja om varje minut, och den skadade håller stilla. Övningen i läkekonst och tacksamheten kommer en gång per pass, alltså mer sällan för den som bara trycker. Uppgiften får två valfria fält (`hallsStill`, `tryck`); ingen uppgradering behövs.
+
+## Steg 16.3.614 Familjens ved räknas som familjens mat (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas där någon i en familj har ved och en annan fryser, tänder eller lägger på: hen tar partnerns eller släktens ved (en gåva, som maten, räknad i `gava_familjeved`) i stället för att be om den, hämta ny eller vänta. Betet, rusmedlet, bröllopets mat och den mat man jämför krogen med räknar också familjens. Inget sparat fält ändras.
+
+## Steg 16.3.615 Den som ber om mat får mat hen äter (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt (gåvor och byten av den maten), och där någon hungrig bara har familjens mat eller fryser med bara familjens ved: hen saknar den inte längre i `BRUK` och byter inte till sig mer. Inget sparat fält ändras.
+
+## Steg 16.3.618 Den som köper mat till sig själv köper mat hen äter (ändrar byarna)
+
+- `npm run likhet` och `npm run samma`, tillsammans med de andra stegen i 16.3. Skillnader väntas i byar där en tro förbjuder mat eller ett djur är heligt: köpen i affären, av grannen, på marknaden och av handlaren, och bytena, värderar maten hen inte äter som överflöd, och hen köper mat också när hen bara har sådan. Hur mycket en grannby vinner på marknaden räknar inte heller med den. Inget sparat fält ändras.
+
 ## Steg 16.3.562 Klockan räknar sekunderna, och proven kalender och kloka
 
 - Kör `npm run likhet` på den senaste committen (24ec74a0 eller senare). Skillnader mot förut väntas: vaktpassen, matcherna och marknaden börjar och slutar upp till en minut tidigare.
@@ -318,3 +352,30 @@ Till v549, ur körningarna före v548:
 - Försöket med en teknik (`forsokKlar` i src/sim/teknik.ts) förbrukar det material som ligger inom räckhåll oavsett ägare, också för den som aldrig tar av andra. Fanns före v548. Rättas i v549.
 - Den som gömmer sig vid elden när det är trångt (`glesPlats` i src/sim/trangsel.ts) kan få en plats på andra sidan vattnet: spridningen runt elden frågar inte om vägen. Bara läst. Rättas i v549.
 - Larmen i facit på 7e25d1584 (by 1, 1511 och 4634, 50 dygn), till v549: köpa och sälja (`handla`) valdes som mest ungefär 144 gånger på en timme i by 1 (Bjefrid, dygn 42,6) och 109 i by 4634 (Osbjörn dygn 24,6, Bjehild dygn 47,7), bygga ungefär 119 i by 4634 (Bjehild, dygn 17,4), och Ira stod i en vägg en gång när hen vallade (by 4634, dygn 34,0). Kända och med egna steg: samla (16.3.565) som mest 172 (by 1511, dygn 25,0) och bära (16.3.566) som mest 5 870 (by 4634, dygn 18,0). Gränsen är 100. Facit är inte sparat förrän de är rättade.
+
+## Steg 16.3.519 Allt vilt undviker byn som den är nu
+
+- Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där rådjur, vildsvin och fåglar jagas, fångas eller syns: flockarna står på nya platser i alla byar från dag ett). Hararna står på samma platser som förut.
+- Scenarierna viltplats, djurlager, skymningsbete, gropvilt, radjur, vildsvin, faglar, kaninbyn, falldjur, fagelbestand, djurantal och vargradjur är gröna.
+- `gropplats` och `jaktval` är gröna efter provgranskarens ändringar av uppställningarna. Också gröna: chanstid, jaktkast, jaktmal, levandekort, malmomrade, motvind, slungstenar, smabett, smyg, varnatanke, viltbestand, vapenhot, jakthem, redskap, oxkon, kaninjakt och arbete.
+- `barnjakt` och `tornadodjur` är gröna efter provgranskarens ändringar av uppställningarna.
+
+## Steg 16.3.520 De vilda djurens mod och tålighet följer arten
+
+- Björnen slåss med sin egen kropp (styrka, tålighet, mod och fart kring artens värde, bjornStrid i src/sim/bjorn.ts), så björnstrider slutar annorlunda i `samma`.
+- Kör `npm run likhet` och `npm run samma` i testrundan för v549 (skillnader väntas överallt där djur jagas eller vargar slåss: hur långt bort varje djur märker jägaren och hur det tål skador). Scenarierna djurmod, djuregenskaper, individer, jaktval och vargstold är gröna.
+- `smyg` är grönt i 8 av 8 slumpföljder sedan flocken flyr åt det håll där den kommer längst från faran (gruppFlyr i src/sim/djur.ts, före 4 av 8). Hararna och flockarterna flyr därför andra vägar vid kartans kant, stränder och stängsel, vilket syns i `samma`. `vargbett` är rött i följd 1 och 5 av 8, likadant före steget.
+- `harflykt` kraschar likadant före steget (0dc15ace9): i försök 33 och 39 av 40 blir jaktens byte ett annat djur än en hare, och provet slår då upp en harflock som inte finns. I de 34 försök som gäller en hare håller alla kontrollerna.
+
+## Steg 16.3.521 En station som saknas värderas efter hela kön
+
+- Kör `npm run likhet` (steget ber om den) och `npm run samma` i testrundan för v549. Skillnader väntas i alla byar: slaktbänken, bakugnen, kokgropen, rökeriet, blästerugnen, skrivpulpeten, grillen och bryggkaret byggs när något väntar vid dem och inte bara för att de saknas.
+- Scenarierna saknadko, kostation, stationsbrist, stationsvarde, blaster, slaktbank, rokeri, grill, brygga, bryggbrist och stationsteknik är gröna. Kör också `stationsforsok` (avbröts efter 20 minuter här utan svar).
+- `skrivpulpet` är grönt efter provgranskarens ändring: provets by har nu bläck, pergament och något att skriva.
+- Kör också `bok` (avbröts efter fyra minuter här, det är ett långt prov). `skriftkvalitet`, `skrivlust`, `kartkopia` och `kostation` är gröna efter ändringen av kön vid pulpeten.
+- Till fasens Balans: i de sparade testbyarna 1 (dygn 10 och 40) gick bristen på de stationer byn saknar från 1 till mellan 0 och 0,33, utom rökeriet i den äldre byn (0,75). Mät när byarna bygger dem och kommer på teknikerna, före och efter. Grillen värderas efter det råa som måste grillas inom timmen (KO i `src/sim/matlagning.ts`), som är lite i en by som äter upp sin fisk.
+
+## Steg 16.3.522 Möblernas vikt räknas ur materialet
+
+- Kör `npm run likhet` (steget ber om den) och `npm run samma` i testrundan för v549. Skillnader väntas där en möbel står i vägen eller i fel rum: kubben, fyrfatet, de stora borden, bänken, altaret, krubban och rustningsstället bärs nu av den som orkar i stället för att plockas isär, och halmbädden väger 1,8 kilo i stället för 12, så att den som bär den går fortare.
+- Scenarierna mobelvikt, stationsvikt, flytt, felrum och satsikvar är gröna.

@@ -11,7 +11,7 @@ import { iSangen } from '../../ui/stalle';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, familjen, iRing, medLagar, setItems, setFood, setMat, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
+import { testBy, familjen, iRing, medLagar, medVatska, setItems, setFood, setMat, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
 
 SCENARIER.byggnader = {
   text: 'Varje sorts byggnad är en rad i ett register med behov och vikt. Byn bygger för det mest akuta behovet, faror först: den som saknar tak över huvudet får en sovsal',
@@ -2672,9 +2672,17 @@ SCENARIER.skrivpulpet = {
     s.rovarVila = s.now; // inga rövare som tar plankorna (provet gäller pulpeten)
     const p = living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen)!, hand = { x: p.x, y: p.y };
     const utan = skrivPlats(s, p, hand);
+    // skrivandet väntar: bläck, pergament och farliga platser som var och en av de vuxna vill skriva ner. En pulpet är värd minuterna
+    // som väntar vid den (steg 16.3.521), och utan något att skriva är den inte värd att bygga
+    setAmount(s, 'pergament', 40);
+    for (let i = 0; i < 3; i++) medVatska(s, p, 'lerkruka_stor', 'black', 10);
+    for (const q of living(s).filter(r => ageOf(r, s.now) >= ALDER.vuxen)) q.lardomar = [...(q.lardomar ?? []), ...Array.from({ length: 10 }, (_, i) => ({ k: 'fara' as const, a: 1000 + q.id * 20 + i, v: 1, c: 0.9, t: s.now, om: 'Ulv dog där' }))];
     let h = 0;
     const pulpet = () => stationerOf(s).find(t => t.k === 'skrivpulpet' && isKlar(t));
-    while (!pulpet() && h < 96) { kor(s, 1); h++; }
+    // pulpeten får en hög vikt som slaktbänken i kostation, så att det är kön som avgör och inte det andra byn vill göra; utan kö är
+    // bristen noll, vad vikten än är
+    const rad = SIM.PROJEKT.skrivpulpet!, vikt = rad.vikt;
+    try { rad.vikt = 100; while (!pulpet() && h < 96) { kor(s, 1); h++; } } finally { rad.vikt = vikt; }
     const t = pulpet(), inne = !!t && !!A && stationRum(s, t)?.hus !== undefined;
     const med = skrivPlats(s, p, hand);
     // samma skrivare skriver många blad vid pulpeten och för hand: medelkvaliteten

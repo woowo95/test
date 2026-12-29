@@ -43,6 +43,7 @@ export const MJARDE = balans('mjarde', {
   burFangst: 0.002, // buren (steg 10.10.13): chansen per timme att en kulting går in, för varje vildsvin inom viltR rutor (steg 16.3.514)
   sattMin: 2, // minuter att sätta ut en färdig fälla på platsen (steg 16.3.195)
   sattUtR: 40, // så långt bort letar man högst efter en plats för fällan
+  vagNara: 4, // djuren där en grop eller bur sätts räknas delat med 1 + avståndet dit (rutor) delat med detta: som bytet i jakten (JAKT.bytesNara), så att hen går lite längre dit fler djur går (steg 16.3.518)
   skogUt: 8, // snaror och gropar sätts minst så här många rutor från den som gjort dem, utanför byn
   fangst: 0.04, // chansen per timme att en fisk simmar in i en mjärde, gånger hur rikt vattnet är
   max: 6, // så många fiskar ryms i en mjärde
@@ -138,16 +139,19 @@ export function sattVid(s: State, p: Person, k: string, x: number, y: number, ti
   s.nextBit++; mjardarOf(s).push(m); count(s, 'fallaUt_' + k); return m;
 }
 // rutan där en fälla av sorten k sätts, från p: närmaste fria strand för mjärden, och i skogen (snaran, gropen) den ruta på
-// avståndet MJARDE.skogUt eller längre där det finns mest vilt (buren och gropen: där deras arter går, steg 16.3.514 och 16.3.516)
+// avståndet MJARDE.skogUt eller längre där det finns mest vilt (buren och gropen: där flest av deras arters djur håller till under
+// dygnet, vägt mot vägen dit, steg 16.3.514, 16.3.516 och 16.3.518)
 export function fallPlats(s: State, p: { x: number; y: number }, k: string): { x: number; y: number } | undefined {
   const d = FALLOR[k], sh = strandNu(s), m0 = getMap(s.seed).tiles, skog = d.plats === 'skog';
   const satt = (x: number, y: number) => ({ x, y });
   let forsta: { x: number; y: number } | undefined;
   if (d.arter && !d.lager && !viltInom(s, d.arter, p.x, p.y, MJARDE.sattUtR + MJARDE.viltR)) return undefined; // arterna går inte inom räckhåll nu
   const vag = d.arter && !d.lager ? viltVag(s, d.arter, MJARDE.viltR) : undefined;
+  let bast: { x: number; y: number } | undefined, br = 0;
   for (let r = skog ? MJARDE.skogUt : 1; r < MJARDE.sattUtR; r++) {
+    const nara = 1 + r / MJARDE.vagNara;
+    if (vag && vag.mest(Math.floor(p.x), Math.floor(p.y), r) / nara <= br) continue; // ingen ruta så långt bort är bättre
     // i skogen den ruta på avståndet där det finns mest vilt: på en ruta utan vilt skulle fällan aldrig fånga något
-    let bast: { x: number; y: number } | undefined, br = 0;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + dy, i = y * W + x;
@@ -155,11 +159,12 @@ export function fallPlats(s: State, p: { x: number; y: number }, k: string): { x
       if (!skog) return satt(x, y);
       if (m0[i] === T.Vatten || m0[i] === T.Sten || iByn(s, x, y)) continue;
       forsta ??= { x, y };
-      const v = vag ? vag(x, y) : richness(s, d.lager!, x, y);
+      const v = vag ? vag.at(x, y) / nara : richness(s, d.lager!, x, y);
       if (v > br) { br = v; bast = { x, y }; }
     }
-    if (bast) return satt(bast.x, bast.y);
+    if (bast && !vag) break;
   }
+  if (bast) return satt(bast.x, bast.y);
   return !vag && forsta ? satt(forsta.x, forsta.y) : undefined; // gropen grävs och buren sätts inte förrän djuren går inom räckhåll (steg 13.4.3 och 16.3.514)
 }
 export const sattUtMjarde = (s: State, p: Person) => sattUt(s, p, 'mjarde');

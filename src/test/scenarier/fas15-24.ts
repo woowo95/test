@@ -72,7 +72,10 @@ SCENARIER.barnjakt = {
   kor: () => {
     const s0 = SIM.createState(6, START); klockan(s0, 10);
     const p0 = SIM.living(s0).find(q => SIM.ageOf(q, s0.now) >= SIM.ALDER.vuxen)!, tiles = SIM.getMap(s0.seed).tiles;
-    // platser med en hare och ett vildsvin inom räckhåll (haren 2–5 rutor bort, vildsvinet 4–12)
+    // jägaren är stark som vuxen (vildsvinet har 12), i alla slumpföljder: faran hänger på kroppen, och en svag vuxen går inte heller mot vildsvinet
+    p0.pot.styrka = 18;
+    // platser med en hare och ett vildsvin inom räckhåll (haren 2–5 rutor bort, vildsvinet 4–12), och inget rådjur och ingen fågel dit
+    // jägaren letar: valet prövas mellan haren och vildsvinet
     const platser: { t: number; x: number; y: number }[] = [];
     for (let i = 0; i < 2000 && platser.length < 12; i++) {
       const t = s0.now + i * SIM.HOUR / 4, hararna = SIM.djurOf(s0, t, []), svin = SIM.flockOf(s0, SIM.FLOCKARTER.vildsvin, t, []);
@@ -80,7 +83,8 @@ SCENARIER.barnjakt = {
         const h = hararna.find(q => { const d = Math.hypot(q.x - v.x, q.y - v.y); return d > 4 && d < 9; });
         if (!h) continue;
         const x = h.x + (v.x - h.x) * 0.35, y = h.y + (v.y - h.y) * 0.35;
-        if (SIM.inMap(Math.floor(x), Math.floor(y)) && tiles[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && !SIM.blocked(s0, x, y)) { platser.push({ t, x, y }); break; }
+        const annat = () => [...SIM.flockOf(s0, SIM.FLOCKARTER.radjur, t, []), ...SIM.faglarOf(s0, t, [])].some(q => Math.hypot(q.x - x, q.y - y) < SIM.JAKT.letaR);
+        if (SIM.inMap(Math.floor(x), Math.floor(y)) && tiles[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && !SIM.blocked(s0, x, y) && !annat()) { platser.push({ t, x, y }); break; }
       }
     }
     // jägaren i en ålder: vad hen väljer på var och en av platserna

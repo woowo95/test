@@ -252,6 +252,8 @@ const ratOver = (s: State, k: TorkSlag = 'tork', utanRymd = false) => overskottT
 // arbetsminut: v = (grundvarde(blir) − grundvarde(ra)) / arbetsminuter per sak, för de sätt som går nu (stationen, en ledig stor
 // kruka, saltet och tekniken finns). Det bästa sättet tar så mycket det rymmer, och resten går till nästa. Saltningen och
 // syrningen tar hela recept. utanRymd = ställningarna och rökerierna räknas som om de rymde allt (det som säger att byn behöver en till)
+// tankt = en sort byn saknar räknas som om den fanns och rymde allt, medan de som finns har den plats de har: det de inte rymmer är
+// det som väntar på den (steg 16.3.521)
 export type SparSatt = TorkSlag | 'salt' | 'syra';
 const MED_SALT = new Set<SparSatt>(['salt', 'syra']); // sätten som tar hela recept med salt i
 const hangMin = () => 2 * 60 / TORK.timme; // att hänga upp och ta ner en sak
@@ -267,7 +269,7 @@ let sparRaderC: ReturnType<typeof sparRader> | undefined;
 // platsen på ställningarna (eller i rökerierna): det lediga och det som är klart att ta ner
 const rymdAv = (s: State, ts: Station[], k: TorkSlag) => { let n = 0; for (const t of ts) if (!skaBort(t)) { n += TORK.rymd - hangtSumma(t); for (const q of t.tork ?? []) if (klar(s, q, k)) n += q.n; } return n; }; // (i en station som ska bort hängs inget nytt upp, steg 16.3.450)
 // saltet = så mycket salt som finns (annars byns), för frågan hur mycket som skulle gå åt (saltBruk)
-export function sparFordelning(s: State, utanRymd = false, saltet = amountOf(s, 'salt')) {
+export function sparFordelning(s: State, utanRymd = false, saltet = amountOf(s, 'salt'), tankt?: TorkSlag) {
   const rader = (sparRaderC ??= sparRader()), ut: Record<SparSatt, Record<string, number>> = { tork: {}, rokeri: {}, salt: {}, syra: {} };
   const alla = [...new Set(rader.map(r => r.ra))];
   let pool = ratOverAv(s, alla);
@@ -278,8 +280,7 @@ export function sparFordelning(s: State, utanRymd = false, saltet = amountOf(s, 
     tork: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'tork'), 'tork'), rokeri: utanRymd ? Infinity : rymdAv(s, torkarna(s, 'rokeri'), 'rokeri'),
     salt: vet('tork') ? Infinity : 0, syra: vet('syrning') ? krukor : 0, // syrningen: en kruka per recept
   };
-  if (!torkarna(s, 'tork').length) rymd.tork = 0;
-  if (!torkarna(s, 'rokeri').length) rymd.rokeri = 0;
+  for (const k of Object.keys(TORK_RAD) as TorkSlag[]) if (!torkarna(s, k).length) rymd[k] = k === tankt ? Infinity : 0;
   let saltKvar = saltet; // saltet går åt i saltningen och syrningen: ett per recept
   const kvar: Record<string, number> = {}; for (const ra of alla) kvar[ra] = Math.floor(amountOf(s, ra) + 1e-9);
   const ordn = rader.map(r => ({ r, v: (grundvarde(r.blir) - grundvarde(r.ra)) / Math.max(1e-9, r.min) })).sort((a, b) => b.v - a.v);
@@ -361,8 +362,10 @@ export function torkBrist(s: State) {
   return a.over >= TORK.min ? clamp((a.over - a.fri) / TORK.rymd, 0, 1) : 0;
 }
 // kön vid de torkande stationerna (KO, steg 16.3.159): det som är klart att ta ner och det råa som finns över, oavsett platsen,
-// i minuter efter hur mycket som hängs upp eller tas ner i timmen
-satKo(Object.fromEntries(Object.entries(TORK_RAD).map(([k, r]) => [r.act, (s: State) => { const a = torkArbete(s, k as TorkSlag, true); return (a.ner + (a.over >= TORK.min ? a.over : 0)) / TORK.timme * 60; }])));
+// i minuter efter hur mycket som hängs upp eller tas ner i timmen. Saknar byn stationen är det det råa som skulle hängas upp i den
+// (tankt i sparFordelning, steg 16.3.521)
+const torkSaknas = (s: State, k: TorkSlag) => { const f = sparFordelning(s, false, undefined, k)[k]; let n = 0; for (const r of TORK_RAD[k].rader()) n += ejMat(r.ra) ? Math.floor(amountOf(s, r.ra) + 1e-9) : f[r.ra] ?? 0; return { ner: 0, over: n }; };
+satKo(Object.fromEntries(Object.entries(TORK_RAD).map(([k, r]) => [r.act, (s: State) => { const a = torkarna(s, k as TorkSlag).length ? torkArbete(s, k as TorkSlag, true) : torkSaknas(s, k as TorkSlag); return (a.ner + (a.over >= TORK.min ? a.over : 0)) / TORK.timme * 60; }])));
 // det som hänger är en sats i sin station (SATSER, steg 16.3.450). Försvinner stationen ligger det på marken: det som torkat klart
 // som torkat, resten rått. Röker elden det behöver den brinna tills allt är klart
 const torktTill = (k: TorkSlag, ra: string) => HANG_SORT[ra]?.blir ?? TORK_RAD[k].rader().find(r => r.ra === ra)!.blir;

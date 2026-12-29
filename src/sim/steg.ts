@@ -61,7 +61,7 @@ import { addTool, harReceptVatten, redskapIHanden, taReceptVatten, tidyTools, ur
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, atAvBordan, stulet, takeMaterial, getable, ataPortion, brukTimme } from './behov';
-import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, loadOf, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
+import { farTaSjalv, iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, loadOf, storeLoad, tidyStore, wearStore, use, put, amountOf, iRackhall, iBordan, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, isTool, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGBRIST, SLAGVILL, bearbeta, djurTillHands, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
@@ -1351,7 +1351,7 @@ function arrive(s: State, p: Person, tk: Task) {
   }
   if (tk.act === 'elda') {
     if (tk.phase === 'go') {
-      // vid förrådet: ta en famn ved och gå till elden. Byns och sin egen, eller den andras (stöld i yttersta nöd, behov.ts)
+      // vid förrådet: ta en famn ved och gå till elden. Byns, sin egen och familjens, eller den andras (stöld i yttersta nöd, behov.ts)
       // till elden task.ref (den första när ref saknas)
       const fran = tk.fran, e = eldById(s, tk.ref);
       // så mycket elden vill ha, som p orkar bära och kan få (steg 10.2.7), i hela vedträn
@@ -1422,7 +1422,7 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
   // fiske med händerna, spjut eller metspö: ett försök i taget, och fiskaren går hem med varje fångst
   fiske: (s, p, tk, { rd, dtSec, a, bar }) => {
     tk.prog = (tk.prog ?? 0) + dtSec;
-    if (tk.mortBete === undefined) { const agn = mayTake(s, p, 'fiskrens') + iBordan(p, 'fiskrens') >= 1; tk.mortBete = agn || ownsAmount(s, p, 'mort') + bordanAv(p, p.id, 'mort') >= 1 ? 1 : 0; if (tk.mortBete) { use(s, p, agn ? 'fiskrens' : 'mort', 1); count(s, agn ? 'fiskrensBete' : 'mortBete'); } } // en mört per fisketur (steg 7.4.4), eller fiskrens som agn (steg 9.8.7)
+    if (tk.mortBete === undefined) { const agn = farTaSjalv(s, p, 'fiskrens') + iBordan(p, 'fiskrens') >= 1; tk.mortBete = agn || farTaSjalv(s, p, 'mort', 'byn') + iBordan(p, 'mort') >= 1 ? 1 : 0; if (tk.mortBete) { use(s, p, agn ? 'fiskrens' : 'mort', 1); count(s, agn ? 'fiskrensBete' : 'mortBete'); } } // en mört per fisketur (steg 7.4.4), eller fiskrens som agn (steg 9.8.7)
     // ligger isen hugger man först upp ett hål (is.ts), och sedan pimplar man genom det. Går det inte slutar man
     if (tk.hal === undefined && islagt(s)) {
       if (!genomIsenVid(s, p, tk.tx, tk.ty)) { tk.until = s.now; return; }

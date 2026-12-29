@@ -3,7 +3,7 @@ import { SKRIFT } from './skriftTal';
 import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, living, log, relKey, stat } from './folk';
 import { TEK, TEKTAL, knows, larTakt, learn } from './teknik';
 import { getable, takeMaterial } from './behov';
-import { tingNas, usable } from './lager';
+import { amountOf, tingNas, usable } from './lager';
 import { bitAt, roomAt } from './byggnad';
 import { omrade } from './omrade';
 import { Bevis, HANDELSER, Intryck, bevisText, kandVikt, lasIntryck, paminn, handelse } from './rykten';
@@ -331,7 +331,14 @@ function starkastBev(s: State, p: Person) {
 // p:s lust att skriva ett blad av varje slag, den starkaste gånger slagets färdighet. Den halveras inte för varje blad p redan
 // skrivit, som lusten efter stenen (steg 16.3.302): lusten faller av sig själv när det som annars skulle gå förlorat är skrivet
 export function skrivLust(s: State, p: Person): SkrivLust | undefined {
-  if (p.gast || ageOf(p, s.now) < ALDER.vuxen) return undefined;
+  let best: SkrivLust | undefined;
+  for (const l of skrivLuster(s, p)) if (!best || l.w > best.w) best = l;
+  return best;
+}
+// det p vill skriva och kan skriva nu (en ledig del i en bok eller ett pergament). hela: varje lärdom och varje teknik, och inte bara
+// den starkaste av dem, för kön vid skrivpulpeten (steg 16.3.521)
+function skrivLuster(s: State, p: Person, hela = false): SkrivLust[] {
+  if (p.gast || ageOf(p, s.now) < ALDER.vuxen) return [];
   const c: SkrivLust[] = [], alla = skrifter(s); // skrifterna hämtas en gång (steg 12.1.104): inget skrivs medan lusten räknas
   const harBlad = (_s: State, f: (k: Skrift) => boolean) => alla.some(f); // som förut, men på listan
   for (const { d, w } of sorgen(s, p)) if (!harBlad(s, k => k.slag === 'minne' && k.om?.id === d.id)) c.push({ w, slag: 'minne', om: { id: d.id, namn: d.name } });
@@ -341,7 +348,7 @@ export function skrivLust(s: State, p: Person): SkrivLust | undefined {
   for (const l of p.lardomar ?? []) {
     if (l.k === 'flod' || l.k === 'ort' || l.k === 'uppdrag') continue; // platserna i världen skrivs på kartor (fas 11)
     const w = SKRIFT.lardom * l.c * (l.k === 'fara' ? SKRIFT.lardomFara : Math.min(1, l.v));
-    if (w > lw && !harBlad(s, k => !!k.lar && sammaLar(k.lar, l))) { lw = w; lar = l; }
+    if (w > lw && !harBlad(s, k => !!k.lar && sammaLar(k.lar, l))) { if (hela) c.push({ w, slag: 'lardom', lar: { ...l } }); else { lw = w; lar = l; } }
   }
   if (lar) c.push({ w: lw, slag: 'lardom', lar: { ...lar } });
   const e = starkastBev(s, p);
@@ -358,7 +365,7 @@ export function skrivLust(s: State, p: Person): SkrivLust | undefined {
       const t = TEK[id];
       if (!t || t.niva < SKRIFT.bokNiva || !knows(p, id) || skrivna.has(id)) continue;
       const w = SKRIFT.kunskap * (1 - folk.filter(q => knows(q, id)).length / Math.max(1, folk.length)) + SKRIFT.kunskapBas;
-      if (w > tw) { tw = w; tek = id; }
+      if (hela) c.push({ w, slag: 'kunskap', tek: id }); else if (w > tw) { tw = w; tek = id; }
     }
     if (tek) c.push({ w: tw, slag: 'kunskap', tek });
   }
@@ -374,15 +381,15 @@ export function skrivLust(s: State, p: Person): SkrivLust | undefined {
   const ko = kopiaLust(s);
   if (ko) c.push(ko);
   const blad = getable(s, p, 'pergament') >= 1;
-  let best: SkrivLust | undefined;
-  for (const l of c) {
-    const bok = bokPlats(s, l.slag); // en ledig del i en bok framför ett blad
-    if (!bok && !(blad && SKRIFTER[l.slag].stadier.includes('pergament'))) continue;
+  const bocker = new Map<SkriftSlag, Ting | undefined>();
+  return c.filter(l => {
+    if (!bocker.has(l.slag)) bocker.set(l.slag, bokPlats(s, l.slag)); // en ledig del i en bok framför ett blad
+    const bok = bocker.get(l.slag);
+    if (!bok && !(blad && SKRIFTER[l.slag].stadier.includes('pergament'))) return false;
     if (bok) l.bok = bok;
     l.w *= p.skill[SKRIFTER[l.slag].skill] / SKRIFT.skrivDiv;
-    if (!best || l.w > best.w) best = l;
-  }
-  return best;
+    return true;
+  });
 }
 // ---------- boken om en by (steg 11.7.7) ----------
 // Den som besökt en by (eller bott där) kan skriva om den i en bok: folket, husen, sederna och historien, med uppgifterna från
@@ -453,7 +460,7 @@ export function skrivVal(s: State, p: Person, at: { x: number; y: number }) {
   const ljus = skrivLjus(s, at.x, at.y);
   if (ljus < SKRIFT.ljusMin || !harAtt(s)) return undefined;
   const l = skrivLust(s, p);
-  return l && l.w > 0 ? { w: l.w * ljus * SKRIFT.fritid, slag: l.slag, min: l.fran ? SKRIFT.kopiaMin : SKRIFTER[l.slag].min ?? SKRIFT.skrivMin, why: l.fran ? 'Vill skriva av en karta' : l.slag === 'karta' ? 'Vill rita en karta' : l.slag === 'lardom' ? `Vill skriva ner det ${han(p)} vet` : l.lag ? `Vill skriva ner lagen ${LAGAR[l.lag.id]!.namn.toLowerCase()}` : l.om ? `Vill skriva om ${l.om.namn}` : 'Vill skriva' } : undefined;
+  return l && l.w > 0 ? { w: l.w * ljus * SKRIFT.fritid, slag: l.slag, min: skrivMinuter(l), why: l.fran ? 'Vill skriva av en karta' : l.slag === 'karta' ? 'Vill rita en karta' : l.slag === 'lardom' ? `Vill skriva ner det ${han(p)} vet` : l.lag ? `Vill skriva ner lagen ${LAGAR[l.lag.id]!.namn.toLowerCase()}` : l.om ? `Vill skriva om ${l.om.namn}` : 'Vill skriva' } : undefined;
 }
 const tingXY = (s: State, t: Ting) => { const q = t.hos !== undefined ? byId(s, t.hos) : undefined; return q ? { x: q.x, y: q.y } : t.x !== undefined ? { x: t.x + 0.5, y: t.y! + 0.5 } : undefined; };
 const kanBev = (q: Person, om: number, b: Bevis) => !!q.intryck?.some(e => e.om === om && e.bev?.some(x => x.h === b.h && x.t === b.t));
@@ -522,9 +529,29 @@ function skriv(s: State, p: Person, l: SkrivLust): { titel: string; text: string
   if (l.slag === 'helig') return { titel: `De heliga kvädena (${om.toLowerCase()})`, text: troOf(s, l.tro!)?.kvade?.text ?? '' };
   return { titel: `Berättelsen om ${om}`, text: `${om} ${vad}.` };
 }
-// kön vid skrivpulpeten (KO, steg 16.3.159): bladen och delarna i böckerna som byns folk vill skriva (skrivLust, en var) när det
-// finns bläck, gånger skrivningens minuter
-satKo({ skriva: s => { if (!harAtt(s)) return 0; let n = 0; for (const p of living(s)) { const l = skrivLust(s, p); if (l && l.w > 0) n += l.fran ? SKRIFT.kopiaMin : SKRIFTER[l.slag].min ?? SKRIFT.skrivMin; } return n; } });
+// kön vid skrivpulpeten (KO, steg 16.3.159 och 16.3.521): alla blad och delar i böckerna som byns folk vill skriva, det starkaste
+// först och samma skrift en gång, så långt bläcket, pergamentet och de lediga delarna räcker, gånger skrivningens minuter
+const skrivMinuter = (l: SkrivLust) => l.fran ? SKRIFT.kopiaMin : SKRIFTER[l.slag].min ?? SKRIFT.skrivMin;
+const sammaSkrift = (l: SkrivLust) => [l.slag, l.om?.id, l.lar?.k, l.lar?.a, l.lar?.sl, l.tek, l.lag?.id, l.fran?.kid, ...(l.platser ?? []).map(x => x.nr)].join();
+function skrivKo(s: State) {
+  let black = vatskaAv(s, 'black'), blad = amountOf(s, 'pergament'), min = 0;
+  const delar = new Map<SkriftSlag | undefined, number>(); // lediga delar för varje slag, och i de tomma böckerna (undefined), som får slaget av den första delen
+  for (const t of bockerna(s)) if (t.lass === undefined && tingNas(s, t)) { const g = t.delar?.[0]?.slag; delar.set(g, (delar.get(g) ?? 0) + SKRIFT.bokDelar - (t.delar?.length ?? 0)); }
+  if (black < 1 || blad < 1 && ![...delar.values()].some(n => n > 0)) return 0;
+  const vill = new Map<string, SkrivLust>();
+  for (const p of living(s)) for (const l of skrivLuster(s, p, true)) { const k = sammaSkrift(l); if (l.w > (vill.get(k)?.w ?? 0)) vill.set(k, l); }
+  for (const l of [...vill.values()].sort((a, b) => b.w - a.w)) {
+    if (black < 1) break;
+    const kan = SKRIFTER[l.slag].stadier;
+    if (kan.includes('bok') && !delar.get(l.slag) && delar.get(undefined)) { delar.set(undefined, delar.get(undefined)! - SKRIFT.bokDelar); delar.set(l.slag, SKRIFT.bokDelar); }
+    if (kan.includes('bok') && delar.get(l.slag)) delar.set(l.slag, delar.get(l.slag)! - 1);
+    else if (kan.includes('pergament') && blad >= 1) blad--;
+    else continue;
+    black--; min += skrivMinuter(l);
+  }
+  return min;
+}
+satKo({ skriva: skrivKo });
 // var och hur länge hen skriver (steg 10.6.11): vid en ledig skrivpulpet fortare, annars för hand där hen är (at, vid elden)
 export function skrivPlats(s: State, p: Person, at: { x: number; y: number }, min: number = SKRIFT.skrivMin) {
   const st = stationFor(s, 'skriva', p);

@@ -12,9 +12,9 @@ import { han } from './ord';
 import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
-import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
+import { avFamiljen, addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
 import { type Materialslag, type TandRoll, foretagSaknar, materialBuffert, tandBuffert, tandRad, tandRoll, tandSlag } from './forradsmal';
-import { Behov, getable, isFamily, takeMaterial } from './behov';
+import { utanforKretsen, Behov, getable, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
 import { MOTGANG } from './motgang';
@@ -147,20 +147,21 @@ export function familjVedDygn(s: State, fam: readonly Person[]) {
   const per = vedPerDygn(s) * fam.length / Math.max(1, living(s).length);
   return per > 0 ? iHelaForradet(() => fam.reduce((a, q) => a + bransle(k => ownsAmount(s, q, k)), 0)) / per : 0;
 }
-// ... och hur många dygn p själv har bränsle (egnaMatDygn i behov.ts): sitt eget, byns och det hen bär, och det familjen äger
-// (isFamily), mot p:s del av det elden bränner
+// ... och hur många dygn p själv har bränsle (egnaMatDygn i behov.ts): det hen får elda med (fuelFor) och det de andra i familjen
+// äger, mot p:s del av det elden bränner
 export function egnaVedDygn(s: State, p: Person) {
   const per = vedPerDygn(s) / Math.max(1, living(s).length);
   if (per <= 0) return 0;
-  return iHelaForradet(() => bransle(k => takeLimit(s, k, p) + iBordan(p, k)) + living(s).reduce((a, q) => q !== p && isFamily(q, p) ? a + bransle(k => ownsAmount(s, q, k)) : a, 0)) / per;
+  return iHelaForradet(() => fuelFor(s, p) + utanforKretsen(s, p, q => bransle(k => ownsAmount(s, q, k)))) / per;
 }
-// Elden ägs av hela byn, men veden följer ägandet: man eldar med byns och sin egen. fran = den man stjäl av (behov.ts)
+// Elden ägs av hela byn, men veden följer ägandet: man eldar med byns, sin egen och familjens, samma fråga som maten (takeLimit i lager.ts,
+// steg 16.3.614). fran = den man stjäl av (behov.ts)
 // bränslet p får elda med, räknat i ved
 export const fuelFor = (s: State, p: Person, fran?: number) => bransle(k => takeLimit(s, k, p, fran) + (fran !== undefined ? 0 : iBordan(p, k))); // med det hen bär dit
 // ta bränsle ur förrådet (steg 16.3.122: ordningen ur fälten i SAKER): det av tändmaterialet som är över tändningens buffert först
 // (grenarna, steg 12.1.52), sedan i bränslets ordning (bransleSlag: det torra före det blöta, och det som värmer mest först), i hela
 // saker utom det sista av en sliten hög; ger hur mycket som togs, räknat i ved. p = den som tar det: byns först, sedan sitt eget
-// (egendom.ts). ag får vems bränslet var, räknat i ved; tog får det som togs per sort i hela saker och vems det var, så att det
+// och familjens (egendom.ts), som är en gåva. ag får vems bränslet var, räknat i ved; tog får det som togs per sort i hela saker och vems det var, så att det
 // som blir över går tillbaka som samma saker (steg 12.1.215). Bördans blöta del (task.blotVed) är den blöta veden (steg 7.3.4: torr
 // ved tas först) och det blöta bränslet, av allt som togs
 export type Tog = Record<string, { n: number; ag: Del }>;
@@ -173,6 +174,7 @@ export function takeFuel(s: State, n0: number, p?: Person, ag?: Del, fran?: numb
   const ta = (k: string, m: number) => {
     if (m <= 1e-9) return;
     const v = bransleOf(k), ut: Uttag = { blot: 0 }, d = use(s, p, k, m, true, fran, ut);
+    if (p && fran === undefined) avFamiljen(s, p, k, d);
     if (ag) addDel(ag, d, v);
     minns(tog, k, m, d);
     n -= m * v; tot += m * v; blot += (SAKER[k]!.blot ? m : ut.blot) * v; // den blöta veden räknas i uttaget (lager.ts), det blöta bränslet helt
@@ -609,7 +611,7 @@ function skots(s: State, f: Fire) {
 // sättet elda i värmen (VARMA i varme.ts): p, som fryser, lägger ved på en eld hen hör till när önskan på den (onskanPa) är klart över
 // det som ligger på. Poängen är önskan över bränslet gånger plikten, minus avståndet; en i taget vid varje eld
 export function eldaVal(s: State, p: Person): { spot: { x: number; y: number }; dur: number; ref?: number; why: string; mal: number } | undefined {
-  if (ageOf(p, s.now) < ALDER.hjalper || fuelStock(s) < ELD.hamtaMin || fuelFor(s, p) < ELD.hamtaMin) return undefined; // bara den som har ved att ta (byns eller sin egen)
+  if (ageOf(p, s.now) < ALDER.hjalper || fuelStock(s) < ELD.hamtaMin || fuelFor(s, p) < ELD.hamtaMin) return undefined; // bara den som har ved att ta (byns, sin egen eller familjens)
   const ppl = living(s), vc = byFryser(ppl);
   let bast: { f: Fire; why: string; mal: number } | undefined, bs = 0;
   for (const f of eldarFor(s, p)) {
@@ -741,7 +743,8 @@ export function woodDays(s: State) { return fuelStock(s) / vedPerDygn(s); }
 export const vedPerDygn = (s: State) => hearthOf(s.fire).burn * 24;
 
 // ---------- ved till elden ----------
-// Den enkla eldstaden ägs av hela byn, men veden följer det vanliga ägandet: man eldar med byns ved och sin egen
+// Den enkla eldstaden ägs av hela byn, men veden följer det vanliga ägandet: man eldar med byns ved, sin egen och
+// familjens
 // (vem som hämtar väljs längre upp i filen, bland dem som har ved att ta). Den som fryser när elden behöver mer ved och inte har
 // någon ber om den som gåva, och stjäl först när kylan håller på att döda hen: hen hämtar då den andras ved till elden.
 export const VED: Behov = {
@@ -750,7 +753,6 @@ export const VED: Behov = {
   kvar: () => 3, // så mycket ved som brinner på sex timmar
   behover: (s, p) => { const f = hemEld(s, p); return p.warm < KROPP.fryser && (f.lit || emberOn(s, f)) && f.fuel < onskanPa(s, p, f).v; },
   fara: (_s, p) => p.warm < KROPP.frysdod ? 1 - p.health : 0, // man fryser ihjäl när kroppsvärmen är nästan slut, och hälsan sjunker
-  far: (s, p, k, utan) => utan === 'byn' ? ownsAmount(s, p, k) : takeLimit(s, k, p), // sitt eget och byns, som elden tar (fuelFor)
   // stölden: p hämtar den andras ved till elden (steg.ts räknar den när den tas). Annars hämtar den som väljs längre upp
   anvand: (s, p, fran) => { if (fran !== undefined && ageOf(p, s.now) >= ALDER.hjalper && p.task?.act !== 'sova') fetchFuel(s, p, 'Fryser och tar någon annans ved till elden', fran); return 0; },
 };

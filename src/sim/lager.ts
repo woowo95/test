@@ -24,7 +24,7 @@ import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
-import { BYN, Del, addDel, arKyrka, kyrkaId, matGavaKrok, sumOf, takeOrder } from './egendom';
+import { BYN, Del, addDel, arKyrka, kyrkaId, gavaKrok, sumOf, takeOrder } from './egendom';
 import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag } from './saker';
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
@@ -418,10 +418,11 @@ export const ownedSum = (s: State, k: string) => sumOf(agOf(s, k));
 export const villageAmount = (s: State, k: string) => Math.max(0, amountOf(s, k) - ownedSum(s, k));
 // det av slaget k som p får ta: sitt eget och byns
 export const mayTake = (s: State, p: Person, k: string) => ownsAmount(s, p, k) + villageAmount(s, k);
-// det av slaget k som får tas: ägarens (fran, stöld), annars p:s eget och byns, annars allt
 // det av slaget k som någon tro äger (steg 10.3.17)
 export const kyrkornas = (s: State, k: string) => { const d = agOf(s, k); let n = 0; if (d) for (const o in d) if (+o < BYN) n += d[o]; return n; };
-export const takeLimit = (s: State, k: string, p?: Person, fran?: number) => fran !== undefined ? ownsId(s, fran, k) : p ? mayTake(s, p, k) : amountOf(s, k) - kyrkornas(s, k);
+// det av slaget k som får tas till ett behov (maten och veden till elden, steg 16.3.614): ägarens (fran, stöld), annars det p får ta till
+// sig själv (farTaSjalv), annars allt
+export const takeLimit = (s: State, k: string, p?: Person, fran?: number) => fran !== undefined ? ownsId(s, fran, k) : p ? farTaSjalv(s, p, k) : amountOf(s, k) - kyrkornas(s, k);
 // allt p äger i förrådet, per slag (i den ordning slagen först har ägare bland stackarna, som förut)
 // hela förrådet också när frågan ställs inom räckhåll (iRackhall): agOf räknar då bara stackarna där, och ett slag som
 // bara ligger utom räckhåll gav inga ägare (kraschen i lagens röst, steg 12.1.229). Också det som ligger under vatten är hens
@@ -1025,12 +1026,12 @@ export function urHanderna<T>(p: Person, f: () => T): T { const h0 = handen; han
 export const iRackvidd = (p: { x: number; y: number }, a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) <= LAGER.rackvidd;
 // det blöta av det amountOf räknar av slaget k där frågan ställs: inom räckhåll stackarna där, annars de i förrådet (och vid
 // arbetet). Bara veden har blöta högar (blotved.ts, torrVed)
-export function blotAv(s: State, k: string) {
-  let n = 0;
-  const g = nara ? undefined : lagerRutor(s);
-  for (const a of stackarAv(s, k)) if (a.blot && (g ? (lagradI(s, g, a.x, a.y) || !!vidPlats && iRackvidd(vidPlats, a)) && na(s, a) : nas(s, a))) n += a.n;
-  return n;
+export function blotaHogar(s: State, k: string): Stack[] {
+  const g = nara ? undefined : lagerRutor(s), ut: Stack[] = [];
+  for (const a of stackarAv(s, k)) if (a.blot && (g ? (lagradI(s, g, a.x, a.y) || !!vidPlats && iRackvidd(vidPlats, a)) && na(s, a) : nas(s, a))) ut.push(a);
+  return ut;
 }
+export const blotAv = (s: State, k: string) => blotaHogar(s, k).reduce((n, a) => n + a.n, 0);
 // den närmaste stacken i förrådet utom räckhåll från p med något av slagen (det gömda i sin värdstack)
 // (med ägaren fran: bara stackar där fran äger något, som kyrkans mat till högtiden)
 // ok: stacken duger (t.ex. att p får ta något där, steg 11.1.77); frågas bara om den som är närmast hittills
@@ -1296,7 +1297,7 @@ function familjensDel(s: State, p: Person, d: Del | undefined) {
 // den i familjen vars mat av slaget k p tar när varken hen själv eller byn har någon hel (måltiden vid bordet, HAMTAS.maltid): den som har mest
 export function familjensMat(s: State, p: Person, k: string): number | undefined {
   if (mayTake(s, p, k) >= 1) return undefined;
-  const d = agOf(s, k) ?? {}, av = Object.keys(d).map(Number).filter(o => d[o] >= 1 && o > BYN && o !== p.id).filter(o => { const q = byId(s, o); return !!q && alive(q) && (q.partner === p.id || isKin(q, p)); });
+  const d = agOf(s, k) ?? {}, av = Object.keys(d).map(Number).filter(o => d[o] >= 1 && o > BYN && o !== p.id).filter(o => { const q = byId(s, o); return !!q && alive(q) && arFamilj(q, p); });
   return av.length ? av.reduce((a, o) => d[o] > d[a] ? o : a) : undefined;
 }
 // det p får ta utan att be om det (Behovsstegen): sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228). Det är maten p
@@ -1304,11 +1305,13 @@ export function familjensMat(s: State, p: Person, k: string): number | undefined
 // valet, tiden för arbetet och hämtningen frågar farTa, arbetet det p har till hands (farTaHand), och röttiden stackarna där p
 // får ta något (farTaUr)
 // I arbetet åt ett företag är det bara det ägaren äger (arbetarAt i tjanst.ts, steg 16.3.239)
-export const farTa = (s: State, p: Person, k: string) => { const at = arbetarAt(p); return at !== undefined ? ownsId(s, at, k) : farAta(s, p, k); };
-// maten p får äta, utöver matdelarna: om hen har mat (hasFor i behov.ts), vad hen väljer (forstaMat) och vad hen tar (takeFood) är samma
-// fråga, och alla tre hoppar över det hen inte äter (ataKan). utan = räkna inte familjens, eller inte byns. Det gäller också den som arbetar åt ett företag: maten äter hen själv
+export const farTa = (s: State, p: Person, k: string) => { const at = arbetarAt(p); return at !== undefined ? ownsId(s, at, k) : farTaSjalv(s, p, k); };
+// det p får ta till sina egna behov: maten hen äter, utöver matdelarna, och bränslet hen lägger på elden (takeLimit, steg 16.3.614). Om hen
+// har (hasFor i behov.ts), vad hen väljer (forstaMat, fuelFor) och vad hen tar (takeFood, takeFuel) är samma fråga, och för maten hoppar
+// alla över det hen inte äter (ataKan). utan = räkna inte familjens, eller inte byns. Det gäller också den som arbetar åt ett företag:
+// maten äter hen själv
 export type Utan = 'familjen' | 'byn';
-export const farAta = (s: State, p: Person, k: string, utan?: Utan) => (utan === 'byn' ? ownsAmount(s, p, k) : mayTake(s, p, k)) + (utan === 'familjen' ? 0 : familjens(s, p, k));
+export const farTaSjalv = (s: State, p: Person, k: string, utan?: Utan) => (utan === 'byn' ? ownsAmount(s, p, k) : mayTake(s, p, k)) + (utan === 'familjen' ? 0 : familjens(s, p, k));
 export const farTaHand = (s: State, p: Person, k: string) => iBordan(p, k) + iRackhall(p.x, p.y, () => farTa(s, p, k));
 export const farTaUr = (s: State, p: Person) => (a: Stack) => arbetarAt(p) !== undefined ? (a.ag?.[arbetarAt(p)!] ?? 0) > 1e-9 : a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
 // den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först
@@ -1322,14 +1325,16 @@ function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: stri
   return bast;
 }
 // den mat p tar först, med samma poäng som takeFood: det som bärs till bordet (HAMTAS.maltid, steg 12.1.56)
-export function forstaMat(s: State, p: Person) { const delar = matdelar(s, p); return bastaMat(s, p, matPoang(s, p), k => farAta(s, p, k) >= 1 || delar.some(o => ownsId(s, o, k) >= 1))?.k; }
+export function forstaMat(s: State, p: Person) { const delar = matdelar(s, p); return bastaMat(s, p, matPoang(s, p), k => farTaSjalv(s, p, k) >= 1 || delar.some(o => ownsId(s, o, k) >= 1))?.k; }
 // ... och matdelen den tas ur, när p varken själv, i familjen eller av byns har något av slaget (steg 16.3.579)
-export const forstaMatUr = (s: State, p: Person, k: string) => farAta(s, p, k) >= 1 ? undefined : matdelar(s, p).find(o => ownsId(s, o, k) >= 1);
+export const forstaMatUr = (s: State, p: Person, k: string) => farTaSjalv(s, p, k) >= 1 ? undefined : matdelar(s, p).find(o => ownsId(s, o, k) >= 1);
+// det p tagit till sitt behov ur familjens del (ag: vems det var) är en gåva från den (Behovsstegen, steg 15.1.228 och 16.3.614)
+export function avFamiljen(s: State, p: Person, k: string, ag: Del) { for (const o in ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && ag[o] > 1e-9 && arFamilj(g, p)) gavaKrok.f(s, g, p, k, ag[o]); } }
 export function takeFood(s: State, n: number, p?: Person, fran?: number) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
   const tag = (k: string, v: number, poang?: (a: Stack) => number) => {
     const r = takeOwn(s, k, v, p, false, fran, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
-    if (p && fran === undefined) for (const o in r.ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && r.ag[o] > 1e-9) matGavaKrok.f(s, g, p, k, r.ag[o]); } // familjens mat (steg 15.1.228)
+    if (p && fran === undefined) avFamiljen(s, p, k, r.ag); // familjens mat (steg 15.1.228)
     return r.n;
   };
   if (!p) { for (const k of FOOD) { if (n - got <= 1e-12) break; const v = Math.min(n - got, takeLimit(s, k, p, fran)); if (v > 1e-12) tag(k, v); } return { n: got, c: got > 0 ? cw / got : 1, per }; }
@@ -1339,7 +1344,7 @@ export function takeFood(s: State, n: number, p?: Person, fran?: number) {
     const b = bastaMat(s, p, poang, k => !slut.has(k));
     if (!b) break;
     const k = b.k, hand = fran !== undefined ? 0 : iBordan(p, k);
-    const v = Math.min(n - got, amountOf(s, k) + hand, (fran === undefined ? farAta(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
+    const v = Math.min(n - got, amountOf(s, k) + hand, takeLimit(s, k, p, fran) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
     const fick = v > 1e-12 ? tag(k, v, poang) : 0;
     if (fran === undefined) for (const o of delar ??= matdelar(s, p)) { // sedan ur en matdel som ger p mat, också det hen bär av den till bordet
       if (n - got <= 1e-12) break;
@@ -1347,7 +1352,7 @@ export function takeFood(s: State, n: number, p?: Person, fran?: number) {
       if (m <= 1e-12) continue;
       const r = takeOwn(s, k, m, p, true, o, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
     }
-    if (fick <= 1e-12 || farAta(s, p, k) < 1e-9) slut.add(k); // inget mer att få av slaget
+    if (fick <= 1e-12 || farTaSjalv(s, p, k) < 1e-9) slut.add(k); // inget mer att få av slaget
   }
   return { n: got, c: got > 0 ? cw / got : 1, per };
 }

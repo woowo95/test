@@ -37,7 +37,7 @@ import { clamp, rnd } from './slump';
 import { brunnFinns, brunnKrok, genomIsenVid, halMin, halVal, islagt, naVattnet, vakNabar } from './is';
 import { Act, GRANNAR4, H, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
-import { hallsAvSar, hemma, hinnerGa, kanGa, kanInteHamta, kroppLust, tidKvar, tillkalla, trycker, vardarNu, vardatSjuk } from './halsa';
+import { annanTrycker, hallsAvSar, hemma, hinnerGa, kanGa, kanInteHamta, kroppLust, tidKvar, tillkalla, trycker, tryckerSjalvSen, vardarNu, vardatSjuk } from './halsa';
 import { GANG, kroppFart } from './gang';
 import { hjalperFange } from './fangelse';
 import { RECEPTVATTEN, Ting, freeTools, harMed, ingenHar, ledigtSom, tingOf, toolsOf, vattenI, vattenIByn } from './agande';
@@ -436,7 +436,7 @@ const barsVatten = (s: State, g: Person, q: Person) => andraGor(s, 'vatten', g, 
 // förblöder (hinnerGa; Hämta eller stanna). Raden vatten väljs då, och sedan vårdar hen igen
 export function vardarHamtar(s: State, g: Person, q: Person) {
   if (!vardarNu(g, q) || q.task && DRICKA_ACTS.has(q.task.act)) return false; // q är inte på väg att dricka själv
-  const trycks = trycker(s, q, q.id);
+  const trycks = trycker(s, q, q.id) || annanTrycker(s, q) && tryckerSjalvSen(q); // hen trycker själv när vårdaren släpper (steg 16.3.613)
   if (!torstVarre(q, trycks) || barsVatten(s, g, q)) return false;
   const d = vattenVal(s, g);
   if (d?.ref !== q.id) return false;

@@ -135,13 +135,14 @@ function valjBrygd(s: State, p: Person, opt?: { utanVatten?: true }): BryggaVal 
 satSats('brygd', { i: (_s, t) => !!t.sats, bort: (_s, t) => { t.sats = undefined; }, ut: (_s, t) => t.sats!.klar ? [] : Object.entries(BRYGD[t.sats!.v]!.av).map(([k, n]) => ({ k, n })) });
 satSats('brannpanna', { i: (_s, t) => !!t.bran, bort: (_s, t) => { t.bran = undefined; }, eldTim: (_s, t) => Math.max(0, t.bran!.kvar) / HOUR });
 // kön vid bryggkaren (KO, steg 16.3.159): satserna som saknas av dryckerna någon i byn kan brygga, mot det byn vill ha och med
-// det som jäser inräknat, gånger arbetet att lägga och tappa en sats; satserna som jäst klart och ska tappas; och spriten som saknas
+// det som jäser inräknat, gånger arbetet att lägga och tappa en sats; satserna som jäst klart och ska tappas; och spriten som saknas, som väntar på karet när
+// byn inte har något (steg 16.3.521) och annars bränns i ett kar med brännpanna: ett kar till utan pannan hjälper inte
 const kanNagon = (s: State, tek: string) => living(s).some(p => knows(p, tek));
 const iKaren = (s: State, v: BrygdId) => karen(s).reduce((n, k) => n + (k.sats?.v === v ? k.sats.n : 0), 0);
 satKo({
   brygga: s => BRYGD_LIST.reduce((m, v) => m + (kanNagon(s, BRYGD[v].tek) ? Math.max(0, Math.ceil((villHaAv(s, v as Materialslag) - vatskaAv(s, v) - iKaren(s, v)) / BRYGD[v].ger - 1e-9)) * (BRYGG.prepMin + BRYGG.tappMin) : 0), 0),
   tappa: s => karen(s).filter(k => k.sats?.klar || k.bran && k.bran.kvar <= 0).length * BRYGG.tappMin,
-  branna: s => kanNagon(s, 'sprit') && karen(s).some(k => k.med?.includes('brannpanna')) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
+  branna: s => kanNagon(s, 'sprit') && (k => !k.length || k.some(t => t.med?.includes('brannpanna')))(karen(s)) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
 });
 // det bryggden har bruk för (steg 16.3.459): det en sats tar av varje dryck som någon kan brygga, byn har ett kar till och vill ha mer av,
 // och kornet till maltet när det saknas

@@ -20,7 +20,7 @@ import { prastOf } from './kult';
 import { behovAv, betalVarde, DELA, personPart, saknarNu } from './behov';
 import { grundvarde, formogenheter } from './varde';
 import { kroppensMat } from './ekonomi';
-import { amountOf, ownsAmount, ownsId } from './lager';
+import { farTaSjalv, amountOf, ownsId } from './lager';
 import { rusLust } from './rus';
 import { FOOD, maltidsNiva } from './saker';
 import { MALTIDSNIVA } from './ratter';
@@ -89,8 +89,8 @@ function attSalja(s: State, ag: number | undefined, ks: string[]): string[] {
   const har = harVaror(s, ag), p = ag > 0 ? byId(s, ag) : undefined, nu = ks.filter(k => har(k) >= 1);
   return p ? [...nu, ...kanSkaffaVaror(s, p, ks.filter(k => !nu.includes(k)))] : nu;
 }
-// den bästa maten p har hemma
-const hemmaNoje = (s: State, p: Person) => FOOD.reduce((m, k) => { const n = MALTIDSNIVA[maltidsNiva(k)].humor; return n > m && ownsAmount(s, p, k) >= 1 ? n : m; }, 0);
+// den bästa maten p har hemma: sin egen och familjens
+const hemmaNoje = (s: State, p: Person) => FOOD.reduce((m, k) => { const n = MALTIDSNIVA[maltidsNiva(k)].humor; return n > m && farTaSjalv(s, p, k, 'byn') >= 1 ? n : m; }, 0);
 export const skick = (n: number) => clamp(0.6 + n / 25, 0.6, 1.4);
 // arbetena varje verksamhet har: disken, varorna som ställs fram och rummet som hålls rent
 export const ALLAS_ARBETEN: readonly string[] = ['betjana', 'stallaFram', 'stada'];
@@ -403,7 +403,7 @@ export function foretagTimme(s: State) {
   const tagna = new Set<number>();
   for (const f of s.foretag) if (f.hus !== undefined) {
     const h = foretagetsHus(s, f);
-    if (!h) { f.hus = undefined; continue; } // huset revs eller fick en annan funktion
+    if (!h) { f.hus = f.salu = undefined; continue; } // huset revs eller fick en annan funktion: utan hus är företaget inte till salu, och i nästa hus prövas det igen (dygnet i stangning.ts, steg 16.3.561)
     const ag = agareAv(h);
     if (ag !== f.ag) f.ag = ag; // företaget följer huset när det ärvs
     tagna.add(h.id);

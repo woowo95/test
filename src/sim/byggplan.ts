@@ -881,8 +881,11 @@ const salesPlats = (s: State, h: Hus) => gridOf(s).rooms.filter(r => r.hus === h
 // Alla hus där man bor eller umgås går att köpa (steg 9.2.109), men priset följer hur mycket säljaren behöver huset. Förrådshus,
 // verkstäder (en station står där), torkhus och vedbodar är inga bostäder och säljs inte
 export function kopbart(s: State, h: Hus): boolean {
-  return !!h.klar && !h.ut && KOPBARA.has(fnId(h)) && !harArbete(s, h);
+  return husStar(h) && KOPBARA.has(fnId(h)) && !harArbete(s, h);
 }
+// huset står färdigt (steg 16.3.561): alla väggar är byggda, ingen har rasat och det byggs inte ut. Det gäller alla hus som säljs, också
+// ett företags (foretagMarknad i stangning.ts), där det däremot får stå en station man arbetar vid
+export const husStar = (h: Hus) => !!h.klar && !h.ut;
 const KOPBARA = new Set<Fn>(['sovsal', 'familjehus', 'samling']);
 // behöver säljaren huset? 0 = nej: familjen är borta eller huset är för stort för den, eller byns sovsal står tom; 1 = ja
 export function saljBehov(s: State, h: Hus): number {
@@ -988,6 +991,7 @@ function husAffar(s: State) {
   const led = ledareOf(s), bud = h.ag !== undefined ? undefined : led && naraK(led) ? led : living(s).find(q => naraK(q) && ageOf(q, s.now) >= ALDER.vuxen);
   if (h.ag === undefined && !bud) return;
   delete s.husAffar;
+  if (kopPris(s, a.ag, nyttLika(s, h), h.ag) < saljPris(s, h)) return; // sedan planen har köparen blivit fattigare eller huset dyrare: ingen säljer under sitt lägsta pris (steg 16.3.561)
   kopHus(s, h, a.ag, bud);
 }
 // ---------- dragningen mot mitten: det skadade huset (steg 9.4.6, Byggplanen: Dragningen mot mitten) ----------

@@ -219,6 +219,8 @@ export const BINAMN: Record<IntryckTyp, BinamnDef> = BDEF;
 // (det som hänt), {tillstand} = det byn tycker att hen är när ingen har ett bevis (tillst, steg 6.7.6)
 // mallarna från de nya systemen (steg 12.1.135): krönikans varianter (iBy) och personens (iPerson, beskrivningen och eftermälet)
 const iBy = (f: Fyllning) => f.person !== true, iPerson = (f: Fyllning) => f.person === true;
+// ett byte där båda gett något (l_byte och k_handel): texten om det ena är annars tom (steg 16.3.561)
+const bada = (f: Fyllning) => f.fatt !== '' && f.betal !== '' && f.fick !== '' && f.gav !== '';
 const MDEF = {
   hedersnamn: [
     { t: 'Byn har börjat kalla {namn} för {binamn}, för {hen} {skal}.', om: f => !f.tillst },
@@ -2364,18 +2366,23 @@ const MDEF = {
   ],
   // ---------- loggens vanligaste rader (steg 6.7.7) ----------
   // Skrivs med loggBer (nedan). Den första varianten är den gamla fasta raden, så att inget fakta försvinner
-  l_byte: [ // {namn} fick {fatt} av {med} och gav {betal}; desperat = {namn} höll på att dö
-    { t: '{namn} bytte med {med}: {fatt} mot {betal}.', om: f => !f.desperat },
-    { t: '{namn} fick {fatt} av {med} och gav {betal} för det.', om: f => !f.desperat },
-    { t: '{namn} gav {med} {betal} för {fatt}.', om: f => !f.desperat },
-    { t: '{med} lät {namn} få {fatt} mot {betal}.', om: f => !f.desperat },
-    { t: '{namn} och {med} kom överens: {fatt} mot {betal}.', om: f => !f.desperat },
-    { t: '{namn} och {med} bytte: {fatt} mot {betal}. {namn} höll på att dö.', om: f => !!f.desperat },
-    { t: '{namn} höll på att dö och fick {fatt} av {med} mot {betal}.', om: f => !!f.desperat },
-    { t: '{namn} och {med} lade fram varorna på var sin filt och tog i hand: {fatt} mot {betal}.', om: f => !f.desperat && f.stort === true && !f.handlare },
-    { t: 'Handlaren {med} hade det {namn} ville ha: {fatt}. {namn} betalade med {betal}.', om: f => !f.desperat && f.handlare === 'med' },
-    { t: 'Handlaren {namn} köpte {fatt} av {med} och betalade med {betal}.', om: f => !f.desperat && f.handlare === 'namn' },
-    { t: 'Det var redan mörkt när {namn} och {med} gjorde upp: {fatt} mot {betal}.', om: f => !f.desperat && f.natt === true },
+  l_byte: [ // {namn} fick {fatt} av {med} och gav {betal}; desperat = {namn} höll på att dö. Har bara den ena gett något är den andra texten tom (steg 16.3.561)
+    { t: '{namn} bytte med {med}: {fatt} mot {betal}.', om: f => bada(f) && !f.desperat },
+    { t: '{namn} fick {fatt} av {med} och gav {betal} för det.', om: f => bada(f) && !f.desperat },
+    { t: '{namn} gav {med} {betal} för {fatt}.', om: f => bada(f) && !f.desperat },
+    { t: '{med} lät {namn} få {fatt} mot {betal}.', om: f => bada(f) && !f.desperat },
+    { t: '{namn} och {med} kom överens: {fatt} mot {betal}.', om: f => bada(f) && !f.desperat },
+    { t: '{namn} och {med} bytte: {fatt} mot {betal}. {namn} höll på att dö.', om: f => bada(f) && !!f.desperat },
+    { t: '{namn} höll på att dö och fick {fatt} av {med} mot {betal}.', om: f => bada(f) && !!f.desperat },
+    { t: '{namn} och {med} lade fram varorna på var sin filt och tog i hand: {fatt} mot {betal}.', om: f => bada(f) && !f.desperat && f.stort === true && !f.handlare },
+    { t: 'Handlaren {med} hade det {namn} ville ha: {fatt}. {namn} betalade med {betal}.', om: f => bada(f) && !f.desperat && f.handlare === 'med' },
+    { t: 'Handlaren {namn} köpte {fatt} av {med} och betalade med {betal}.', om: f => bada(f) && !f.desperat && f.handlare === 'namn' },
+    { t: 'Det var redan mörkt när {namn} och {med} gjorde upp: {fatt} mot {betal}.', om: f => bada(f) && !f.desperat && f.natt === true },
+    { t: '{namn} fick {fatt} av {med} utan att ge något för det.', om: f => f.betal === '' && !f.desperat },
+    { t: '{med} lät {namn} ta över {fatt} och bad inte om något tillbaka.', om: f => f.betal === '' && !f.desperat },
+    { t: '{namn} höll på att dö och fick {fatt} av {med} utan att ge något för det.', om: f => f.betal === '' && !!f.desperat },
+    { t: '{med} fick {betal} av {namn} utan att ge något för det.', om: f => f.fatt === '' },
+    { t: '{namn} lät {med} ta över {betal} och bad inte om något tillbaka.', om: f => f.fatt === '' },
   ],
   l_gava: [ // {namn} gav {varor} till {om}; fara = {om} höll på att dö, barn = {om} är ett barn
     { t: '{namn} gav {varor} till {om}.', om: f => !f.fara },
@@ -2701,14 +2708,16 @@ const MDEF = {
   // handeln (behov.ts, vid ett stort byte): {a} och {b}, {fick} = det a fick, {gav} = det a gav. {afor} och {bfor} är namnet med
   // "för byn" när någon handlar för byn; det står första gången namnet nämns, och sedan bara namnet (steg 15.1.48)
   k_handel: [
-    { t: '{afor} bytte till sig {fick} av {bfor} för {gav}.', om: iBy },
-    { t: 'Det var {arstid} när {afor} gjorde ett stort byte med {bfor}: {fick} för {gav}.', om: iBy },
-    { t: '{afor} och {bfor} gjorde upp om ett byte: {gav} mot {fick}.', om: iBy },
-    { t: 'Byn talade länge om bytet då {afor} fick {fick} av {bfor}.', om: iBy },
-    { t: '{afor} gav {gav} och fick {fick} av {bfor}.', om: iBy },
-    { t: '{afor} handlade med {bfor} och fick {fick}.', om: iBy },
-    { t: 'Handlaren {b} hade burit sina varor långt, och {afor} bytte till sig {fick} för {gav}.', om: f => iBy(f) && f.handlareB === true },
-    { t: '{afor} och {bfor} lade ut sina varor på var sin filt och tog i hand: {gav} mot {fick}.', om: f => iBy(f) && f.stort === true && !f.handlareB },
+    { t: '{afor} bytte till sig {fick} av {bfor} för {gav}.', om: f => iBy(f) && bada(f) },
+    { t: 'Det var {arstid} när {afor} gjorde ett stort byte med {bfor}: {fick} för {gav}.', om: f => iBy(f) && bada(f) },
+    { t: '{afor} och {bfor} gjorde upp om ett byte: {gav} mot {fick}.', om: f => iBy(f) && bada(f) },
+    { t: 'Byn talade länge om bytet då {afor} fick {fick} av {bfor}.', om: f => iBy(f) && bada(f) },
+    { t: '{afor} gav {gav} och fick {fick} av {bfor}.', om: f => iBy(f) && bada(f) },
+    { t: '{afor} handlade med {bfor} och fick {fick}.', om: f => iBy(f) && bada(f) },
+    { t: 'Handlaren {b} hade burit sina varor långt, och {afor} bytte till sig {fick} för {gav}.', om: f => iBy(f) && bada(f) && f.handlareB === true },
+    { t: '{afor} och {bfor} lade ut sina varor på var sin filt och tog i hand: {gav} mot {fick}.', om: f => iBy(f) && bada(f) && f.stort === true && !f.handlareB },
+    { t: '{afor} fick {fick} av {bfor} utan att ge något för det.', om: f => iBy(f) && f.gav === '' },
+    { t: 'Byn talade länge om att {bfor} fick {gav} av {afor} utan att ge något för det.', om: f => iBy(f) && f.fick === '' },
   ],
   // djuren (tamdjur.ts, när byn får sitt första tamdjur och när ett djur dör): {djur} = 'en ko', {hur} = 'av hunger', {agare}, {forsta}
   k_djur: [
