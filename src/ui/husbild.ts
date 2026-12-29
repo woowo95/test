@@ -16,6 +16,10 @@ import { VAGGBILD, ruinGrannar, ruinPunkter, rutBild } from './timmerbild';
 // Timmerväggar och trägolv som pixelbilder, 8×8 punkter per ruta beroende på grannarna (steg 2.2.13), i lagret
 // `husLayer`. `ritaHus` säger vilka rutor den ritat; resten (ris, jord, det som inte är påbörjat) ritas i foremal.ts
 
+// husens bitar, och över dem lagerplatsernas yta (steg 16.3.639, foremal.ts), så att skuggorna faller på båda (ui/skugga.ts)
+const husBitar = new PIXI.Container();
+export const lagerLayer = new PIXI.Container();
+husLayer.addChild(husBitar, lagerLayer);
 const cache = new Map<string, HTMLCanvasElement>(), formCache = new Map<string, HTMLCanvasElement | null>();
 const tex = new Map<string, PIXI.Texture>(), formTex = new Map<string, PIXI.Texture>();
 // bilden för rutan b, gjord en gång: c = punkterna, m = väggens form (stockarna), som kastar skugga på marken och golvet (steg 5.1.8,
@@ -50,6 +54,9 @@ function bildNu(s: State, b: Bit) {
   return r;
 }
 
+// det som är ritat i en husbit, för lagerplatsen som ligger på golvet (steg 16.3.639): nyckeln och färgerna ('' = marken syns)
+export const husYta = (s: State, b: Bit) => { const r = bildNu(s, b); return r && { key: r.key, farger: () => rutBild(s, b)!.punkter().map(q => q.col) }; };
+
 // den rasade muren på en liten karta (steg 13.1.2): punkterna räknas i timmerbild.ts
 const ruinCache = new Map<string, PIXI.Texture>();
 function ruinTextur(murar: Set<string>, x: number, y: number) {
@@ -74,8 +81,8 @@ export function ritaHus(s: State, bits: Bit[]) {
     if (!r) continue;
     let t = tex.get(r.key);
     if (!t) { t = PIXI.Texture.from(r.c, { scaleMode: PIXI.SCALE_MODES.NEAREST }); tex.set(r.key, t); }
-    let sp = husLayer.children[n++] as PIXI.Sprite | undefined;
-    if (!sp) { sp = new PIXI.Sprite(); husLayer.addChild(sp); }
+    let sp = husBitar.children[n++] as PIXI.Sprite | undefined;
+    if (!sp) { sp = new PIXI.Sprite(); husBitar.addChild(sp); }
     sp.texture = t; sp.position.set(b.x * TS, b.y * TS); sp.scale.set(TS / 16); sp.alpha = 1; sp.visible = true; // hel bild, även medan den byggs och när den slits (steg 5.5.1: inga genomskinliga färger)
     klara.add(b.id);
     if (r.m && b.k === 'vagg' && b.b >= 1) { // en färdig vägg kastar skugga
@@ -87,11 +94,11 @@ export function ritaHus(s: State, bits: Bit[]) {
   }
   const murar = (s.rester ?? []).filter(q => q.k === 'mur'), murSet = new Set(murar.map(q => `${q.x},${q.y}`));
   for (const q of murar) { // ruinens murar (steg 13.1.2) kastar skugga som väggarna
-    let sp = husLayer.children[n++] as PIXI.Sprite | undefined;
-    if (!sp) { sp = new PIXI.Sprite(); husLayer.addChild(sp); }
+    let sp = husBitar.children[n++] as PIXI.Sprite | undefined;
+    if (!sp) { sp = new PIXI.Sprite(); husBitar.addChild(sp); }
     sp.texture = ruinTextur(murSet, q.x, q.y); sp.position.set(q.x * TS, q.y * TS); sp.scale.set(TS / 16); sp.alpha = 1; sp.visible = true;
   }
-  for (let i = n; i < husLayer.children.length; i++) husLayer.children[i].visible = false;
+  for (let i = n; i < husBitar.children.length; i++) husBitar.children[i].visible = false;
   vaggSkuggor(former); takYtor(tak);
   return klara;
 }

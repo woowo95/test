@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -39,7 +39,7 @@ import { MAX_FOLK, ljusIVyn } from '../../ui/ljusvy';
 import { NATT_FRAG, morkerKvar, morkerPa, morkerSteg, nattPalett, sattMorker, skenLjus } from '../../ui/natt';
 import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
-import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
+import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, lagerYta, rakna, stallMark } from '../../ui/mark';
 import { rutBild, stenvagg } from '../../ui/timmerbild';
 import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, kundFran, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump, MATARBETE } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
@@ -22000,6 +22000,52 @@ SCENARIER.skygga = {
     koll.push([`i bilden springer det hela vägen (${sek.length} djur, som längst ${f1(Math.max(...sek))} gånger tiden i full fart) och stannar utanför avståndet (${nara} för nära)`, sek.length > 3 && Math.max(...sek) < 1.1 && !nara]);
     const vax = readFileSync(new URL('../../ui/vaxter.ts', import.meta.url), 'utf8');
     koll.push(['kartan skrämmer djuren med byborna och gästerna där de syns, och väljer farten med samma funktion som provet', /skrams = \[[^\n]*\.\.\.gast\]/.test(vax) && /gast = gaster\(\)/.test(vax) && vax.includes('springer(e, d, folk)')]);
+    return koll;
+  },
+};
+
+SCENARIER.lagermark = {
+  text: 'Steg 16.3.639: marken under en lagerplats syns. På gräs, bar jord, snö och ett trägolv får en liten del av punkterna sin egen färg ett steg mörkare i paletten, resten är orörda, och hörnen är markerade lika svagt. Inget raster: på en slät yta ändras bara hörnen',
+  kor: () => {
+    utanWebblasare();
+    const koll: Koll[] = [], W = 24, H = 16, n = W * H, BP = BIT * 16, w = 4 * 16, h = 3 * 16;
+    // marken i en lagerplats på fyra gånger tre rutor
+    const mark = (cover: number, sno: number) => {
+      stallMark({ W, H, tiles: new Uint8Array(n).fill(SIM.T.Gras), cover: new Float32Array(n).fill(cover), trees: new Float32Array(n), vatten: SIM.T.Vatten, sand: SIM.T.Sand, sten: SIM.T.Sten, lera: SIM.T.Lera, jord: t => t === SIM.T.Gras }, { ny: 2, gammal: 2, frac: 1 }, sno, 0, `lagermark ${cover}`, undefined);
+      const bitar = new Map<string, Int8Array>(), ut = new Int8Array(w * h);
+      for (let i = 0; i < ut.length; i++) {
+        const X = 6 * 16 + i % w, Y = 6 * 16 + Math.floor(i / w), bx = Math.floor(X / BP), by = Math.floor(Y / BP), k = `${bx},${by}`;
+        if (!bitar.has(k)) { const px = new Int8Array(BP * BP); rakna(bx * BP, by * BP, px); bitar.set(k, px); }
+        ut[i] = bitar.get(k)![(Y - by * BP) * BP + X - bx * BP]!;
+      }
+      return ut;
+    };
+    // golvet i ett färdigt hus: två gånger två rutor
+    const s = testBy(1); medHus(s);
+    for (const b of SIM.bitsOf(s)) if (b.k === 'golv') { b.m = 'tra'; b.mat = SIM.MATERIAL.tra!.n; }
+    SIM.touch(s);
+    const golv = SIM.bitsOf(s).find(b => [[0, 0], [1, 0], [0, 1], [1, 1]].every(([x, y]) => SIM.bitAt(s, b.x + x!, b.y + y!)?.k === 'golv'));
+    const golvPx = new Int8Array(32 * 32).fill(-1);
+    if (golv) for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) rutBild(s, SIM.bitAt(s, golv.x + x!, golv.y + y!)!)?.punkter().forEach((q, i) => { golvPx[(y! * 16 + (i >> 4)) * 32 + x! * 16 + i % 16] = FARGER.indexOf(q.col.toLowerCase()); });
+    const vanligast = (px: Iterable<number>) => { const r = new Map<number, number>(); for (const c of px) r.set(c >> 2, (r.get(c >> 2) ?? 0) + 1); return [...r].sort((a, b) => b[1] - a[1])[0]![0]; };
+    const under: number[] = [];
+    const horn = (i: number, w: number, h: number) => { const x = Math.min(i % w, w - 1 - i % w), y = Math.min(Math.floor(i / w), h - 1 - Math.floor(i / w)); return (y === 0 && x < 4) || (x === 0 && y < 4); };
+    for (const [namn, px, w1, h1] of [['gräs', mark(1, 0), w, h], ['bar jord', mark(0, 0), w, h], ['snö', mark(1, 1), w, h], ['trägolv', golvPx, 32, 32]] as const) {
+      const ut = lagerYta(px, w1, h1), andrad = [...ut.keys()].filter(i => ut[i]! >= 0), inne = andrad.filter(i => !horn(i, w1, h1));
+      const ramp = (c: number) => c >> 2, andel = andrad.length / ut.length;
+      const efter = [...px].map((c, i) => ut[i]! >= 0 ? ut[i]! : c);
+      under.push(vanligast(px));
+      koll.push([`${namn}: marken känns igen, dess vanligaste färg är densamma (${PALETT[vanligast(px)]!.id})`, vanligast(efter) === vanligast(px)]);
+      koll.push([`${namn}: allt som ligger under är palettens färger`, px.every(c => c >= 0 && c < FARGER.length)]);
+      koll.push([`${namn}: varje ändrad punkt är sin egen färg exakt ett steg mörkare (${andrad.length} punkter)`, andrad.length > 0 && andrad.every(i => ut[i] === px[i]! - 1 && ramp(ut[i]!) === ramp(px[i]!))]);
+      koll.push([`${namn}: skiftningen finns men är svag (${Math.round(andel * 100)} % av punkterna)`, inne.length > 0 && andel < 1 / 3]);
+      koll.push([`${namn}: hörnen är markerade (alla punkter där som har en mörkare ton)`, [...ut.keys()].filter(i => horn(i, w1, h1) && px[i]! % 4 > 0).every(i => ut[i] === px[i]! - 1)]);
+    }
+    koll.push(['gräset, jorden och snön är tre olika markslag', new Set(under.slice(0, 3)).size === 3]);
+    const slat = lagerYta(new Int8Array(w * h).fill(FARGER.length - 2), w, h);
+    koll.push(['på en slät yta ändras bara hörnen, så inget mönster läggs på', slat.every((v, i) => v >= 0 === horn(i, w, h))]);
+    const rit = readFileSync(new URL('../../ui/foremal.ts', import.meta.url), 'utf8');
+    koll.push(['kartan ritar bara de punkterna, i palettens färger', /lagerYta\(px, w, h\)\.forEach\(\(v, n\) => \{ if \(v >= 0\) \{ g\.fillStyle = PALETTENS\[v\]/.test(rit)]);
     return koll;
   },
 };

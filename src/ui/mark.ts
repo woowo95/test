@@ -227,7 +227,7 @@ function punkt(x: number, y: number): number {
 // ---------- en bit av kartan ----------
 export const BIT = 8; // rutor per bit
 const BP = BIT * 16;
-interface Bit { sp: PIXI.Sprite; c: HTMLCanvasElement; g: CanvasRenderingContext2D; img: ImageData; u: Uint32Array; px: Int8Array }
+interface Bit { sp: PIXI.Sprite; c: HTMLCanvasElement; g: CanvasRenderingContext2D; img: ImageData; u: Uint32Array; px: Int8Array; ny: number } // ny = hur många gånger den ritats
 const bitar: Bit[] = [];
 let bw = 0, bh = 0;
 export const markytaLayer = new PIXI.Container();
@@ -240,13 +240,35 @@ function ritaBit(bx: number, by: number) {
     const g = c.getContext('2d')!, img = g.createImageData(BP, BP);
     const sp = new PIXI.Sprite(PIXI.Texture.from(c, { scaleMode: PIXI.SCALE_MODES.NEAREST }));
     sp.position.set(bx * BP, by * BP); bitLayer.addChild(sp);
-    b = bitar[by * bw + bx] = { sp, c, g, img, u: new Uint32Array(img.data.buffer), px: new Int8Array(BP * BP) };
+    b = bitar[by * bw + bx] = { sp, c, g, img, u: new Uint32Array(img.data.buffer), px: new Int8Array(BP * BP), ny: 0 };
   }
   rakna(bx * BP, by * BP, b.px);
   for (let i = 0; i < b.px.length; i++) b.u[i] = RGBA[b.px[i]];
   b.g.putImageData(b.img, 0, 0);
-  b.sp.texture.baseTexture.update();
+  b.sp.texture.baseTexture.update(); b.ny++;
   const a = anim[by * bw + bx]; if (a) { a.ram = undefined; a.f = -1; } // vågorna räknas om efter den nya marken
+}
+// markens punkter som de är ritade i en yta (x0, y0, w, h i världens punkter): punkt() ger platsen i paletten, och ny ändras när
+// någon bit under ytan ritats om. Undefined tills hela ytan är ritad
+export function ritadMark(x0: number, y0: number, w: number, h: number) {
+  let ny = '';
+  for (let by = Math.floor(y0 / BP); by * BP < y0 + h; by++) for (let bx = Math.floor(x0 / BP); bx * BP < x0 + w; bx++) {
+    const b = bitar[by * bw + bx];
+    if (!b) return undefined;
+    ny += b.ny + ',';
+  }
+  return { ny, punkt: (x: number, y: number) => bitar[Math.floor(y / BP) * bw + Math.floor(x / BP)].px[(y % BP) * BP + x % BP] };
+}
+// marken eller golvet under en lagerplats (steg 16.3.639): px är det som ligger där (platser i paletten), och svaret är de punkter
+// som blir ett steg mörkare i sin egen ramp, -1 där det som ligger under är orört. En punkt mörknar när punkten till vänster eller
+// höger redan har den mörkare tonen: strån och korn som finns där blir lite bredare, och det släta förblir slätt. Och i varje
+// hörn mörknar fyra punkter längs varje sida
+export function lagerYta(px: Int8Array, w: number, h: number) {
+  const ut = new Int8Array(w * h).fill(-1);
+  const morkna = (i: number) => { const m = morkare(px[i]); if (px[i] >= 0 && m !== px[i]) ut[i] = m; };
+  for (let i = 0; i < px.length; i++) { const m = morkare(px[i]), x = i % w; if ((x > 0 && px[i - 1] === m) || (x < w - 1 && px[i + 1] === m)) morkna(i); }
+  for (const [cx, cy, dx, dy] of [[0, 0, 1, 1], [w - 1, 0, -1, 1], [0, h - 1, 1, -1], [w - 1, h - 1, -1, -1]]) for (let k = 0; k < 4; k++) { morkna(cy * w + cx + dx * k); morkna((cy + dy * k) * w + cx); }
+  return ut;
 }
 // räknar punkterna i en bit (x0, y0 i världen) och lägger tuvorna, blommorna, stenarna och vassen ovanpå
 export function rakna(x0: number, y0: number, px: Int8Array) {

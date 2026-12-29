@@ -7,7 +7,8 @@ import { KARTBILDER } from '../kartbilder';
 import { type Framfor, type HogRam, HogOrdning, hogBild, hogRam, skymdFran } from './hogram';
 import { paStation } from './sakbild';
 import { STUBBILDER } from '../stubbilder';
-import { ritaHus } from './husbild';
+import { husYta, lagerLayer, ritaHus } from './husbild';
+import { lagerYta, ritadMark } from './mark';
 import { dodTex } from './folkbild';
 import { dodSkapad, kvarIkon } from './utseende';
 import { morkIkon, smutsGrad, smutsIkon } from './slitbild';
@@ -18,7 +19,7 @@ import { ANIMTAKT } from '../animbilder';
 import { arbetandeNu, iBruk } from './ibruk';
 import { framstegPunkter } from './framsteg';
 import { posOf } from './manniskor';
-import { farg, fargTal, narmast } from '../palett';
+import { FARGER as PALETTENS, farg, fargTal, narmast } from '../palett';
 import * as PIXI from 'pixi.js';
 
 // det som står på marken: lagerplatserna och stackarna, stationerna, husen, stubbar, fällda träd och elden
@@ -269,20 +270,27 @@ function kant(rutor: number[]) {
   }
   overG.lineStyle(0);
 }
-// marken under lagerplatserna (steg 6.8.9 och 9.2.38, Björns val i steg 9.9.1): nedtrampad jord utan raster, med bara hörnen
-// markerade i en mörkare ton: en jordton över hela platsen och var nionde punkt en ton ljusare, och i varje hörn fyra punkter
-// längs varje sida. Bilden ritas en gång per storlek på platsen
-const lagerMarkTex = new Map<string, PIXI.Texture>();
-function lagerMark(w: number, h: number) {
-  const nyckel = w + 'x' + h, fanns = lagerMarkTex.get(nyckel);
-  if (fanns) return fanns;
-  const bw = w * TS, bh = h * TS, c = document.createElement('canvas'); c.width = bw; c.height = bh;
-  const g = c.getContext('2d')!, mark = (x: number, y: number, f: string) => { g.fillStyle = f; g.fillRect(x, y, 1, 1); };
-  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) mark(x, y, farg('jord', (x * 7 + y * 5) % 9 ? 3 : 2));
-  for (const [cx, cy, dx, dy] of [[0, 0, 1, 1], [bw - 1, 0, -1, 1], [0, bh - 1, 1, -1], [bw - 1, bh - 1, -1, -1]]) for (let k = 0; k < 4; k++) { mark(cx + dx * k, cy, farg('jord', 1)); mark(cx, cy + dy * k, farg('jord', 1)); }
-  const t = PIXI.Texture.from(c, { scaleMode: PIXI.SCALE_MODES.NEAREST });
-  lagerMarkTex.set(nyckel, t);
-  return t;
+// marken under lagerplatserna (steg 6.8.9, 9.2.38 och 16.3.639): marken eller golvet som ligger där syns, och lagerYta (ui/mark.ts)
+// säger vilka punkter som är ett steg mörkare. Bilden är genomskinlig utom i de punkterna och görs om när det under ritats om
+const lagerBilder: { sp: PIXI.Sprite; key: string }[] = [];
+function lagerMark(i: number, z: { x: number; y: number; w: number; h: number }) {
+  const l = lagerBilder[i] ??= { sp: lagerLayer.addChild(new PIXI.Sprite()), key: '' };
+  const w = z.w * TS, h = z.h * TS, X = z.x * TS, Y = z.y * TS, mark = ritadMark(X, Y, w, h);
+  l.sp.visible = !!mark;
+  if (!mark) return;
+  const hus = Array.from({ length: z.w * z.h }, (_, j) => { const b = bitAt(s, z.x + j % z.w, z.y + Math.floor(j / z.w)); return b && husYta(s, b); });
+  const key = [X, Y, w, h, mark.ny, ...hus.map(q => q?.key ?? '')].join('|');
+  if (key === l.key) return;
+  l.key = key;
+  const px = new Int8Array(w * h);
+  hus.forEach((q, j) => {
+    const f = q?.farger(), x0 = j % z.w * TS, y0 = Math.floor(j / z.w) * TS;
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px[(y0 + y) * w + x0 + x] = f?.[y * TS + x] ? PALETTENS.indexOf(f[y * TS + x].toLowerCase()) : mark.punkt(X + x0 + x, Y + y0 + y);
+  });
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = w; c.height = h;
+  lagerYta(px, w, h).forEach((v, n) => { if (v >= 0) { g.fillStyle = PALETTENS[v]; g.fillRect(n % w, Math.floor(n / w), 1, 1); } });
+  if (l.sp.texture !== PIXI.Texture.EMPTY) l.sp.texture.destroy(true);
+  l.sp.texture = PIXI.Texture.from(c, { scaleMode: PIXI.SCALE_MODES.NEAREST }); l.sp.position.set(X, Y);
 }
 const VAGG_KANT = 4; // så många punkter av en vägg bakom en station inne som bilden får täcka (steg 9.2.41)
 // tingen efter id och det som står vid en station (inte i någons hand eller lass), räknat en gång per bildruta (kodgenomgången 405)
@@ -295,10 +303,12 @@ export function drawStructures(t: number) {
   tingIdn = new Map(); tingVid = new Map();
   for (const k of tingOf(s)) { tingIdn.set(k.id, k); if (k.vid !== undefined && k.hos === undefined && k.lass === undefined && !tingVid.has(k.vid)) tingVid.set(k.vid, k); }
   structG.clear(); overG.clear(); hogGrafer.start(); hogOrdning.start();
-  // lagerplatsen: en svag färgton under rutorna (steg 6.8.9), en ram runt dem och en stack per ruta
-  zonesOf(s).forEach((z, i) => {
+  // lagerplatsen: en svag skiftning i marken under rutorna (steg 16.3.639), en ram runt dem och en stack per ruta
+  const platser = zonesOf(s);
+  for (let i = platser.length; i < lagerBilder.length; i++) lagerBilder[i].sp.visible = false;
+  platser.forEach((z, i) => {
     const on = tab === 'lager' && ui.lagerNr === i;
-    structG.beginTextureFill({ texture: lagerMark(z.w, z.h), matrix: new PIXI.Matrix().translate(z.x * TS, z.y * TS) }).drawRect(z.x * TS, z.y * TS, z.w * TS, z.h * TS).endFill();
+    lagerMark(i, z);
     if (on) structG.lineStyle(1, 0xdad0bb).drawRect(z.x * TS + 0.5, z.y * TS + 0.5, z.w * TS - 1, z.h * TS - 1).lineStyle(0); // bara den valda platsen får en hel ram
     const sk = lagerSkylt(s, z); // skylten (steg 16.1.170): platshållare, en stolpe med en bräda i sortens färg, tills bilden är vald
     if (sk) { const X = sk.x * TS, Y = sk.y * TS; hogGrafer.ta(hogOrdning.ta(sk.x, sk.y, 'marke')).beginFill(0x5e3c24).drawRect(X + 7, Y + 6, 2, 9).endFill().beginFill(SKYLT_FARG[z.slag!] ?? 0x987e62).drawRect(X + 3, Y + 2, 10, 6).endFill(); }
