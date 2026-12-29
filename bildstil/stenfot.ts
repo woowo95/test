@@ -1,5 +1,5 @@
-// ett helt hus av timmer som spelet ritar det (ui/timmerbild.ts, rutBild) till kortet f16_stenfot i bildstilen (fas16.js):
-// 8 × 6 rutor med två rum, en dörröppning ut och en inne, och en ruta gräs runt om. Foten ritas ovanpå i kortet.
+// ett helt hus av timmer som spelet ritar det (ui/timmerbild.ts, rutBild) till korten f16_stenfot och f16_klinad i bildstilen (fas16.js):
+// 8 × 6 rutor med två rum, en dörröppning ut och en inne, och en ruta gräs runt om. Foten och leran ritas ovanpå i korten.
 // npx tsx bildstil/stenfot.ts, sedan node bildstil/bygg.cjs. Skriver stenfot.json: w, h, plan (en bokstav per ruta: W vägg,
 // O dörröppning, G golv, . mark) och rader med ett tecken per punkt, där tecknet är platsen i farger och . är marken
 import { writeFileSync } from 'fs';
