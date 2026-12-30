@@ -232,7 +232,6 @@ export const BYGGNADER = {
     },
     namnFor: (s, _w, _h, _same, a) => { const tr = (s.tron ?? []).find(q => q.id === a.tro); return tr ? troshusBestamd(s, tr) : 'Trons hus'; },
   },
-  // ett rum i ett hus, aldrig ett eget hus: bygget ger rummet funktionen när huset är klart (Hus.rumNy, steg 16.3.5)
   // ett sovrum som är fullt: möbeln eller stationen som ska stå där väntar, och huset behöver mer plats (steg 16.3.643). Behovet
   // gäller alltid ett hus som står (Akut.hus), så det bygger ut huset och ger aldrig ett eget
   inredning: {
@@ -240,6 +239,7 @@ export const BYGGNADER = {
     vack: 'husen',
     akut: s => { const u = mobelUtanPlats(s); return u ? { v: HUS.mobelAkut * u.lust, plats: Math.ceil(u.saknas / HUS.sovPer), hus: u.hus, ag: husById(s, u.hus)?.ag } : { v: 0, plats: 0 }; },
   },
+  // ett rum i ett hus, aldrig ett eget hus: bygget ger rummet funktionen när huset är klart (Hus.rumNy, steg 16.3.5)
   kok: { namn: 'Kök', ikon: 'lagereld', behov: 'Ett rum för härden och matlagningen, där ingen sover', fara: false, vikt: 0, rumstyp: 'kok' },
 } satisfies Record<string, Byggnad>;
 // torkställningarna ute utan tak, och vedhögarna ute i lagret utan tak

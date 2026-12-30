@@ -1560,7 +1560,7 @@ export function mobelUtanPlats(s: State): { hus: number; saknas: number; lust: n
     try {
       for (const k of STATION_LIST) {
         const d: StationDef = STATIONER[k];
-        if (!d.inne || allmanInne(k)) continue;
+        if (!d.plats) continue;
         const kan = living(s).filter(p => kanTek(p, d));
         for (const p of agarenBygger(d) ? kan.filter(q => egetBehov(s, q, k)) : kan.length ? [undefined] : []) {
           if (halvbyggd(s, k, p)) continue;

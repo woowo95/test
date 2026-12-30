@@ -22420,3 +22420,70 @@ SCENARIER.lagersortforlust = {
     ];
   },
 };
+
+SCENARIER.sovkvar = {
+  text: 'Steg 16.3.643: inget som ställs in i ett hus gör någon hemlös. I trånga familjehus och byhus, med plats för alla, precis fullt eller för fullt, prövas varje station och möbel som ställs in, en i taget och sedan tills inget mer får plats: aldrig får fler sova utan plats eller borta från sin familj. Får kistan inte plats i ett fullt sovrum väntar den och anmäler ett byggbehov, som byggplanen svarar på med att bygga ut just det huset, och då får kistan plats',
+  kor: () => {
+    const innesaker = Object.keys(SIM.STATIONER).filter(k => SIM.stationDef(k)!.inne || SIM.stationDef(k)!.plats);
+    const stall = (s: SIM.State, k: string, at: { x: number; y: number; rot?: 1 }) => { SIM.stationerOf(s).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: at.x, y: at.y, ...(at.rot ? { rot: at.rot } : {}), kvar: 0, inne: 1 }); SIM.touch(s); s.byggV = (s.byggV ?? 0) + 1; };
+    // de som inte har någon sovplats, och de som har ett familjehus men inte får plats i det
+    const utan = (s: SIM.State) => living(s).filter(p => SIM.sovPlats(s, p) === undefined).length;
+    const borta = (s: SIM.State) => living(s).filter(p => { const h = SIM.sovHus(s, p), i = SIM.sovPlats(s, p); return h !== undefined && (i === undefined || SIM.roomAt(s, i % SIM.W, Math.floor(i / SIM.W))?.hus !== h); }).length;
+    let prov = 0, nej = 0, fel = 0, lagen = 0, fulla = 0; const felen = new Set<string>();
+    const kolla = (s: SIM.State, k: string, r: SIM.Rum, ta: boolean) => {
+      const at = SIM.siteInne(s, k, r); if (!at) { nej++; return false; }
+      const u0 = utan(s), b0 = borta(s), t = ta ? s : SIM.cloneState(s);
+      stall(t, k, at); prov++;
+      if (utan(t) > u0 || borta(t) > b0) { fel++; felen.add(k); }
+      return true;
+    };
+    const prova = (s: SIM.State, h: SIM.Hus) => {
+      lagen++; if (utan(s) + borta(s) > 0) fulla++;
+      const rum = () => husRum(s, h).filter(r => SIM.rumFnOf(s, r).sover);
+      for (const k of innesaker) for (const r of rum()) kolla(s, k, r, false);
+      for (let varv = 0; varv < 3; varv++) for (const k of innesaker) for (const r of rum()) kolla(s, k, r, true); // och sedan allt som går in, en efter en
+    };
+    // ett familjehus byggt för familjen, och 0 till 3 barn till
+    for (const barn of [1, 2, 3]) for (const fler of [0, 1, 2, 3]) {
+      const { s, a, n } = parMedBarn(barn, false), h = SIM.planeraHus(s, 'familjehus', { v: 1, plats: n, ag: a.id })!; byggKlart(s, h);
+      const mor = living(s).find(q => q.sex === 'k' && (q === a || q.id === a.partner))!;
+      const spad = nyInvanare(s, 'k', 0); spad.mother = mor.id; spad.father = mor.partner; // spädbarnet som vaggan är till för
+      for (let i = 0; i < fler; i++) { const c = nyInvanare(s, 'm', 5); c.mother = mor.id; c.father = mor.partner; }
+      SIM.touch(s); prova(s, h);
+    }
+    // byns hus med allt från gott om plats till en för mycket
+    const byhus = (fyll: number) => {
+      const s = SIM.createState(6, START); klockan(s); tandEld(s); const h = medHus(s)!, plats = () => husRum(s, h).reduce((n, r) => n + SIM.sovplatser(s, r), 0);
+      while (living(s).length < plats() + fyll) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 30);
+      while (living(s).length > plats() + fyll) s.people.pop();
+      SIM.touch(s); return { s, h };
+    };
+    for (const fyll of [-4, -3, -2, -1, 0, 1]) {
+      const { s, h } = byhus(fyll), foralder = living(s)[0]!, spad = nyInvanare(s, 'k', 0); spad[foralder.sex === 'k' ? 'mother' : 'father'] = foralder.id;
+      SIM.touch(s); prova(s, h);
+    }
+
+    // kistan: byns hus är fullt av folk och möbler, och p har egna saker som ingen använder
+    const { s, h } = byhus(0), p = living(s)[0]!;
+    p.tek = { ...p.tek, hylla: 1 };
+    for (const k of ['yxa', 'kniv', 'yxa', 'kniv']) SIM.newTing(s, k, 1, p.id);
+    SIM.placeTools(s);
+    const rum = () => husRum(s, h)[0]!;
+    const fore = SIM.siteInne(s, 'kista', rum()), tomt = SIM.byggbehov(s).some(b => b.fn === 'inredning');
+    for (let i = 0; i < 20; i++) { const at = SIM.siteInne(s, 'kista', rum()); if (!at) break; stall(s, 'kista', at); SIM.stationerOf(s).at(-1)!.ag = living(s).at(-1)!.id; } // en annans kistor tar det golv som är över
+    s.byggSok = undefined; SIM.touch(s);
+    const vill = SIM.villKista(s, p), vantar = !SIM.stationSite(s, 'kista', p), u0 = utan(s);
+    const b = SIM.byggbehov(s).find(q => q.fn === 'inredning'), hus0 = housesOf(s).length;
+    const v = b && SIM.planeraHus(s, 'inredning', b.a), ut = v === h && !!h.ut; for (let i = 0; i < 3 && h.ut; i++) byggKlart(s, h);
+    const at = SIM.stationSite(s, 'kista', p), far = !!at && SIM.roomAt(s, at.x, at.y)?.hus === h.id;
+    if (at) stall(s, 'kista', at);
+    const kvar = SIM.byggbehov(s).some(q => q.fn === 'inredning' && q.a.hus === h.id && at === undefined);
+    return [
+      [`${prov} saker ställda i ${lagen} trånga hus (${fulla} av dem redan för fulla; ${nej} fick inte plats): ingen blev utan sovplats eller fick flytta från sin familj (${fel} fel${felen.size ? ': ' + [...felen].join(', ') : ''})`, prov > 100 && nej > 100 && fulla > 0 && fulla < lagen && fel === 0],
+      [`kistan får inte plats i det fulla sovrummet: den väntar (${vantar ? 'ja' : 'nej'}) och ingen är utan sovplats (${u0})`, vill && vantar && u0 === 0],
+      [`den anmäler ett byggbehov för just det huset (${b ? `${b.a.plats} platser, vikt ${b.sc.toFixed(2)}` : 'inget'}); när kistan fick plats fanns inget (${fore ? tomt ? 'fanns' : 'inget' : 'fick aldrig plats'})`, !!b && b.a.hus === h.id && b.a.v > 0 && !(fore && tomt)],
+      [`byggplanen bygger ut huset (${ut ? 'ja' : 'nej'}) i stället för ett nytt (${housesOf(s).length - hus0} nya)`, ut && housesOf(s).length === hus0],
+      [`och då får kistan plats där (${far ? 'ja' : 'nej'}), utan att någon blir utan sovplats (${utan(s)})`, far && utan(s) === 0 && !kvar],
+    ];
+  },
+};

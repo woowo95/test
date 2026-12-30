@@ -536,10 +536,12 @@ const byggaUt: AtgardDef = {
       for (let a = HUS.minSida; a <= HUS.maxSida; a++) for (let c = HUS.minSida; c <= HUS.maxSida; c++) if (Math.max(a, c) <= HUS.langSida * Math.min(a, c) && husInne(h) + a * c <= BYGG.maxInne) matt.push({ iw: a, ih: c });
       matt.sort((p, q) => p.iw * p.ih - q.iw * q.ih || Math.abs(p.iw - p.ih) - Math.abs(q.iw - q.ih));
       for (const { iw, ih } of matt) {
+        const rum = nyttRumPlan(fnId(h), iw, ih);
+        if (!rumRymmer(rum)) continue; // (kontrollen prövar det också: här söks nästa storlek)
         const f = flygel(s, h, r, side, t, iw, ih, okAt);
         if (!f) continue;
         const plats = platsAv(b, iw * ih);
-        ut.push({ ...f, rum: [nyttRumPlan(fnId(h), iw, ih)], plats, varde: Math.min(1, plats / Math.max(1, want)) });
+        ut.push({ ...f, rum: [rum], plats, varde: Math.min(1, plats / Math.max(1, want)) });
         if (plats >= want) break;
       }
     }
