@@ -33,7 +33,7 @@
 
 Björn sa ja den 29 december till att publicera v549 med det här kvar. Hela testlistan är inte omkörd på den sista versionen (e4c7d8766). På 40d858e9c, som bara skiljer i en mening i resedagboken, är de 28 berörda scenarierna gröna och likheten exakt i by 7 och 9.
 
-- Röda: tradplats (16.3.647), brand (16.3.654), bok (16.3.625), ledarstrid (16.3.619), fullaforrad i vissa slumpföljder.
+- Röda: brand (16.3.654), bok (16.3.625), ledarstrid (16.3.619), fullaforrad i vissa slumpföljder.
 - Röda sedan v549, med egna steg: grannklaner (16.3.668), hyllval (16.3.669), jaktvarde (16.3.670), kalke (16.3.671) och spjutskold (16.3.672). `faror` är grönt efter 16.3.645.
 - `rivforhus` är rött i frö 6: ingen utbyggnad österut hittas där. `saljhus` är rött när köpet prövas från dygn 30: det högsta budet är 62,4 och det lägsta priset 64,7. Båda är gröna i de slumpföljder provet använder.
 - Slingor i valet: ved i by 1511 (16.3.657) och betjana i by 48515 (16.3.658).
@@ -165,7 +165,6 @@ Kvar från 16.1:
 
 Mätt i molnet på r163-hop2 (2fbc66de) med den vanliga och sex till åtta andra slumpföljder, före och efter ihopslagningen. Inget är ändrat i scenarierna eller i koden. Tas tillsammans med att fritiden går före projekten på dagen.
 
-- tradplats: grön i 5 av 6 nya följder (i en byggs ingen kolmila). Slumpkänslig som förut.
 - krukstorlek: grön i den vanliga och 4 av 6 nya följder (i två krossas saften inte alls i ett av lägena). Orsaken är inte utredd.
 - forbvagt: grön i den vanliga följden. I 9 av 12 nya är raden om lite sopor mot ved strax över bufferten röd: veden väger ibland mer (40 av 40) och ibland mindre (0 av 40) än soporna, och grenar till förrådet och brottningen väljs före båda. De andra raderna är gröna i alla tolv.
 - stentur: ett förslag till ändrat prov väntar på Björns svar och ligger i `granskning/stentur.patch` (inte tillämpat; `git apply granskning/stentur.patch`).
