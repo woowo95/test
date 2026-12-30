@@ -1811,12 +1811,11 @@ function newZone(s: State, rojt = false) {
   log(s, sort ? `Lagren räckte inte till, så byn gjorde ${lagerIMening(z)} för det som saknade plats.` : 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
 }
 // sorten som förlorar mest på att ligga ute (steg 16.3.644): värdet högarna utan plats förlorar per dygn ute jämfört med under tak
-// (forlustUte, som när två högar vill ha samma ruta), om minst LAGER.sortMin högar av sorten saknar plats
+// (forlustUte, som när två högar vill ha samma ruta), bland sorterna där minst LAGER.sortMin högar saknar plats
 export function bristSort(s: State): LagerSort | undefined {
   const n = new Map<LagerSort, { f: number; hogar: number }>();
   for (const a of utanPlatsSkadas(s)) { const k = lagerSortAv(a.k), q = n.get(k) ?? { f: 0, hogar: 0 }; q.f += forlustUte(a.k, a.n); q.hogar++; n.set(k, q); }
-  const [k, m] = [...n].sort((a, b) => b[1].f - a[1].f || LAGERSORT_LIST.indexOf(a[0]) - LAGERSORT_LIST.indexOf(b[0]))[0] ?? [];
-  return k && m!.hogar >= LAGER.sortMin ? k : undefined;
+  return [...n].filter(a => a[1].hogar >= LAGER.sortMin).sort((a, b) => b[1].f - a[1].f || LAGERSORT_LIST.indexOf(a[0]) - LAGERSORT_LIST.indexOf(b[0]))[0]?.[0];
 }
 // lagerplatsen z får sorten k, och en lagerplats under bar himmel namnet efter sorten (Vedlager 2 när det finns flera)
 export function satSort(s: State, z: Zone, k: LagerSort) {
