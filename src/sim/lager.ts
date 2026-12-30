@@ -29,7 +29,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
 import { FLOD } from './flod';
-import { FORRAD, actForbrukat, forbrukat, vemsAv, vemsTur, villHaIn, BYNS, type Vems } from './forradsmal';
+import { FORRAD, actForbrukat, forbrukat, vemsAv, vemsTur, rumInnanTaket, villHaIn, BYNS, type Vems } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, branns, eldSlitTim, iElden, slappKruka } from './kruka';
@@ -2127,19 +2127,32 @@ function flyttDel(s: State, a: { x: number; y: number; k: string; n: number; ag?
 }
 // platsen för k i förrådet: i en lagerplats eller i ringen runt (undefined = den ryms inte)
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
-// så många till av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
-// när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot). Räknar inte längre än till nog.
+// så mycket av bördan borda av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
+// när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot): tills det
+// som lagts in når taket (rumInnanTaket). fore = bördorna som läggs före den, var och en för sig som när de läggs (platsFor): en ruta som ligger full av annat byts bara till
+// sig av en börda som är stor nog för det, och det som blir ledigt på den fylls av nästa (steg 16.3.645).
 // tar = så många av slaget k som det som läggs ut vid ett byte motsvarar för den som frågar: mat som läggs ut för annan mat ger ingen plats till mat
-export function platsHemma(s: State, k: string, nog: number, fam: Person[] = [], vems = BYNS, tar?: (ut: Record<string, number>) => number) {
-  const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), ut = { inne: 0, bredvid: 0 };
+export function platsHemma(s: State, k: string, borda: number, fam: Person[] = [], vems = BYNS, tar?: (ut: Record<string, number>) => number, fore: readonly number[] = []) {
+  const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k)), kvar = rumInnanTaket(s, k, vems);
   const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
-  for (const t of fam.length ? hemForvar(s, fam) : []) ut.inne += rum(t.x, t.y);
-  for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y); }
-  // när de lediga rutorna är fulla: rutorna slaget får byta till sig, en i taget som när det läggs (platsFor)
-  if (ut.inne < nog) for (let rutor = bytRutor(s, k, occ), b; ut.inne < nog && (b = bastByte(rutor, k, nog - ut.inne)); rutor = rutor.filter(q => q !== b)) if (!raknad.has(key(b.x, b.y))) ut.inne += Math.max(0, b.r - (tar?.(b.ut) ?? 0));
-  if (!villHaIn(s, k, vems)) return ut;
-  const fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k));
-  for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }
+  // de lediga rutorna en i taget, så att ingen räknar längre än bördorna räcker; led = det som är kvar på rutorna som är framtagna
+  const inne = { led: 0, rutor: function* () {
+    for (const t of fam.length ? hemForvar(s, fam) : []) yield rum(t.x, t.y);
+    for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) yield rum(x, y);
+  }() }, ringen = { led: 0, rutor: function* () { for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) if (zoneAt(s, r.x, r.y) < 0) yield rum(r.x, r.y); }() };
+  const lagg = (i: typeof inne, n: number) => { while (i.led < n) { const r = i.rutor.next(); if (r.done) break; i.led += r.value; } const v = Math.min(i.led, n); i.led -= v; return v; };
+  let byten: BytRuta[] | undefined, lagt = 0, ut = { inne: 0, bredvid: 0 };
+  for (const n of [...fore, borda]) {
+    let rest = n - lagg(inne, n), bort = 0, b: BytRuta | undefined;
+    // när de lediga rutorna är fulla: rutorna slaget får byta till sig, en i taget
+    while (rest > 1e-9 && (b = bastByte(byten ??= bytRutor(s, k, occ), k, rest))) {
+      const q = b; byten = byten.filter(o => o !== q); if (raknad.has(key(q.x, q.y))) continue;
+      const v = Math.min(rest, q.r); rest -= v; inne.led += q.r - v; bort += tar?.(q.ut) ?? 0;
+    }
+    lagt += n - rest;
+    const bredvid = rest > 1e-9 ? lagg(ringen, Math.min(rest, Math.max(0, kvar - lagt))) : 0;
+    lagt += bredvid; ut = { inne: Math.max(0, n - rest - bort), bredvid };
+  }
   return ut;
 }
 // delen av högen a som någon vill ha in i förrådet (villHaIn per ägare, steg 16.3.593): av en hög som byn och en rik familj äger tillsammans bärs
