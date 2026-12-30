@@ -1855,8 +1855,9 @@ const ocksaResurs = (s: State, p: Person, k: string, bar = 0) => arMaterial(k) &
 interface Fyllmatt { id: string; har: number; alla: number; bar: number; en: number; tak: number; at?: number }
 // så många dygn av resursen r som får plats hemma av slaget k till (platsHemma): ringen bredvid lagret bara upp till lyxtaket, för det som är
 // över det läggs utanför förrådet, där det inte räknas. en = ett av slaget i dygn, vag = det som redan är på väg in: längre än det och
-// några bördor till (till) behöver ingen räkna, och den som bara frågar om en sak till ryms (turenFyllt) räknar inte längre än så
-const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number, till: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + till, v.by ? [] : familjOf(s, p.id), v); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
+// några bördor till (till) behöver ingen räkna, och den som bara frågar om en sak till ryms (turenFyllt) räknar inte längre än så. Får slaget byta
+// till sig en ruta räknas det mot det av samma resurs som då läggs ut: byts mat mot mat ryms bara skillnaden
+const rumHemma = (s: State, p: Person, r: Resurs, k: string, en: number, vag: number, till: number) => { const v = vemsTur(s, p), h = platsHemma(s, k, vag / en + till, v.by ? [] : familjOf(s, p.id), v, ut => iResurs(r, ut) / iResurs(r, { [k]: 1 })); return h.inne * en + Math.min(h.bredvid * en, Math.max(0, jagRum(s, r, v))); };
 // det av resursen r som ligger utanför förrådet och går att nå, i resursens enhet: ett djur räknas som maten det blir (somMat)
 const uteUtanPlats = (s: State, r: Resurs) => iResurs(r, stacksOf(s).reduce<Record<string, number>>((h, a) => { if (!isStored(s, a.x, a.y) && garAttNa(s, a.x, a.y)) somMat(h, a.k, a.n); return h; }, {}));
 function fyllmatt(s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>, bar: Record<string, number>, barBara: boolean): Fyllmatt[] {

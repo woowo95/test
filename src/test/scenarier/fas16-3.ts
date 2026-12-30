@@ -22306,6 +22306,64 @@ SCENARIER.lagerbyte = {
   },
 };
 
+// steg 16.3.673: bytet av lagerplats görs på ett ställe (laggTing i lager.ts), också för det som ställs dit utan att någon bär hem det
+SCENARIER.lagerfackla = {
+  text: 'Steg 16.3.673: en ruta har aldrig två högar (Förråden växer, i fliken Bygga, odla och äta). En fackla utan plats, i en by vars lager är fullt av sten, ställs i lagret av den som ska hämta den i mörkret, och stenen som låg där ligger på marken intill med ägare och skick kvar. En lerkruka som blev kvar i någons hand läggs på samma sätt av den som ska fylla den med snö. Finns en ledig ruta går den före bytet, och stenen ligger orörd',
+  kor: () => {
+    // en by vars lagerplatser är fulla av sten, utom rutorna i fria; vid elden brinner det, och det är natt
+    const by = (k: string, fria = 0) => {
+      const s = SIM.createState(3, START); s.uppsatta = undefined; s.ljus = undefined; s.handlare = undefined; klockan(s, 23); tandEld(s, 20);
+      s.stackar = []; s.ting = [];
+      const agare = vuxna(s)[1]!.id; let kvar = fria;
+      const t = SIM.newTing(s, k, 1, SIM.BYN);
+      for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+        if (!SIM.usable(s, x, y) || SIM.nagotPa(s, x, y)) continue;
+        if (kvar > 0 && SIM.allows(z, k)) { kvar--; continue; }
+        const n = SIM.rymd(s, x, y, 'sten'); SIM.stacksOf(s).push({ k: 'sten', n, c: 0.5, ag: { [agare]: n }, x, y });
+      }
+      SIM.touch(s); SIM.changed(s);
+      const fore = SIM.stacksOf(s).map(a => ({ ...a }));
+      return { s, t, agare, fore, p: vuxna(s)[0]! };
+    };
+    type By = ReturnType<typeof by>;
+    // rutorna med mer än en sak, och stenen före och efter
+    const efter = ({ s, t, agare, fore }: By) => {
+      const pa = new Map<string, number>(), sten = SIM.stacksOf(s).filter(a => a.k === 'sten' && a.n > 0), n = (v: SIM.Stack[]) => v.reduce((m, a) => m + a.n, 0);
+      for (const a of [...SIM.stacksOf(s).filter(q => q.n > 0), ...SIM.tingOf(s).filter(q => q.hos === undefined && q.x !== undefined)]) pa.set(`${a.x},${a.y}`, (pa.get(`${a.x},${a.y}`) ?? 0) + 1);
+      const lag = fore.find(a => a.x === t.x && a.y === t.y), flyttad = sten.filter(a => !fore.some(f => f.x === a.x && f.y === a.y));
+      return {
+        dubbla: [...pa].filter(([, m]) => m > 1).map(([i]) => i), lagd: t.x !== undefined && t.hos === undefined, inne: t.x !== undefined && SIM.zoneAt(s, t.x, t.y!) >= 0, bytt: !!lag,
+        intill: !!lag && n(flyttad) === lag.n && flyttad.every(a => SIM.isStored(s, a.x, a.y) && SIM.zoneAt(s, a.x, a.y) < 0), flyttade: flyttad.length,
+        kvar: n(sten) === n(fore) && sten.every(a => a.c === 0.5 && a.ag?.[agare] === a.n),
+      };
+    };
+    // hen står i mörkret 20 rutor från elden och ska vidare till en annan plats i mörkret
+    const fackla = (fria: number) => {
+      const b = by('fackla', fria), { s, p } = b, e = SIM.eldXY(s, s.fire), plats = (v: number) => SIM.freeNear(s, e.x + Math.cos(v) * 20, e.y + Math.sin(v) * 20);
+      const [fran, till] = [0, 1, 2, 3, 4, 5, 6, 7].map(i => plats(i * Math.PI / 4)).filter(q => Math.abs(Math.hypot(q.x - e.x, q.y - e.y) - 20) < 2);
+      p.x = fran!.x; p.y = fran!.y; p.task = { act: 'promenad', phase: 'go', tx: till!.x, ty: till!.y, until: s.now + HOUR, carry: 0, dark: true };
+      SIM.facklaVal(s, p);
+      const f = p.task.fackla; // dit hen går är rutan där den ligger
+      return { ...efter(b), hamtas: !!f && f.ting === b.t.id && Math.floor(f.x) === b.t.x && Math.floor(f.y) === b.t.y };
+    };
+    // krukan är kvar i en hand när hen kommer för att fylla den med snö
+    const kruka = (() => {
+      const b = by('lerkruka_mellan'), { s, t, p } = b;
+      t.hos = p.id; SIM.snoStart(s, p, { act: 'smalta', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, ref: t.id } as SIM.Task);
+      return efter(b);
+    })();
+    const full = fackla(0), ledig = fackla(1), v = (q: ReturnType<typeof efter>) => `${q.lagd ? q.inne ? 'i lagret' : 'bredvid lagret' : 'ingenstans'}, ${q.dubbla.length} rutor med två högar, ${q.flyttade} stenhögar flyttade`;
+    return [
+      ['facklan förlorar mer på att ligga ute än en full hög sten', SIM.forlustUte('fackla', 1) > SIM.forlustUte('sten', SIM.rutaOf('sten'))],
+      [`facklan står i det fulla lagret, och hen går dit för att hämta den (${v(full)})`, full.lagd && full.inne && full.bytt && full.hamtas],
+      [`ingen ruta har två högar (${full.dubbla.join(' ') || 'ingen'})`, !full.dubbla.length],
+      ['stenen ligger på marken intill, lika mycket som förut och med ägare och skick kvar', full.intill && full.kvar],
+      [`krukan läggs på samma sätt (${v(kruka)})`, kruka.lagd && !kruka.dubbla.length && kruka.kvar],
+      [`en ledig ruta går före bytet (${v(ledig)})`, ledig.inne && !ledig.bytt && !ledig.flyttade && !ledig.dubbla.length && ledig.kvar && ledig.hamtas],
+    ];
+  },
+};
+
 // steg 16.3.644 (Sorterna, i Sorteringen i förrådet): ett nytt lager får den sort som förlorar mest på att ligga ute, inte den med flest högar
 SCENARIER.lagersortforlust = {
   text: 'Steg 16.3.644: ett nytt lager får den sort som förlorar mest på att ligga ute. En by med många vedhögar och några högar kött som ruttnar ute gör sitt nya förrådshus och sin nya lagerplats till matförråd, fast byn har mer mat än den vill ha, och bär in köttet i huset. En by med bara ved ute gör vedlager, och sten ute ger varken behov eller sort',

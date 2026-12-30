@@ -742,27 +742,27 @@ function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, 
 // dess skick (asStack), och slitaget tar lika mycket av skicket hur slitet det än är: det räknas som en hel sak
 export const forlustUte = (k: string, n: number) => grundvarde(k) * (isTool(k) ? Math.max(1, n) : n) * 24 * (wearAt(k, LAGER.ute, true, LAGER.rumstemp) - wearAt(k, LAGER.inne, true, LAGER.rumstemp));
 // vad det som ligger på rutan (x, y) i en av byns lagerplatser, så mycket som ligger där nu, förlorar på att läggas ut så att slaget k får
-// rutan, eller ingenting när rutan inte får bytas. Det som ligger i en kista, i ett ställ eller framme på varubordet ligger på sin plats
+// rutan (v), och vad som då läggs ut (ut), eller ingenting när rutan inte får bytas. Det som ligger i en kista, i ett ställ eller framme på varubordet ligger på sin plats
 function bytbar(s: State, k: string, occ: Occ) {
-  const pa = new Map<number, number>();
-  for (const a of [...stacksOf(s), ...tingOf(s).filter(paRutan).map(asStack)]) { const i = key(a.x, a.y); pa.set(i, (pa.get(i) ?? 0) + forlustUte(a.k, a.n)); }
+  const pa = new Map<number, { v: number; ut: Record<string, number> }>();
+  for (const a of [...stacksOf(s), ...tingOf(s).filter(paRutan).map(asStack)]) { const i = key(a.x, a.y), q = pa.get(i) ?? { v: 0, ut: {} }; q.v += forlustUte(a.k, a.n); q.ut[a.k] = (q.ut[a.k] ?? 0) + a.n; pa.set(i, q); }
   const framme = besokLager.framme(s);
-  return (x: number, y: number): number | undefined => {
+  return (x: number, y: number) => {
     const i = key(x, y), a = occ.get(i), q = pa.get(i), f = forvarAt(s, x, y);
     if (!a || q === undefined || framme.has(i) || f && (f.privat || f.redskap || f.bara && !f.bara.includes(k))) return undefined;
     return lyft(occ, a, () => roomIn(s, occ, x, y, k)) ? q : undefined;
   };
 }
 // rutorna i byns lagerplatser som slaget k får byta till sig: vad det som ligger där förlorar på att läggas ut (v), och hur mycket av k rutan
-// rymmer (r). Lagerplatserna (z) i samma ordning som för en ledig ruta: den med högst värde för slaget först (byLager)
-type BytRuta = { x: number; y: number; v: number; r: number; z: number };
+// rymmer (r), och det som då läggs ut (ut). Lagerplatserna (z) i samma ordning som för en ledig ruta: den med högst värde för slaget först (byLager)
+type BytRuta = { x: number; y: number; v: number; ut: Record<string, number>; r: number; z: number };
 function bytRutor(s: State, k: string, occ: Occ): BytRuta[] {
   const ut: BytRuta[] = [];
   if (forlustUte(k, 1) <= 0) return ut; // det som inte förlorar något på att ligga ute behöver ingen lagerplats
   const v = bytbar(s, k, occ);
   byLager(s, k).forEach((z, i) => { for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
     const f = v(x, y);
-    if (f !== undefined) ut.push({ x, y, v: f, r: rymd(s, x, y, k), z: i });
+    if (f) ut.push({ x, y, ...f, r: rymd(s, x, y, k), z: i });
   } });
   return ut;
 }
@@ -2054,14 +2054,15 @@ function flyttDel(s: State, a: { x: number; y: number; k: string; n: number; ag?
 // platsen för k i förrådet: i en lagerplats eller i ringen runt (undefined = den ryms inte)
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
 // så många till av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
-// när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot). Räknar inte längre än till nog
-export function platsHemma(s: State, k: string, nog: number, fam: Person[] = [], vems = BYNS) {
+// när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot). Räknar inte längre än till nog.
+// tar = så många av slaget k som det som läggs ut vid ett byte motsvarar för den som frågar: mat som läggs ut för annan mat ger ingen plats till mat
+export function platsHemma(s: State, k: string, nog: number, fam: Person[] = [], vems = BYNS, tar?: (ut: Record<string, number>) => number) {
   const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), ut = { inne: 0, bredvid: 0 };
   const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
   for (const t of fam.length ? hemForvar(s, fam) : []) ut.inne += rum(t.x, t.y);
   for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y); }
   // när de lediga rutorna är fulla: rutorna slaget får byta till sig, en i taget som när det läggs (platsFor)
-  if (ut.inne < nog) for (let rutor = bytRutor(s, k, occ), b; ut.inne < nog && (b = bastByte(rutor, k, nog - ut.inne)); rutor = rutor.filter(q => q !== b)) if (!raknad.has(key(b.x, b.y))) ut.inne += b.r;
+  if (ut.inne < nog) for (let rutor = bytRutor(s, k, occ), b; ut.inne < nog && (b = bastByte(rutor, k, nog - ut.inne)); rutor = rutor.filter(q => q !== b)) if (!raknad.has(key(b.x, b.y))) ut.inne += Math.max(0, b.r - (tar?.(b.ut) ?? 0));
   if (!villHaIn(s, k, vems)) return ut;
   const fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k));
   for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }

@@ -27,7 +27,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | `byggnader.ts`, `byggplan.ts` | Byggnadernas register (`BYGGNADER`, `HUS`) och byggplanen (`BYGGATGARDER`). Ett hus av rum ritas ur sina former (`husFormer`, `formRitning`) och växer med en längre rektangel eller en flygel (`flygel`). |
 | `rum.ts` | Rummens taggar (`RUMSTYPER`), deras storlek (`rumKrav`, `rumRymmer`, som byggplanens `ritningOk` prövar) och finhet. |
 | `projekt.ts`, `forradsmal.ts` | Byns projekt (värde och brist) och förrådsmålen. |
-| `lager.ts`, `agande.ts`, `behov.ts` | Stackar och lagerplatser, ting och ägare, behovsstegen. |
+| `lager.ts`, `agande.ts`, `behov.ts` | Stackar och lagerplatser (ett ting ställs på en ruta med `laggTing`, som lägger det gamla intill; `ledigRuta` bara tittar), ting och ägare, behovsstegen. |
 | `forradsrum.ts` | Förrådsrummet i ett hus: det som hör till huset (`husetsSaker`), rummets lagerplats varje timme (`forradsRummen`) och vägen det sparar (`forradSparat`), som byggplanens `forradRumA` väger. |
 | `varde.ts` | Grundvärdet och rikedomen. |
 | `byte.ts`, `behov.ts`, `varubruk.ts` | Bytet: parterna (`Part`), vad en sak till är värd för en part, i båda riktningar (`StyckVarde`: `farVarde`, `gerVarde`), och hur många av en vara ett system har bruk för (`varubruk`). |
