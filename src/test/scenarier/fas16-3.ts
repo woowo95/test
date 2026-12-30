@@ -1954,7 +1954,8 @@ export function fattigBy(n: number) {
       if (SIM.tingOf(b).some(t => t.k === 'kniv') && SIM.stacksOf(b).some(a => a.k === 'vilt' && SIM.isStored(b, a.x, a.y))) ut.kniv++;
       ut.knivar.push(SIM.nTools(b, 'kniv')); ut.djur.push(SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0)); ut.utan.push(ut.knivar.at(-1) ? 0 : SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
     }
-    return { ...ut, slaktat: b.stat?.slaktat ?? 0, mat: kvart.slice(-4).reduce((a, q) => a + q, 0) / 4, sist: kvart.at(-1)! };
+    // slaktat = kaninerna och kaninlikt vilt, slaktade = alla djur och stycken som slaktats med kniv, också de stora djurens
+    return { ...ut, slaktat: b.stat?.slaktat ?? 0, slaktade: Object.values(SIM.DJUR as Record<string, { kniv?: true; stat: string }>).reduce((m, d) => m + (d.kniv ? b.stat?.[d.stat] ?? 0 : 0), 0), mat: kvart.slice(-4).reduce((a, q) => a + q, 0) / 4, sist: kvart.at(-1)! };
   } finally { SIM.slumpSkift.n = n0; }
 }
 // en by där slaget k ligger på varje ruta i matlagret och det elden och redskapen behöver på varje ruta i de andra lagerplatserna, och i ringen
