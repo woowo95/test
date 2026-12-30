@@ -458,6 +458,11 @@ export const resursAv = (k: string) => (Object.keys(FORRADSMAL) as Resurs[]).fin
 // bärs k in i förrådet och läggs där det räknas (steg 16.3.480)? Det som är under sitt tak, och materialet som också är en resurs så
 // länge resursen är under sitt lyxtak: grenarna som ligger ute är ved byn går efter
 export const villHaIn = (s: State, k: string, vems: Vems = BYNS) => { if (!overTaket(s, k, vems)) return true; const r = k in MATERIALMAL ? resursAv(k) : undefined; return !!r && jagRum(s, r, vems) > 0; };
+// hur mycket till av slaget k som bärs in innan villHaIn säger nej, i saker (steg 16.3.645): upp till materialets eget tak och resursens, det största av dem
+export function rumInnanTaket(s: State, k: string, vems: Vems = BYNS) {
+  const r = resursAv(k), rum = [...k in MATERIALMAL ? [materialTak(s, k as Materialslag) - amountOf(s, k)] : [], ...r ? [jagRum(s, r, vems) * FORRADSMAL[r].perDygn(s) / (FORRADSMAL[r].behov().per?.[k] ?? 1)] : []];
+  return rum.length ? Math.max(0, ...rum) : Infinity;
+}
 // är materialet under bufferten (ett behov), eller vid eller över taket (ingen plockar det)? Det man bär räknas med
 // så många av slaget k byn vill ha i förrådet (steg 10.2.12): bufferten ur förbrukningen, i hela saker
 export const villHaAv = (s: State, k: Materialslag) => Math.ceil(materialBuffert(s, k) - 1e-9);

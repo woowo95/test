@@ -1778,7 +1778,7 @@ const bordan = (t: SIM.Task) => (t.carry || 0) + Object.values(t.items ?? {}).re
 // mindre än bufferten när de valdes, om: så många sådana turer (tomma eller med en enda sak) samma person som mest går, alla: alla
 // turerna, over: så långt över taket förrådet kom när en börda från en tur som fyller förrådet (uppgiftens fält fyller) lades in (i delar av
 // taket): den som är ute för något annat, som tändmaterialet, plockar bördan full (Målet för en tur)
-function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
+function turTimme(fro: number, k: 'mat' | 'ved', del: number) { // ryms: så mycket av en full börda grenar (50) förrådet tar emot när timmen börjar, lagd på riktigt i en kopia av byn
   const s = SIM.createState(fro, START); while (living(s).length < 40) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
   klockan(s, 10); tandEld(s); tandOchFlinta(s); SIM.setAmount(s, 'ved', 300); setFood(s, 600);
   // resursen på del av bufferten, och den andra på det dubbla
@@ -1787,6 +1787,7 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
   till(k === 'mat' ? 'ved' : 'mat', 2); till(k, del); s.arbBehov = undefined; SIM.arbetsTimme(s);
   Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true }); // byn delar allt hela tiden
   const R = SIM.FORRADSMAL[k], turer = new Map<number, { t: SIM.Task; fran: number; n: number; nyss: number; under: boolean }>(), korta = new Map<string, number>(), start = R.haller(s) / SIM.buffert(s, k);
+  const kopia = structuredClone(s), fore = SIM.amountOf(kopia, 'grenar'); SIM.put(kopia, 'grenar', 50); const ryms = SIM.amountOf(kopia, 'grenar') - fore;
   for (const p of living(s)) p.task = undefined;
   let tomma = 0, enda = 0, alla = 0, over = 0, forr = R.nu(s), mest = start; const burit = new Map<number, { t: SIM.Task; n: number }>(), bordor: number[] = []; // bordor: varje börda en tur som fyller förrådet lämnat (steg 16.3.585)
   for (const slut = s.now + SIM.HOUR - 10 * SIM.MIN; s.now < slut;) {
@@ -1803,7 +1804,7 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
       const n = turer.get(p.id); if (n && t) { const b = bordan(t); n.n += Math.max(0, b - n.nyss); n.nyss = b; }
     }
   }
-  return { start, tomma: tomma * 60 / 50, enda, om: Math.max(0, ...korta.values()), alla, over, bordor, mest, slut: R.haller(s) / SIM.buffert(s, k) };
+  return { ryms, start, tomma: tomma * 60 / 50, enda, om: Math.max(0, ...korta.values()), alla, over, bordor, mest, slut: R.haller(s) / SIM.buffert(s, k) };
 }
 SCENARIER.turslut = {
   lang: true,
@@ -1903,8 +1904,8 @@ SCENARIER.turborda = {
       // före steget var 225 av 312 bördor en enda sak (89fa3665), och medelbördan var 3,2
       [`maten strax under: högst var femte börda är en enda sak, och medelbördan är minst 5 (${tal(b)}; per by ${x.map(q => tal(q.bordor)).join('; ')})`, b.length > 0 && ens(b) <= b.length / 5 && medel(b) >= 5],
       [`maten når bufferten i varje by (${x.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den)`, x.every(q => q.start < 1 && q.mest >= 1)],
-      // slumpföljd 6 har inga lagerplatser som rymmer veden, och 7 når bufferten; före steget var 11 av 16 bördor en enda sak
-      [`veden på hälften: ingen börda är en enda sak (${v.map(q => tal(q.bordor)).join('; ')}), och veden når bufferten där den får plats (${v.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den)`, v.every(q => q.bordor.length > 0 && !ens(q.bordor)) && v.some(q => q.mest >= 1)],
+      // slumpföljd 6 har ingen yxa och inga lagerplatser som rymmer grenarna: där är en tur inte värd något (steg 16.3.645), och ingen börda krävs
+      [`veden på hälften: ingen börda är en enda sak (${v.map(q => tal(q.bordor)).join('; ')}), och veden når bufferten där den får plats (${v.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den; av en full börda grenar rymmer förrådet ${v.map(q => q.ryms).join(', ')})`, v.some(q => q.ryms > 0) && v.every(q => (q.bordor.length > 0 || q.ryms <= 0) && !ens(q.bordor)) && v.some(q => q.mest >= 1)],
     ];
   },
 };
@@ -1917,9 +1918,34 @@ const TURBARS: Turbars[] = [
   ...[20, 8, 6, 4].map((w): Turbars => ({ vad: 'ved', act: 'ved', ger: 'grenar', per: SIM.GREN, rutor: [w, 1] })),
   ...[undefined, [4, 1], [2, 1], [1, 1]].map((rutor): Turbars => ({ vad: 'grenar', act: 'samla', hamtar: 'grenar', ger: 'grenar', per: 1, rutor: rutor as [number, number] | undefined })),
 ];
+// ett lager där varje ledig ruta, också i ringen, är full av något annat, så mycket att bara en hel ruta av det turen ger vinner bytet (forlustUte), och aldrig en full börda:
+// då får ingen börda plats, hur mycket som än skulle få det om allt lades på en gång. del = så stor del av bufferten av slaget som redan ligger där
+function trangtLager({ vad, act, hamtar, ger }: Turbars, del: number) {
+  const { s } = lagerBy(20, 12, 9, false), p = vuxna(s)[0]!, d = SIM.LAGER.bredvid;
+  Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
+  for (const q of living(s)) { q.task = undefined; q.hunger = 1; }
+  s.stationer = []; s.stackar = []; s.ting = []; SIM.touch(s);
+  const t = { act, hamtar, phase: 'go', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '', dark: false, fyller: {} } as SIM.Task, tur = SIM.fullTur(s, p, t).n;
+  const lite = SIM.forlustUte(ger, tur), mycket = SIM.forlustUte(ger, SIM.rutaOf(ger));
+  // sakerna som ligger i vägen: slaget och antalet vars förlust ligger mitt emellan en full bördas och en hel rutas. Bär man en hel ruta på en gång (grenarna)
+  // finns ingen större mängd som får byta, och där ligger det som förlorar mer än den
+  const mal = mycket > lite ? (lite + mycket) / 2 : lite * 2, tak = mycket > lite ? mycket : Infinity;
+  const [annat, antal] = Object.keys(SIM.SAKER).filter(k => !SIM.isFood(k) && !SIM.isTool(k) && SIM.resursAv(k) !== SIM.resursAv(ger) && !SIM.SAKER[k]!.i && SIM.forlustUte(k, 1) > 0)
+    .map(k => [k, Math.max(1, Math.round(mal / SIM.forlustUte(k, 1)))] as [string, number]).filter(([k, n]) => n <= SIM.rutaOf(k) && SIM.forlustUte(k, n) > lite && SIM.forlustUte(k, n) < tak).sort((a, c) => c[1] - a[1])[0]!;
+  // hela rutor av det som redan finns av maten eller veden (köttet och veden förlorar mer än bördan på att läggas ut), och resten av rutorna fulla av det andra
+  const har = vad === 'mat' ? 'kott' : 'ved', saknas = () => vad === 'mat' ? SIM.foodDaysAll(s) < del * SIM.buffert(s, 'mat') : SIM.woodDays(s) < del * SIM.buffert(s, 'ved');
+  for (const q of SIM.zonesOf(s)) for (let y = q.y - d; y < q.y + q.h + d; y++) for (let x = q.x - d; x < q.x + q.w + d; x++) {
+    if (!SIM.isStored(s, x, y) || SIM.blocked(s, x, y) || s.stackar.some(a => a.x === x && a.y === y)) continue;
+    s.stackar.push(saknas() ? { k: har, n: SIM.rutaOf(har), c: 1, x, y } : { k: annat, n: antal, c: 1, x, y }); SIM.changed(s);
+  }
+  s.arbBehov = undefined; SIM.arbetsTimme(s);
+  // så mycket som hamnar i förrådet när n läggs på riktigt, minus det som redan låg där
+  const inne = (n: number) => { const c = structuredClone(s), i = SIM.amountOf(c, ger); SIM.put(c, ger, n); return SIM.amountOf(c, ger) - i; };
+  return { varde: SIM.turDel(s, p, t), tur, ruta: SIM.rutaOf(ger), enBorda: inne(tur), helRuta: inne(SIM.rutaOf(ger)), dygn: SIM.foodDaysAll(s), annat: `${antal} ${annat}` };
+}
 SCENARIER.turbars = {
-  text: 'Steg 16.3.645: är byn under sin buffert räknas det som fattas mot det som ligger i förrådet och det som redan bärs hem, men platsen med alla som är ute, så att en tur aldrig är värd mer än det som får plats. Mat för det närmaste dygnet är värd en tur hur många som än är ute (Förråden, i fliken Människan). Maten, veden och grenarna likadant, i stora och små lager',
-  kor: () => TURBARS.map(({ vad, act, hamtar, ger, per, rutor, fler }): [string, boolean] => {
+  text: 'Steg 16.3.645: är byn under sin buffert räknas det som fattas mot det som ligger i förrådet och det som redan bärs hem, men platsen med alla som är ute, så att en tur aldrig är värd mer än det som får plats. Mat för det närmaste dygnet är värd en tur hur många som än är ute (Förråden, i fliken Människan). Maten, veden och grenarna likadant, i stora och små lager. Platsen är den en börda får när den läggs: en ruta med något annat, som bara mer än en full börda hade fått byta till sig, räknas inte',
+  kor: () => [...TURBARS.map(({ vad, act, hamtar, ger, per, rutor, fler }): [string, boolean] => {
     const b = lagerBy(vad !== 'mat' && rutor ? rutor[0] : 20, 12, fler ?? 9, false), s = b.s, p = vuxna(s)[0]!, andra = vuxna(s).filter(q => q !== p);
     if (rutor) Object.assign(s.lagren![{ mat: 0, grenar: 1, ved: 2 }[vad]]!, { w: rutor[0], h: rutor[1] });
     // de små lagren står på mark där det går att lägga något, så att rutorna är så många som raden säger
@@ -1935,18 +1961,24 @@ SCENARIER.turbars = {
     // f medan de n första andra är ute med tomma händer, eller bär hem så mycket som de får med sig (bar)
     const medan = <T>(n: number, bar: boolean, f: () => T): T => { andra.slice(0, n).forEach(q => q.task = uppg(q, bar ? Math.floor(SIM.bordaAv(s, q, ger)) : 0)); try { return f(); } finally { for (const q of andra) q.task = undefined; } };
     const varde = () => SIM.turDel(s, p, uppg(p)), full = SIM.fullTur(s, p, uppg(p)).n;
-    // det som får plats hemma, i saker: lagrets rutor, och ringen bredvid upp till taket. Maten och veden högst det lagerplatserna rymmer, men alltid upp till bufferten
-    const rum = () => {
-      const h = SIM.platsHemma(s, ger, 1e5, [], { by: true, ids: [] }), n = h.inne + Math.min(h.bredvid, Math.max(0, (taket() - forr()) * dygn / per));
-      return slag ? Math.min(n, (Math.max(buf(), SIM.platsNu(s, slag)) - forr()) * dygn / per) : n;
-    };
     // det de n första är ute efter: en börda var, och av maten det en timme ger (så länge är de ute till)
-    const bordor = (n: number) => andra.slice(0, n).reduce((m, q) => m + (vad === 'mat' ? SIM.perTimme(s, act) : SIM.bordaAv(s, q, ger)), 0);
+    const borda = (q: SIM.Person) => vad === 'mat' ? SIM.perTimme(s, act) : SIM.bordaAv(s, q, ger), bordor = (n: number) => andra.slice(0, n).reduce((m, q) => m + borda(q), 0);
+    // det som får plats hemma av p:s fulla börda när de n första har kommit hem med det de är ute efter, i saker: bördorna läggs på riktigt i en kopia av byn, en i
+    // taget, och det som förrådet då växer med räknas: det som hamnade i lagerplatserna, och det bredvid dem upp till taket. Det som byts ut räknas bort.
+    // Maten och veden högst det lagerplatserna rymmer, men alltid upp till bufferten
+    const rum = (n: number) => {
+      const c = structuredClone(s), forrad = () => ({ mat: SIM.foodDaysAll(c), ved: SIM.woodDays(c), grenar: SIM.amountOf(c, 'grenar') })[vad] * dygn / per, inne = () => SIM.stacksOf(c).reduce((m, a) => m + (a.k === ger && SIM.zoneAt(c, a.x, a.y) >= 0 ? a.n : 0), 0);
+      for (const q of andra.slice(0, n)) for (let rest = borda(q), en = SIM.bordaAv(s, q, ger); rest > 1e-9; rest -= en) SIM.put(c, ger, Math.round(Math.min(rest, en)));
+      // grenarna bärs in över sitt eget tak så länge veden, som de också är, är under sitt
+      const f = forrad(), i = inne(), ring = Math.max(taket() * dygn / per - f, vad === 'grenar' ? (SIM.lyxtak(s, 'ved') - SIM.woodDays(c)) * SIM.vedPerDygn(s) / SIM.GREN : 0);
+      SIM.put(c, ger, full); const v = forrad() - f, lager = Math.min(v, inne() - i);
+      return Math.min(lager + Math.min(v - lager, Math.max(0, ring - lager)), slag ? Math.max(0, (Math.max(buf(), SIM.platsNu(s, slag)) - forr()) * dygn / per - bordor(n)) : Infinity);
+    };
     let fel = '', trangt = 0, fullt = 0, nara = 0; const text: string[] = [];
     for (const del of [0, 0.15, 0.5, 0.8]) {
-      const u = till(del), fri = rum(), snart = vad === 'mat' && forr() < 1; let ryms = 0;
+      const u = till(del), snart = vad === 'mat' && forr() < 1; let ryms = 0;
       for (let n = 0; n <= andra.length; n++) {
-        const v = medan(n, false, varde), plats = Math.min(1, Math.max(0, fri - bordor(n)) / full);
+        const v = medan(n, false, varde), plats = Math.min(1, Math.max(0, rum(n)) / full);
         if (plats >= 1) { fullt++; ryms = n + 1; } else trangt++;
         if (snart && plats <= 0) nara++;
         // värd precis det som får plats, och för det närmaste dygnet minst en del av en tur också när platsen är slut
@@ -1968,7 +2000,10 @@ SCENARIER.turbars = {
     const litet = !!rutor && rutor[0] * rutor[1] < 12;
     if (!fullt || litet && vad !== 'mat' && !trangt || vad === 'mat' && rutor![0] === 1 && (!trangt || !nara)) fel ||= 'lagret prövar inte platsen';
     return [`${vad}, ${rutor ? rutor.join(' x ') : 'vanligt lager'}: så många av ${andra.length + 1} får plats med en full börda på varje del av bufferten (${text.join(', ')}), och turen är värd det som får plats${nara ? `; mat för det närmaste dygnet är värd en tur också när platsen är slut (${nara} gånger)` : ''}${val}; med mer än taket på väg hem ${mer.toFixed(2)}, och över bufferten med alla ute ${over.toFixed(2)}${fel ? `. FEL: ${fel}` : ''}`, !fel];
-  }),
+  }), ...([['mat', 'samla', 'bar'], ['mat', 'jakt', 'vilt'], ['ved', 'ved', 'grenar'], ['grenar', 'samla', 'grenar']] as ['mat', SIM.Act, string][]).flatMap(([vad, act, ger]) => (vad === 'mat' ? [0.5, 0] : [0.5]).map((del): [string, boolean] => {
+    const x = trangtLager({ vad, act, ger, per: 1, hamtar: (vad as string) === 'grenar' ? ger : undefined }, del), snart = vad === 'mat' && x.dygn < 1;
+    return [`${vad} (${ger}), lagret fullt av ${x.annat} per ruta: av en full börda (${x.tur}) får ${x.enBorda} plats, av en hel ruta (${x.ruta}) ${x.helRuta}, och turen är värd ${x.varde.toFixed(2)}${vad === 'mat' ? ` när maten räcker ${x.dygn.toFixed(2)} dygn` : ''}`, x.enBorda === 0 && (x.helRuta > 0) === (x.ruta > x.tur) && (snart ? x.varde > 0 : x.varde === 0) && (vad !== 'mat' || snart === (del === 0))];
+  }))],
 };
 
 // steg 16.3.593: samma fattiga by med 24 invånare i slumpföljden n (slumpSkift i slump.ts, med ett annat steg än npm run foljder, så att följderna inte är varandras), väckt och räknad sex timmar (tre månader i spelet).
