@@ -1223,9 +1223,9 @@ export function siteInne(s: State, k: string, bara?: Rum, far?: (h: Hus) => bool
     const hus = husById(s, r.hus);
     if (!hus || !r.tiles.length || bara && r !== bara || far && !far(hus) || !rumPassar(s, d, r, hus, !!bara)) continue;
     const fn = rumFnOf(s, r);
-    const rum = new Set(r.tiles), kvar = sovKvar(s, r), bonus = (!d.sover && !fn.sover ? -STATION.samling : 0) - (d.kok && rumTaggar(s, r).has('kok') ? STATION.kokSamla : 0); // köket samlar sina stationer (steg 10.2.92)
+    const rum = new Set(r.tiles), kvar = d.sover ? Infinity : sovKvar(s, r, d.vagga ? 1 : 0), bonus = (!d.sover && !fn.sover ? -STATION.samling : 0) - (d.kok && rumTaggar(s, r).has('kok') ? STATION.kokSamla : 0); // köket samlar sina stationer (steg 10.2.92)
     for (const rot of [0, 1] as const) {
-      const { w, h } = storlek(k, rot), tar = d.sover || d.pynt || d.varmer || d.vagga ? 0 : w * h; // halmbädden är en del av sovplatsen, och pyntet tar ingen (steg 9.2.36), inte heller fyrfatet och vaggan (steg 12.4.5, 12.4.11)
+      const { w, h } = storlek(k, rot), tar = w * h; // allt som ställs in tar golv, utom bädden, som är en sovplats (steg 16.3.643)
       if (rot && w === h) continue; // lika bred som djup: vriden ger samma rutor med sämre poäng
       if (tar > kvar) continue;
       for (const i0 of r.tiles) {
@@ -1238,9 +1238,13 @@ export function siteInne(s: State, k: string, bara?: Rum, far?: (h: Hus) => bool
         if (sc < bs && golvNas(s, r, rutorAv(x, y, w, h).map(q => q.y * W + q.x))) { bs = sc; best = rot ? { x, y, rot, inne: 1 } : { x, y, inne: 1 }; } // och golvet nås från dörren (steg 12.1.36)
       }
     }
+    if (bara && !best && fn.sover && !d.sover) nekade?.push({ hus: hus.id, saknas: Math.max(1, d.w * d.h - kvar) });
   }
   return best;
 }
+// sovrummen som inte rymde det som skulle stå just där, och hur många golvrutor som saknas (steg 16.3.643): siteInne skriver upp
+// dem medan mobelUtanPlats frågar
+let nekade: { hus: number; saknas: number }[] | undefined;
 // ---------- förvaringen (steg 2.3.6) ----------
 // Hyllan, kistan och redskapsstället står i en lagerplats, på en ruta där något redan ligger: hyllan och kistan på en full
 // hög (som då får plats för fler högar av samma slag), stället på ett redskap (som då kan stå bredvid fler). Bara inomhus,
@@ -1544,6 +1548,36 @@ export function inneUtanPlats(s: State): StationSlag | undefined {
     return allmanInne(k) && !harStation(s, k) && !halvbyggd(s, k) && living(s).some(p => kanTek(p, d)) && !stationSite(s, k) && stationBrist(s, k) > 0; // ett rum bara åt en station byn saknar som följer den allmänna regeln: disken och varubordet har sin plats i företagets hus (steg 15.1.16)
   });
 }
+// det som ska stå i ett visst sovrum (fältet plats på raden: kistan där ägaren sover, bordet där familjen bor) men inte får plats
+// där utan att ta en sovplats, och inte heller någon annanstans inne (steg 16.3.643). Det väntar, och huset anmäls som ett
+// byggbehov (raden inredning i BYGGNADER). Det som följer den allmänna platsen är verkstadens behov (inneUtanPlats). Lusten är
+// 1, och ett pynt till är värt mindre (pyntLust). Störst lust först, sedan det som saknar flest rutor. Ett hus som redan byggs ut
+// har fått sitt
+export function mobelUtanPlats(s: State): { hus: number; saknas: number; lust: number } | undefined {
+  return iPlatsMinne(s, 'utan', () => {
+    let bast: { hus: number; saknas: number; lust: number } | undefined;
+    const fore = nekade;
+    try {
+      for (const k of STATION_LIST) {
+        const d: StationDef = STATIONER[k];
+        if (!d.inne || allmanInne(k)) continue;
+        const kan = living(s).filter(p => kanTek(p, d));
+        for (const p of agarenBygger(d) ? kan.filter(q => egetBehov(s, q, k)) : kan.length ? [undefined] : []) {
+          if (halvbyggd(s, k, p)) continue;
+          nekade = [];
+          const at = sokSite(s, k, p) as { inne?: 1 } | undefined;
+          if (at?.inne) continue;
+          const lust = d.pynt && p ? pyntLust(s, p) : 1;
+          for (const n of nekade) {
+            const h = husById(s, n.hus);
+            if (h?.klar && !h.ut && (!bast || lust > bast.lust || lust === bast.lust && n.saknas > bast.saknas)) bast = { ...n, lust };
+          }
+        }
+      }
+    } finally { nekade = fore; }
+    return bast;
+  });
+}
 // rummet där en station som står inne står
 export const stationRum = (s: State, t: Station): Rum | undefined => t.inne ? roomAt(s, t.x, t.y) : undefined;
 krubbaKrok.iRum = (s, r) => stationerOf(s).some(t => stationDef(t.k)?.fahus && stationRum(s, t)?.id === r.id); // en krubba står i rummet (steg 10.2.88)
@@ -1828,7 +1862,7 @@ export function bordVal(s: State, k: string, p?: Person) {
   let c = bordCache.get(s);
   if (!c || c.key !== key) bordCache.set(s, c = { key, m: new Map() });
   const q = `${k}|${p ? familjHus(s, p) : ''}`;
-  if (c.m.has(q)) return c.m.get(q);
+  if (c.m.has(q) && !nekade) return c.m.get(q); // den som frågar efter de fulla rummen behöver se dem prövas
   let best: { r?: Rum; fyller: number } | undefined;
   for (const st of bordStallen(s)) {
     const fyller = Math.min(platserAv(k), st.folk - st.har);
