@@ -2477,17 +2477,21 @@ SCENARIER.fylltlager = {
     SIM.placeTools(s);
     const vill = () => { const h = SIM.haulJob(s); return !!h && Math.floor(h.x) === at!.x && Math.floor(h.y) === at!.y; };
     const plats = vill();
-    // lagren och ringen fylls med sten inom samma timme: listan är densamma
-    const fyllt: { x: number; y: number }[] = [], r = SIM.LAGER.bredvid;
+    // lagren och ringen fylls inom samma timme (listan är densamma) med det som förlorar mer på att ligga ute än kniven, så att den inte får
+    // byta till sig någon ruta (steg 16.3.642). Det som låg där innan byts ut så länge
+    const fyllt: { x: number; y: number }[] = [], r = SIM.LAGER.bredvid, k = 'bar', innan = SIM.stacksOf(s);
+    s.stackar = innan.filter(a => !SIM.zonesOf(s).some(z => ring(z, a.x, a.y, r))); SIM.changed(s);
+    const ute = SIM.forlustUte(k, SIM.rutaOf(k)), kn = SIM.forlustUte('kniv', 1);
     for (const z of SIM.zonesOf(s)) for (let y = z.y - r; y < z.y + z.h + r; y++) for (let x = z.x - r; x < z.x + z.w + r; x++)
-      if (!(x === at.x && y === at.y) && !SIM.nagotPa(s, x, y)) { SIM.stacksOf(s).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x, y }); fyllt.push({ x, y }); }
+      if (!(x === at.x && y === at.y) && !SIM.nagotPa(s, x, y)) { SIM.stacksOf(s).push({ k, n: SIM.rutaOf(k), c: 1, x, y }); fyllt.push({ x, y }); }
     SIM.changed(s);
     const fullt = vill(), p = living(s)[0], t = { act: 'bara', phase: 'back', tx: at.x + 0.5, ty: at.y + 0.5, until: s.now, carry: 0, why: '', ting: [kniv.id] } as SIM.Task;
     kniv.x = kniv.y = undefined; kniv.lass = p.id; // lyft
     const b = SIM.backSpot(s, t), dit = Math.hypot(Math.floor(b.x) - at.x, Math.floor(b.y) - at.y);
     kniv.lass = undefined; kniv.x = at.x; kniv.y = at.y;
-    s.stackar = SIM.stacksOf(s).filter(a => !fyllt.some(q => q.x === a.x && q.y === a.y)); SIM.changed(s);
+    s.stackar = innan; SIM.changed(s);
     return [
+      [`det som fyller de ${fyllt.length} rutorna förlorar mer på att ligga ute än kniven (${ute.toFixed(2)} mot ${kn.toFixed(2)} i värde per dygn och ruta)`, ute > kn && fyllt.length > 0],
       ['kniven på marken ska bäras in när det finns plats', plats],
       [`när lagret har fyllts bärs den inte: den skulle hamna ${dit.toFixed(0)} rutor från där den låg`, !fullt && dit <= SIM.LAGER.barFullt],
       ['när det finns plats igen ska den bäras in', vill()],
