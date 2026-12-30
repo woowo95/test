@@ -11117,29 +11117,30 @@ SCENARIER.tradplats = {
     for (let n = 0; n < 3; n++) SIM.addTool(s, 'yxa', vux[n]); for (let n = 0; n < 2; n++) SIM.addTool(s, 'benspade', vux[n]);
     s.byggV = (s.byggV ?? 0) + 1; SIM.touch(s);
     const med = sorter.map(k => ({ k, ...plats(k) }));
-    // byn bygger dem: en av dem går dit och bygger som i spelet, och sedan väljer byn själv att röja träden där. Alla är mätta
-    // och utvilade, så att det är valet mellan arbetena som prövas
+    // byn bygger dem, var och en i en egen kopia av byn från kl. 8: en av dem går dit och börjar som i spelet, och sedan väljer byn själv
+    // att fälla träden där och bygga klart inom ett dygn (steg 16.3.647). Alla är mätta och utvilade, så att det är valet mellan
+    // arbetena som prövas
     SIM.setAmount(s, 'virke', 10); SIM.setAmount(s, 'plankor', 10); SIM.setAmount(s, 'ved', 60); tandOchFlinta(s); SIM.placeTools(s);
-    const bra = () => { for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1, health: 1 }); };
-    const byggda: { k: string; fore: number; pa: number[] }[] = [];
+    const bra = (s: SIM.State) => { for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1, health: 1 }); };
+    const byggda: { k: string; fore: number; kvar: number; tim: number }[] = [];
     for (const k of skogs.slice(0, 3)) {
-      const u = SIM.PROJEKT[k]!.uppgift(s, vux[0]), a = stationSite(s, k);
+      const by = SIM.cloneState(s), v = by.people.find(q => q.id === vux[0].id)!, u = SIM.PROJEKT[k]!.uppgift(by, v), a = stationSite(by, k);
       if (!u || !a) continue;
-      vux[0].task = { act: u.act, tool: k, tx: u.spot!.x, ty: u.spot!.y, phase: 'go', until: s.now + 2 * HOUR, carry: 0, dark: false, why: u.text } as unknown as SIM.Task;
-      const pa = rutor(k, a).pa, fore = trad(pa);
-      kor(s, 2, bra);
-      if (SIM.stationerOf(s).some(t => t.k === k && t.x === a.x && t.y === a.y && SIM.isKlar(t))) byggda.push({ k, fore, pa });
+      v.task = { act: u.act, tool: k, tx: u.spot!.x, ty: u.spot!.y, phase: 'go', until: by.now + 2 * HOUR, carry: 0, dark: false, why: u.text } as unknown as SIM.Task;
+      const pa = rutor(k, a).pa, kvar = () => pa.filter(i => groundOf(by).trees[i] >= FOREST).length, fore = kvar();
+      const klar = () => SIM.stationerOf(by).some(t => t.k === k && t.x === a.x && t.y === a.y && SIM.isKlar(t));
+      let tim = 0;
+      while (tim < 24 && !klar()) { kor(by, 1 / 12, () => bra(by)); tim += 1 / 12; } // var femte minut, så att träden räknas när stationen blir klar
+      if (klar()) byggda.push({ k, fore, kvar: kvar(), tim });
     }
-    let tim = 0;
-    while (tim < 24 && byggda.some(b => trad(b.pa))) { kor(s, 1, bra); tim++; }
     const namn = (k: string) => SIM.stationDef(k)!.namn.toLowerCase(), visa = (l: typeof med) => l.map(q => `${namn(q.k)} ${q.a ? q.pa : 'ingen plats'}`).join(', '), hos = (k: string) => med.find(q => q.k === k)!;
     return [
       [`utan yxa (${yxor}) står ingen station i utkanten på ett träd (träd på platsen: ${visa(utan)})`, yxor === 0 && utan.every(q => q.pa <= 0) && ['kompost', 'latrin'].every(k => !!utan.find(q => q.k === k)?.a)],
       [`med yxa får ${skogs.map(namn).join(', ')} en plats bland träden (träd på platsen: ${visa(med)})`, skogs.every(k => hos(k).pa > 0)],
       ['latrinen väljer en plats utan träd', hos('latrin').pa === 0],
       ['raden framför stationerna där någon arbetar är fri från träd', med.every(q => !SIM.stationDef(q.k)!.gor.length || q.fram === 0)],
-      [`byn bygger komposten, utedasset och kolmilan bland träden (${byggda.map(b => `${namn(b.k)} ${b.fore}`).join(', ')} träd)`, byggda.length === 3 && byggda.every(b => b.fore > 0)],
-      [`och träden på platserna är fällda ${tim} timmar efter att den sista byggdes (kvar: ${byggda.map(b => trad(b.pa)).join(', ')})`, byggda.length === 3 && byggda.every(b => trad(b.pa) === 0)],
+      [`byn bygger komposten, utedasset och kolmilan bland träden (${byggda.map(b => `${namn(b.k)} ${b.fore} träd, klar efter ${b.tim.toFixed(1)} timmar`).join(', ')})`, byggda.length === 3 && byggda.every(b => b.fore > 0)],
+      [`och träden på platserna är fällda när de är klara (kvar: ${byggda.map(b => b.kvar).join(', ')})`, byggda.length === 3 && byggda.every(b => b.kvar === 0)],
     ];
   },
 };
