@@ -333,14 +333,14 @@ function vantarPa(s: State, k: LetaSak, at?: number): Vantar[] {
 }
 const hemma = (s: State, k: LetaSak, at?: number) => at === undefined ? harEllerPavag(s, k) - pavag(s, k) : agarensAv(s, at, k);
 // hur mycket mer det väger som väntar hemma på det den som letar bär (av båda slagen), än det en till av k skulle räcka till (steg 16.3.646).
-// Det andra bär hem räknas i det som fattas. Räcker inget av hens till något som väntar är det 0, och elden som inte går att tända väger mest. Högst 1
+// Det andra bär hem räknas i det som fattas, och det som väntar fast stenen redan ligger hemma väntar också på hen. Bär hen inget är det 0, och elden som inte går att tända väger mest. Högst 1
 export function hemMedStenen(s: State, t: Task, k: LetaSak) {
   let vantar = 0, nasta = 0;
   for (const q of Object.keys(TANDSOK) as LetaSak[]) {
     const bar = t.items?.[q] ?? 0;
     if (bar <= 0 && q !== k) continue;
     const ko = vantarPa(s, q, t.at), har = hemma(s, q, t.at), allt = har + (t.at === undefined ? pavag(s, q) : bar);
-    vantar = Math.max(vantar, ko.find(x => x.till > har && x.till <= har + bar)?.v ?? 0);
+    if (bar > 0) vantar = Math.max(vantar, ko.find(x => x.till <= har + bar)?.v ?? 0);
     if (q === k) nasta = ko.find(x => x.till > allt)?.v ?? 0;
   }
   return vantar > nasta ? Math.min(1, vantar - nasta) : 0;
