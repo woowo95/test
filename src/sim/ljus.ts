@@ -18,7 +18,7 @@ import { roomAt } from './byggnad';
 import { ACTS, vaken } from './handlingar';
 import { lightLevel } from './tid';
 import { DAY, HOUR, Person, SEC, State, TalgLjus, Task, Uppsatt, W, fragMinne } from './typer';
-import { tingNas, ledigRuta } from './lager';
+import { tingNas, ledigRuta, laggTing } from './lager';
 import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
 import { omrade } from './omrade';
 import { tileOf } from './mark';
@@ -206,7 +206,7 @@ export function facklaVal(s: State, p: Person) {
   for (const o of tingOf(s)) if (arFackla(o) && o.bokad === p.id && o !== v?.t) o.bokad = undefined; // den hen var på väg efter förut
   if (tk) tk.fackla = undefined;
   if (!v) { if (behov && nagonEld(s)) facklaSaknas(s); return; }
-  if (!bars(v.t, p)) Object.assign(v.t, ledigRuta(s, v.t)); // den ligger där hen hämtar den
+  if (!bars(v.t, p)) laggTing(s, v.t); // den ligger där hen hämtar den
   v.t.bokad = p.id; tk!.fackla = { ting: v.t.id, x: v.at.x, y: v.at.y };
   tk!.until += v.sek * SEC; // omvägen är en del av uppgiftens tid
 }

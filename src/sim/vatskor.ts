@@ -249,7 +249,7 @@ torstDryck.krukSaknas = s => krukSaknas(s);
 const krukaVid = (s: State, p: Person, id?: number) => { const t = tingOf(s).find(q => q.id === id); return t && ingenHar(t) && t.x !== undefined && tingNas(s, t) && Math.hypot(t.x + 0.5 - p.x, t.y! + 0.5 - p.y) <= 2 ? t : undefined; };
 torstDryck.snoIn = (s, p, id) => {
   const h = tingOf(s).find(q => q.id === id && q.hos !== undefined);
-  if (h && (smalter(h) || ledigaFor(s, 'sno', p).includes(h)) && tingLedigt(s, h, p)) { const at = ledigRuta(s, h); urHanden(h); h.x = at.x; h.y = at.y; } // krukan blev kvar i någons hand: hen får den där hen gick för att ta den (snoKruka, steg 16.3.446)
+  if (h && (smalter(h) || ledigaFor(s, 'sno', p).includes(h)) && tingLedigt(s, h, p)) { urHanden(h); laggTing(s, h); } // krukan blev kvar i någons hand: hen får den där hen gick för att ta den (snoKruka, steg 16.3.446)
   const t = krukaVid(s, p, id);
   if (t && ledigaFor(s, 'sno', p).includes(t)) {
     fyllVatska(s, 'sno', karRymmer(t), t);
@@ -289,7 +289,7 @@ export function snoFram(s: State, p: Person, tk: Task) {
 }
 import { TORST, drick, dryckKrok as torstDryck, nasTill, karKrok, villSmalta } from './torst';
 import { ELDARBETEN } from './eldarbeten';
-import { tingNas, ledigRuta } from './lager';
+import { tingNas, ledigRuta, laggTing } from './lager';
 karKrok.rymmer = karRymmer; // kärlet vattnet hämtas i till recepten fylls upp till det det rymmer (steg 16.3.100)
 import { mattnad, naringOf } from './naring';
 // vinet och ölet för berusningen (rus.ts, steg 9.6.14)

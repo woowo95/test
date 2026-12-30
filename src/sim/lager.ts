@@ -753,23 +753,24 @@ function bytbar(s: State, k: string, occ: Occ) {
     return lyft(occ, a, () => roomIn(s, occ, x, y, k)) ? q : undefined;
   };
 }
-// rutorna i byns lagerplatser som slaget k får byta till sig: vad det som ligger där förlorar på att läggas ut (v), och hur mycket av k rutan rymmer (r)
-type BytRuta = { x: number; y: number; v: number; r: number };
+// rutorna i byns lagerplatser som slaget k får byta till sig: vad det som ligger där förlorar på att läggas ut (v), och hur mycket av k rutan
+// rymmer (r). Lagerplatserna (z) i samma ordning som för en ledig ruta: den med högst värde för slaget först (byLager)
+type BytRuta = { x: number; y: number; v: number; r: number; z: number };
 function bytRutor(s: State, k: string, occ: Occ): BytRuta[] {
   const ut: BytRuta[] = [];
   if (forlustUte(k, 1) <= 0) return ut; // det som inte förlorar något på att ligga ute behöver ingen lagerplats
   const v = bytbar(s, k, occ);
-  for (const z of zonesOf(s)) if (z.ag === undefined && allows(z, k)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+  byLager(s, k).forEach((z, i) => { for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
     const f = v(x, y);
-    if (f !== undefined) ut.push({ x, y, v: f, r: rymd(s, x, y, k) });
-  }
+    if (f !== undefined) ut.push({ x, y, v: f, r: rymd(s, x, y, k), z: i });
+  } });
   return ut;
 }
-// av rutorna den där n av slaget k vinner mest på att byta plats: det av k som får plats på rutan måste förlora mer på att ligga ute än det
-// som ligger där
+// rutan n av slaget k byter till sig: i den bästa lagerplatsen där det finns något att byta med, den där det vinner mest på bytet. Det av k
+// som får plats på rutan måste förlora mer på att ligga ute än det som ligger där
 function bastByte(rutor: BytRuta[], k: string, n: number): BytRuta | undefined {
   let bast: BytRuta | undefined, vinst = 1e-9;
-  for (const q of rutor) { const d = forlustUte(k, Math.min(n, q.r)) - q.v; if (d > vinst) { bast = q; vinst = d; } }
+  for (const q of rutor) { if (bast && q.z !== bast.z) break; const d = forlustUte(k, Math.min(n, q.r)) - q.v; if (d > vinst) { bast = q; vinst = d; } }
   return bast;
 }
 // rutan som n av slaget k får byta till sig när lagerplatserna är fulla
@@ -803,18 +804,25 @@ function laggIntill(s: State, x: number, y: number, occ: Occ) {
   for (const t of ting) { const r = plats(t.k), i = key(r.x, r.y); t.x = r.x; t.y = r.y; occ.set(i, asStack(t)); occ.redskap.set(i, (occ.redskap.get(i) ?? 0) + 1); }
   changed(s);
 }
-// rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs (placeTools)
+// rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs. Den som frågar tittar bara: rutan kan vara
+// en som tinget får byta till sig, och det ställs dit med laggTing
 export function ledigRuta(s: State, t: Ting) {
   if (t.x !== undefined && t.y !== undefined) return { x: t.x, y: t.y };
   const q = platsFor(s, t.k, occupancy(s), undefined, undefined, 1);
   return { x: q.x, y: q.y };
 }
+// tinget t läggs i förrådet, på rutan at om den tar emot det, annars på den bästa. Det som låg på rutan läggs intill, så att ingen ruta har
+// två högar. Det som redan har en ruta ligger kvar
+export function laggTing(s: State, t: Ting, at?: { x: number; y: number }, ts = tingOf(s)) {
+  if (t.x !== undefined && t.y !== undefined) return;
+  const occ = occupancy(s, ts), sp = platsFor(s, t.k, occ, at, undefined, 1);
+  if ('byt' in sp) laggIntill(s, sp.x, sp.y, occ);
+  t.x = sp.x; t.y = sp.y;
+}
 function placeOn(s: State, ts: Ting[]) {
   for (const t of ts) {
     if (!utanRuta(t) || tillbakaVid(s, t)) continue; // stationens kniv läggs tillbaka vid stationen
-    const occ = occupancy(s, ts), sp = platsFor(s, t.k, occ, undefined, undefined, 1);
-    if ('byt' in sp) laggIntill(s, sp.x, sp.y, occ);
-    t.x = sp.x; t.y = sp.y;
+    laggTing(s, t, undefined, ts);
   }
 }
 // ett redskap som ingen har i handen eller bär, och som inte ligger någonstans (den som höll det släppte det eller dog),
@@ -863,6 +871,9 @@ export function oftaHamtas(s: State, k: string) {
   for (const q in f) mx = Math.max(mx, f[q] / rutaOf(q));
   return f[k] / rutaOf(k) / mx;
 }
+// byns lagerplatser som tar emot slaget k, den med högst värde först: där det läggs (zoneSpot) och där det byter plats (bytRutor).
+// Familjens förrådsrum tar bara familjens saker (hemSpot)
+const byLager = (s: State, k: string, minPrio = -Infinity) => zonesOf(s).filter(z => z.ag === undefined && allows(z, k)).map(z => ({ z, v: zonVarde(s, z, k) })).filter(q => q.v > minPrio).sort((a, b) => b.v - a.v).map(q => q.z);
 // bästa plats i en lagerplats för ett slag: lagerplatserna i värdets ordning (zonVarde; minPrio: bara de med högre värde än så), först en stack av samma slag som inte
 // är full, sedan en tom ruta. minPrio: bara lagerplatser med högre prioritet än så
 function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s), ag?: Del, n = 0) {
@@ -875,8 +886,7 @@ function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s), 
     const z = zonesOf(s)[zoneAt(s, t.x, t.y)], hird = !z && !!stationDef(t.k)?.hird && isKlar(t);
     if ((z || hird) && forvarAt(s, t.x, t.y)?.bara?.includes(k) && (hird || allows(z!, k)) && roomIn(s, occ, t.x, t.y, k)) return { x: t.x, y: t.y };
   }
-  const zs = zonesOf(s).filter(z => z.ag === undefined && allows(z, k)).map(z => ({ z, v: zonVarde(s, z, k) })).filter(q => q.v > minPrio).sort((a, b) => b.v - a.v).map(q => q.z); // familjens förrådsrum tar bara familjens saker (hemSpot)
-  for (const z of zs) {
+  for (const z of byLager(s, k, minPrio)) {
     let empty: { x: number; y: number } | undefined, bast = -Infinity;
     const poang = ordning(s, z, k, occ);
     for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
@@ -1882,9 +1892,8 @@ function storeTings(s: State, t: Task, at?: { x: number; y: number }) {
     const g = tingOf(s).find(q => q.id === id);
     if (!g) continue;
     g.lass = undefined;
-    const occ = occupancy(s), sp = platsFor(s, g.k, occ, at, undefined, 1);
-    if ('byt' in sp) laggIntill(s, sp.x, sp.y, occ);
-    g.x = sp.x; g.y = sp.y; at = undefined;
+    g.x = g.y = undefined;
+    laggTing(s, g, at); at = undefined;
   }
   t.ting = undefined;
 }
@@ -2049,11 +2058,10 @@ const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, oc
 export function platsHemma(s: State, k: string, nog: number, fam: Person[] = [], vems = BYNS) {
   const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), ut = { inne: 0, bredvid: 0 };
   const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
-  // ... och i byns lagerplatser också rutan med något som får ge plats (bytPlats, steg 16.3.642)
-  let byts: ReturnType<typeof bytbar> | undefined;
-  const bytRum = (x: number, y: number) => { const i = key(x, y); if (raknad.has(i)) return 0; const v = (byts ??= bytbar(s, k, occ))(x, y), r = rymd(s, x, y, k); if (v === undefined || forlustUte(k, Math.min(r, nog - ut.inne)) <= v) return 0; raknad.add(i); return r; };
   for (const t of fam.length ? hemForvar(s, fam) : []) ut.inne += rum(t.x, t.y);
-  for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y) || (z.ag === undefined ? bytRum(x, y) : 0); }
+  for (const z of zs) if (allows(z, k) && (z.ag === undefined || fam.some(q => q.id === z.ag))) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { if (ut.inne >= nog) return ut; ut.inne += rum(x, y); }
+  // när de lediga rutorna är fulla: rutorna slaget får byta till sig, en i taget som när det läggs (platsFor)
+  if (ut.inne < nog) for (let rutor = bytRutor(s, k, occ), b; ut.inne < nog && (b = bastByte(rutor, k, nog - ut.inne)); rutor = rutor.filter(q => q !== b)) if (!raknad.has(key(b.x, b.y))) ut.inne += b.r;
   if (!villHaIn(s, k, vems)) return ut;
   const fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k));
   for (const z of bas.length ? bas : fria) for (const r of ringTiles(s, z)) { if (ut.inne + ut.bredvid >= nog) return ut; if (zoneAt(s, r.x, r.y) < 0) ut.bredvid += rum(r.x, r.y); }
