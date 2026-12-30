@@ -95,14 +95,15 @@ export function vantarPerVuxen(s: State, act: Act) {
 // faktorn i värdet av en tur till (bestWork i val.ts och projekten som hämtar sitt material så): 1 när turerna brukar ge byte och inget
 // väntar, mindre ju oftare de slutat tomhänt och ju fler djur som redan ligger. Aldrig noll: det är ett sämre värde, inget förbud
 export const turUtsikt = (s: State, act: Act) => ACTS[act]?.tomhant ? Math.min(1, turTraff(s, act) / UTSIKT.traff) / (1 + vantarPerVuxen(s, act) / UTSIKT.vantar) : 1;
-// vad p gör nu mot turen byn minns: en tur som slutat räknas, och en som börjat får sin starttid
+// vad p gör nu mot turen byn minns: en tur som slutat räknas, och en som börjat får sin starttid. Byts bara redskapet under turen (spjutet är
+// kastat och hämtas sedan) läggs tiden till det hen haft, och turen fortsätter. En ny uppgift av samma slag (valt) är en ny tur
 export function turTid(s: State, p: Person) {
   const o = s.turer?.[p.id], t = p.task && arTur(p.task) && paKartan(p) ? p.task : undefined;
   if (!o && !t) return;
-  const mat = t && matTur(t) ? nyckel(t.act, t.tool) : undefined;
-  if (o && t && o.act === t.act && o.mat === mat) return;
-  if (o) { laggTid(s, o); raknaTur(s, o, false); delete s.turer![p.id]; }
-  if (t) (s.turer ??= {})[p.id] = { act: t.act, fran: s.now, ...(mat !== undefined ? { mat } : {}) };
+  const mat = t && matTur(t) ? nyckel(t.act, t.tool) : undefined, samma = !!o && !!t && o.act === t.act && o.valt === t.valt;
+  if (samma && o.mat === mat) return;
+  if (o) { laggTid(s, o); if (!samma) { raknaTur(s, o, false); delete s.turer![p.id]; } }
+  if (t) (s.turer ??= {})[p.id] = { act: t.act, fran: s.now, valt: t.valt, ...(mat !== undefined ? { mat } : {}), ...(samma && o.tim !== undefined ? { tim: o.tim } : {}) };
 }
 // i slutet av slaget: turerna som slutade i det, också för den som dog eller lämnade byn
 export function turernaSlut(s: State) {

@@ -9,7 +9,7 @@ import { Act, HOUR, Person, State, Task } from './typer';
 import { farHjalpaMed, getable, getable1, takeFri, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
-import { farTaSjalv, amountOf, arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, helaAv, narmasteMed, platsKrok, ownsId, use, type Uttag, vedIBordan, familjensMat, forstaMat, forstaMatUr } from './lager';
+import { farTaSjalv, amountOf, arbetsplats, capacity, dropLoad, farTa, iBordan, iHelaForradet, iRackhall, iRackvidd, load, helaAv, narmasteMed, platsKrok, ownsId, rymsVid, use, type Uttag, vedIBordan, familjensMat, forstaMat, forstaMatUr } from './lager';
 import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
@@ -200,10 +200,12 @@ export const hamtaForst = (s: State, p: Person, tk: Task, mer = false) => iHelaF
 function hamtaForstNu(s: State, p: Person, tk: Task, mer: boolean, stod = { x: p.x, y: p.y }) {
   if (tk.site || tk.hamtad && !tk.vanda && !mer) return false;
   // fler vändor: det som bars hit läggs vid platsen, där det ligger inom räckhåll, och hen går efter resten. Det läggs innan behovet
-  // räknas, så att det räknas med det andra som ligger där (steg 16.3.551). Hamnade det inte inom räckhåll (rutan var full) börjar
-  // arbetet med det som finns
+  // räknas, så att det räknas med det andra som ligger där (steg 16.3.551). Ryms det inte inom räckhåll (rutorna runt platsen är
+  // fulla) läggs inget ner, och arbetet börjar med det hen bär (steg 16.3.640). Når arbetet det ändå inte börjar det med det som finns
   if (tk.vanda) {
-    const lagg = hamtasFor(tk.act)?.lagg, buret = lagg ? [] : Object.entries(tk.items ?? {}), vid = () => iRackhall(p.x, p.y, () => buret.reduce((n, [k]) => n + amountOf(s, k), 0)), fore = vid();
+    const lagg = hamtasFor(tk.act)?.lagg;
+    if (!lagg && tk.items && !rymsVid(s, tk.items, p)) { tk.vanda = undefined; return false; }
+    const buret = lagg ? [] : Object.entries(tk.items ?? {}), vid = () => iRackhall(p.x, p.y, () => buret.reduce((n, [k]) => n + amountOf(s, k), 0)), fore = vid();
     laggVid(s, p, tk);
     if (vid() < fore + buret.reduce((n, [, m]) => n + m, 0) - 1e-9) return false;
   }

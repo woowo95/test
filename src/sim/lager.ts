@@ -2025,18 +2025,14 @@ function tingRuta(s: State, st: Stack[], eld: Set<number>, tx: number, ty: numbe
     if (r > 0 && !nas(x, y) || st.some(q => q.x === x && q.y === y && harNagot(q))) continue;
     return { x, y };
   }
-  return { x: tx, y: ty };
+  return sittAt(s, tx, ty) ? undefined : { x: tx, y: ty }; // aldrig framför en station: då ger placeTools redskapet en plats
 }
+// rutorna runt (tx, ty) där slaget k får läggas, den närmaste först, och hur mycket var och en rymmer till (v). Nedläggningen
+// (laggBredvid) och frågan om bördan ryms (rymsVid) går igenom samma rutor.
 // vid: punkten där arbetet görs; då läggs det bara där arbetet når det (iRackvidd), som dropLoad säger
-function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: number, c: number, ag: Del | undefined, tx: number, ty: number, vid?: { x: number; y: number }): { x: number; y: number } | undefined {
-  const nas = laggsNas(s, tx, ty);
-  let forst: { x: number; y: number } | undefined; // rutan där det första lades (det gömda i en flyttad hög läggs där, steg 12.1.208)
-  let tingRutor: Set<number> | undefined; // en ruta i lagret rymmer en sak: en stack eller ett redskap (räknas när en lagerruta prövas)
-  const sjo = getMap(s.seed).tiles; // i sjön (vattnet som är där nu, inte en översvämning) ligger inget: det som landar där läggs på stranden
-  // en lagerruta där inget mer läggs: ett redskap ligger där, den är stationens, eller den hör till en förvaring
-  const upptagen = (x: number, y: number) => (tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || redskapsruta(s, x, y) || !!forvarAt(s, x, y);
-  const ingenPlats = (x: number, y: number) => eld.has(key(x, y)) || isWall(s, x + 0.5, y + 0.5) || sjo[key(x, y)] === T.Vatten && iVattnetNu(s, key(x, y)); // i en eld och i en vägg ligger inget
-  for (let r = 0; r <= 4 && n > 1e-9; r++) for (let y = ty - r; y <= ty + r && n > 1e-9; y++) for (let x = tx - r; x <= tx + r && n > 1e-9; x++) {
+function* rutorVid(s: State, st: Stack[], eld: Set<number>, k: string, tx: number, ty: number, vid?: { x: number; y: number }) {
+  const nas = laggsNas(s, tx, ty), { ingenPlats, upptagen } = rutLage(s, eld);
+  for (let r = 0; r <= 4; r++) for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) {
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || ingenPlats(x, y) || vid && !iRackvidd(vid, { x, y })) continue;
     if (r === 0 && sittAt(s, x, y)) continue; // där man står eller sitter vid en station eller ett bord läggs inget, inte heller det man burit dit (steg 12.1.158)
     if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || !vid && isStored(s, x, y))) continue;
@@ -2044,15 +2040,41 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
     // där något annat redan ligger; på rutan själv bara i ett lager, där varje ruta har en sort (en hög på marken får vara blandad)
     if ((r > 0 || isStored(s, x, y)) && st.some(q => q.x === x && q.y === y && q.k !== k && harNagot(q))) continue;
     if (isStored(s, x, y) && upptagen(x, y)) continue;
+    const v = Math.max(0, helt(rymd(s, x, y, k)) - (st.find(q => q.x === x && q.y === y && q.k === k)?.n ?? 0));
+    if (v > 0) yield { x, y, v };
+  }
+}
+// vad som gäller för en ruta där något ska läggas ner
+function rutLage(s: State, eld: Set<number>) {
+  let tingRutor: Set<number> | undefined; // en ruta i lagret rymmer en sak: en stack eller ett redskap (räknas när en lagerruta prövas)
+  const sjo = getMap(s.seed).tiles; // i sjön (vattnet som är där nu, inte en översvämning) ligger inget: det som landar där läggs på stranden
+  // en lagerruta där inget mer läggs: ett redskap ligger där, den är stationens, eller den hör till en förvaring
+  const upptagen = (x: number, y: number) => (tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || redskapsruta(s, x, y) || !!forvarAt(s, x, y);
+  const ingenPlats = (x: number, y: number) => eld.has(key(x, y)) || isWall(s, x + 0.5, y + 0.5) || sjo[key(x, y)] === T.Vatten && iVattnetNu(s, key(x, y)); // i en eld och i en vägg ligger inget
+  return { ingenPlats, upptagen };
+}
+// ryms allt i sak på rutorna runt arbetsplatsen där arbetet når det? En ruta tar ett slag. Den som hämtar i flera vändor frågar
+// innan bördan läggs ner (hamtning.ts)
+export function rymsVid(s: State, sak: Record<string, number>, vid: { x: number; y: number }) {
+  const st = stacksOf(s), eld = eldRutor(s), tagna = new Set<number>();
+  return Object.entries(sak).every(([k, m]) => {
+    let n = m;
+    if (n > 1e-9) for (const q of rutorVid(s, st, eld, k, Math.floor(vid.x), Math.floor(vid.y), vid)) if (!tagna.has(key(q.x, q.y))) { tagna.add(key(q.x, q.y)); if ((n -= q.v) <= 1e-9) break; }
+    return n <= 1e-9;
+  });
+}
+function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: number, c: number, ag: Del | undefined, tx: number, ty: number, vid?: { x: number; y: number }): { x: number; y: number } | undefined {
+  let forst: { x: number; y: number } | undefined; // rutan där det första lades (det gömda i en flyttad hög läggs där, steg 12.1.208)
+  if (n > 1e-9) for (const { x, y, v: ryms } of rutorVid(s, st, eld, k, tx, ty, vid)) {
+    const v = Math.min(n, ryms), del = delAv(ag, v, n); ag = minus(ag, del);
     let g = st.find(q => q.x === x && q.y === y && q.k === k);
-    const v = Math.min(n, Math.max(0, helt(rymd(s, x, y, k)) - (g?.n ?? 0)));
-    if (v <= 0) continue;
-    const del = delAv(ag, v, n); ag = minus(ag, del);
     if (!g) st.push(g = { x, y, k, n: 0, c });
     addToStack(s, g, v, c, del); n -= v; forst ??= { x, y };
+    if (n <= 1e-9) return forst;
   }
   if (n <= 1e-9) return forst;
-  if (ingenPlats(tx, ty)) { place(s, k, n, c, ag); return forst; } // runt elden eller väggen är fullt: i förrådet eller bredvid det
+  const { ingenPlats, upptagen } = rutLage(s, eld);
+  if (ingenPlats(tx, ty) || sittAt(s, tx, ty)) { place(s, k, n, c, ag); return forst; } // runt elden, väggen eller platsen framför stationen är fullt: i förrådet eller bredvid det
   // i ett lager rymmer rutan en sak: ligger något annat där läggs resten i förrådet
   if (isStored(s, tx, ty) && (st.some(q => q.x === tx && q.y === ty && q.k !== k && harNagot(q)) || upptagen(tx, ty))) { place(s, k, n, c, ag); return forst; }
   let g = st.find(q => q.x === tx && q.y === ty && q.k === k); if (!g) st.push(g = { x: tx, y: ty, k, n: 0, c }); addToStack(s, g, n, c, ag); // runt omkring är fullt

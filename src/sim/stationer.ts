@@ -834,8 +834,8 @@ export function framfor(t: Station) {
 export const framFri = (s: State, t: Station) => framfor(t).every(q => !(s.stackar ?? []).some(a => a.x === q.x && a.y === q.y)
   && !tingOf(s).some(k => k.x === q.x && k.y === q.y && ingenHar(k) && k.vid === undefined) && !stationAt(s, q.x, q.y)
   && inMap(q.x, q.y) && !blocked(s, q.x + 0.5, q.y + 0.5)); // inte i vattnet (eller översvämningen): då står man bredvid stationen (steg 4.5.4.3)
-// står man framför stationen på land? Rutan där man arbetar får inte vara vatten (steg 4.5.4.3)
-const framLand = (s: State, x: number, y: number, w: number, h: number) => Array.from({ length: w }, (_, i) => i).every(i => inMap(x + i, y + h) && getMap(s.seed).tiles[(y + h) * W + x + i] !== T.Vatten);
+// går det att stå framför stationen? Rutan där man arbetar får inte vara vatten (steg 4.5.4.3) och inte en vägg, färdig eller planerad (steg 16.3.640)
+const framStar = (s: State, x: number, y: number, w: number, h: number) => Array.from({ length: w }, (_, i) => i).every(i => inMap(x + i, y + h) && getMap(s.seed).tiles[(y + h) * W + x + i] !== T.Vatten && bitAt(s, x + i, y + h)?.k !== 'vagg');
 // handlingen görs bara vid en station (bara i registret)
 const BARA = new Set<Act>(STATION_LIST.flatMap(k => (STATIONER[k] as StationDef).bara ?? []));
 // handlingen kan göras: den kräver ingen station, eller byn har en färdig (och redskapet som handlingen kräver ligger där)
@@ -986,7 +986,7 @@ function sokUtkant(s: State, k: string) {
       const grund = falt.length ? faltAv(x, y) : dragVid ? -dragVid(x, y) + d * 1e-4 : Math.abs(d - (u.falt ? Math.min(u.till, STATION.latrinMal) : u.avst));
       if (grund + rot * STATION.vriden >= bs) continue;
       const rutor = rutorAv(x, y, w, h);
-      if (!rutor.every(q => arLedig(q.x, q.y)) || !friRunt(s, rutor, false, runtMinne) || arbetar(stationDef(k)) && (!framLand(s, x, y, w, h) || Array.from({ length: w }, (_, i) => g.trees[(y + h) * W + x + i] >= FOREST).some(Boolean))) continue;
+      if (!rutor.every(q => arLedig(q.x, q.y)) || !friRunt(s, rutor, false, runtMinne) || arbetar(stationDef(k)) && (!framStar(s, x, y, w, h) || Array.from({ length: w }, (_, i) => g.trees[(y + h) * W + x + i] >= FOREST).some(Boolean))) continue;
       const vatten = !dragVid && u.vatten && s.hygien ? s.hygien * STATION.latrinVattenPoang * Math.max(0, STATION.latrinVatten - tillVatten(s, x, y, STATION.latrinVatten)) : 0;
       const sc = grund + vatten + rot * STATION.vriden;
       if (sc < bs) { bs = sc; best = rot ? { x, y, rot } : { x, y }; }
@@ -1091,7 +1091,7 @@ function staUte(s: State, k: string, upp: Set<number>) {
     if (fri) fri = friRunt(s, rutor, true, runtMinne); // plats för en stig runt (steg 2.10.8)
     for (let i = 0; i < w && fri; i++) fri = !gridOf(s).at.has((y + h) * W + x + i) && !stationAt(s, x + i, y + h) && !hogUte().has((y + h) * W + x + i); // man står framför den, inte i en vägg, en annan station eller på en hög
     if (fri) fri = gangFri(s, rutor);
-    if (fri && arbetar(stationDef(k))) fri = framLand(s, x, y, w, h); // och inte i vattnet (steg 4.5.4.3)
+    if (fri && arbetar(stationDef(k))) fri = framStar(s, x, y, w, h); // och inte i vattnet (steg 4.5.4.3)
     if (!fri) return undefined;
     // helst mot en vägg, men inte vid en öppning där man går in (Björn efter v101)
     let vagg = 0;
@@ -2147,7 +2147,7 @@ function iVagen(s: State) {
     const d = stationDef(t.k);
     if (!d || !isKlar(t) || t.flytt || t.isar || d.eld || d.brasa || d.forvar && !iIngangen(s, t)) return false; // ett mål som redan finns står kvar (steg 16.1.159)
     const { w, h } = storlekAv(t), rutor = rutorAv(t.x, t.y, w, h);
-    if (!rutor.some(q => fram.has(q.y * W + q.x)) && !iIngangen(s, t) && !(arbetar(d) && !framLand(s, t.x, t.y, w, h)) && !(t.inne && stangerGolv(s, t)) && !iForetag(s, t) && !utanforForetag(s, t) && !t.matt) return false;
+    if (!rutor.some(q => fram.has(q.y * W + q.x)) && !iIngangen(s, t) && !(arbetar(d) && !framStar(s, t.x, t.y, w, h)) && !(t.inne && stangerGolv(s, t)) && !iForetag(s, t) && !utanforForetag(s, t) && !t.matt) return false;
     return !nagonArbetar(s, t) && !living(s).some(p => rutor.some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)));
   });
   if (!t) return;

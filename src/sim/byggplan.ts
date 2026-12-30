@@ -16,7 +16,7 @@ import { eldPlats, getMap } from './karta';
 import { delaMark, groundOf } from './mark';
 import { delaUttag } from './fynd';
 import { PLATS, rektAvstand } from './plats';
-import { STATIONER, husetFarPlats, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen, harSats, nagonArbetar } from './stationer';
+import { STATIONER, husetFarPlats, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, framfor, uteStation, flyttUrVagen, harSats, nagonArbetar } from './stationer';
 import { heltOrd, stor, tal, husIMening, bojd } from './ord';
 import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanForlustNu, utanPlatsSkadas, amountOf, changed, flyttaLager, inZone, lagerNy, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
@@ -1631,7 +1631,7 @@ function lagerUrVagen(s: State, f: Forslag, hus: Hus) {
 function rivUtanfor(s: State, t: Station, f: { x: number; y: number; w: number; h: number }) {
   if (!t.delar?.length || !stationDef(t.k)?.delar || harSats(s, t) || nagonArbetar(s, t)) return false;
   const i = delarAv(t).filter(q => q.x < f.x + f.w && q.x + q.w > f.x && q.y < f.y + f.h && q.y + q.h > f.y).map(q => q.i);
-  if (i.length >= t.delar.length) return false;
+  if (!i.length || i.length >= t.delar.length) return false; // ingen del alls: huset tar platsen framför stationen
   const forr = t.delar.map(q => ({ ...q }));
   if (!i.every(n => nyPlatsDel(s, t, n, f.x, f.y, f.w, f.h))) { t.delar = forr; return false; }
   for (const n of i) rivDel(s, t, n);
@@ -1639,8 +1639,9 @@ function rivUtanfor(s: State, t: Station, f: { x: number; y: number; w: number; 
   return true;
 }
 // det som står ute (inte inne i ett hus, fältet inne) och tar någon av rektangelns rutor. Alla stationer ute räknas lika, också de i
-// utkanten (latrinen och slaktbänken, utkant i STATIONER): ingen station är undantagen vid namn (steg 16.3.85)
-const stationerI = (s: State, x: number, y: number, w: number, h: number) => stationerOf(s).filter(t => !t.inne && delarAv(t).some(q => q.x < x + w && q.x + q.w > x && q.y < y + h && q.y + q.h > y));
+// utkanten (latrinen och slaktbänken, utkant i STATIONER): ingen station är undantagen vid namn (steg 16.3.85).
+// Rutan där man står och arbetar (framfor) räknas med: hamnar den i väggen går stationen inte att använda (steg 16.3.640)
+const stationerI = (s: State, x: number, y: number, w: number, h: number) => stationerOf(s).filter(t => !t.inne && [...delarAv(t), ...framfor(t).map(q => ({ ...q, w: 1, h: 1 }))].some(q => q.x < x + w && q.x + q.w > x && q.y < y + h && q.y + q.h > y));
 // vad det kostar i platsens poäng att riva det som står ute där ett hus med rektanglarna reks ska stå (steg 10.2.77): PLAN.rivStation per station
 export const rivKostnad = (s: State, reks: readonly { x: number; y: number; w: number; h: number }[]) => PLAN.rivStation * new Set(reks.flatMap(q => stationerI(s, q.x, q.y, q.w, q.h))).size;
 // ett nytt hus: ritningen blir bitar
