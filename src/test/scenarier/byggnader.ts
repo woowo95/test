@@ -2849,12 +2849,13 @@ SCENARIER.koket = {
     for (let k = 0; k < 12 * 12; k++) step(s, 300); // (ett behov ska ha funnits en stund innan Byggplanen bygger)
     s.byggSok = undefined; medHus(s); // två hus
     for (const h of SIM.housesOf(s)) h.ag = undefined; // (byns hus: byns stationer ställs inte i en familjs hus)
-    for (let i = 0; i < 3 && !SIM.gridOf(s).rooms.some(r => SIM.husById(s, r.hus)?.klar && SIM.sovKvar(s, r) >= 2); i++) { s.byggSok = undefined; medHus(s); for (const h of SIM.housesOf(s)) h.ag = undefined; } // (lediga sovplatser, hur många byn än blivit)
+    // ett hus där folk sover, med lediga sovplatser (planerat direkt: Byggplanen kan lika gärna bygga ett förrådshus, där ingen köksstation får stå)
+    for (let i = 0; i < 3 && !SIM.gridOf(s).rooms.some(r => SIM.husById(s, r.hus)?.klar && SIM.rumFnOf(s, r).sover && SIM.sovKvar(s, r) >= 2); i++) { SIM.planeraHus(s, 'sovsal', { v: 1, plats: 6 }); byggKlart(s); for (const h of SIM.housesOf(s)) h.ag = undefined; }
     const inne = ['ortkok', 'bakugn', 'kvarnsten'].every(k => !!SIM.stationDef(k)?.inne) && !SIM.stationDef('rokeri')?.inne;
     const rumAv = (at?: { x: number; y: number }) => at && SIM.roomAt(s, at.x + 0.5, at.y + 0.5);
     // utan härd: kvarnstenen ställs i ett rum; härden läggs i ett annat rum, som då blir ett kök
     const forut = rumAv(SIM.stationSite(s, 'kvarnsten'));
-    const r2 = SIM.gridOf(s).rooms.find(r => r !== forut && r.tiles.length && SIM.husById(s, r.hus)?.klar && SIM.sovKvar(s, r) >= 2); // (ett annat rum: i ett annat hus eller i en flygel, steg 16.3.8)
+    const r2 = SIM.gridOf(s).rooms.find(r => r !== forut && r.tiles.length && SIM.husById(s, r.hus)?.klar && SIM.rumFnOf(s, r).sover && SIM.sovKvar(s, r) >= 2); // (ett annat rum: i ett annat hus eller i en flygel, steg 16.3.8)
     // (härden läggs längst från rummets öppningar, så att den inte står i ingången: en flygel är ett litet rum med öppningen i sidan)
     const oppn = r2 ? bitsOf(s).filter(b => b.k === 'oppning' && b.hus === r2.hus) : [], avst = (i: number) => Math.min(...oppn.map(b => Math.abs(b.x - i % W) + Math.abs(b.y - Math.floor(i / W))));
     const t0 = r2?.tiles.filter(i => !SIM.stationRutor(s).at.has(i)).sort((a, b) => avst(b) - avst(a))[0] ?? 0;
@@ -2864,7 +2865,7 @@ SCENARIER.koket = {
     const k1 = SIM.stationSite(s, 'bakugn');
     return [
       [`örtköket, bakugnen och kvarnstenen står inne, rökeriet ute (${inne ? 'ja' : 'nej'})`, inne],
-      [`rummet med härden är ett kök (${kok ? 'ja' : 'nej'}; ${SIM.housesOf(s).length} hus)`, kok],
+      [`rummet med härden är ett kök (${kok ? 'ja' : 'nej'}; ${SIM.housesOf(s).length} hus, ${living(s).length} invånare, ${SIM.gridOf(s).rooms.reduce((n, r) => n + r.tiles.length, 0)} golvrutor)`, kok],
       [`kvarnstenen ställs i rummet med härden (${efter?.tiles.includes(t0) ? 'ja' : 'nej'}), och utan härden i ett annat rum`, !!r2 && !!efter && !forut?.tiles.includes(t0) && efter.tiles.includes(t0)], // (rummen räknas om när härden lagts: jämför rutorna)
       [`också bakugnen får en plats inne (${k1 ? 'ja' : 'nej'})`, !!k1 && 'inne' in k1],
     ];
