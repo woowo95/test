@@ -6,12 +6,12 @@ import { KARNA } from '../../portrattkarna';
 import { PALETT as SIM_PALETT } from '../../palett';
 import { Skapad, skapad } from '../../ui/utseende';
 import { grundPergament, ritaPergament } from '../../ui/pergament';
-import { SCENARIER, byggare, klockan, kor, medHus, nyInvanare, tandEld, testBy } from './hjalp';
+import { SCENARIER, byggare, klockan, kor, medGolv, medHus, nyInvanare, tandEld, testBy } from './hjalp';
 
 // den påbörjade stationen väger mer (steg 15.1.218): en slöjdbänk med materialet framme görs klar före ett nytt projekt som var
 // lika mycket värt innan den påbörjades. Kontrollerna läggs i scenariot byggblir (fas15-4.ts)
 export function paborjadVager(): [string, boolean][] {
-  const s = SIM.createState(1, START); klockan(s, 8); medHus(s); tandEld(s); byggare(s, 16);
+  const s = SIM.createState(1, START); klockan(s, 8); medHus(s); medGolv(s, 'flatarbank'); tandEld(s); byggare(s, 16);
   const v = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
   for (const q of v) (q.tek ??= {}).flatarbank = 1;
   const p = v[0], fara = { kyla: false, gras: 0 }, fam = SIM.familjOf(s, p.id), om = SIM.omtanke(s, p);

@@ -2356,6 +2356,7 @@ SCENARIER.lagerutevag = {
     SIM.setAmount(s, 'plankor', 4); SIM.setAmount(s, 'rep', 4);
     const fyll = (v: SIM.State, n: number) => { SIM.setAmount(v, 'skinn', SIM.rutaOf('skinn') * n); v.utanPlats = { v: 5, f: SIM.utanPlatsSkadas(v).reduce((m, a) => m + SIM.forlustPerTim(v, a), 0), t: v.now }; }; // skinnen har legat ute utan plats en tid och tar skada (steg 16.3.123)
     const allaRutor = SIM.zonesOf(s).reduce((n, q) => n + q.w * q.h, 0);
+    z.slag = SIM.lagerSortAv('skinn'); SIM.changed(s); // förrådshusets sort följer det som fattades när det byggdes; här ska det vara för det som fyller lagren
     fyll(s, allaRutor + 12);
     for (const p of s.people) p.tek = { ...p.tek, hylla: 1 };
     const fore = ute(s); SIM.planLager(s);
@@ -2515,7 +2516,8 @@ SCENARIER.tillbakaruta = {
     const band = SIM.newTing(s, k, 1, SIM.BYN); band.x = par.langt.x; band.y = par.langt.y;
     const prova = (ledig: { x: number; y: number }) => {
       const c = SIM.cloneState(s), R = SIM.LAGER.bredvid, g = SIM.tingOf(c).find(t => t.id === band.id)!;
-      const fyll = (x: number, y: number) => { if (SIM.inMap(x, y) && !SIM.nagotPa(c, x, y) && !(x === ledig.x && y === ledig.y)) SIM.stacksOf(c).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x, y }); };
+      const fyll = (x: number, y: number) => { if (SIM.inMap(x, y) && !SIM.nagotPa(c, x, y) && !(x === ledig.x && y === ledig.y)) SIM.stacksOf(c).push({ k: 'bar', n: SIM.rutaOf('bar'), c: 1, x, y }); }; // bären förlorar mer på att ligga ute än bandet, så bandet får inte byta plats med dem
+      for (const q of SIM.stacksOf(c)) { q.k = 'bar'; q.n = SIM.rutaOf('bar'); } // också det byn hade från början (grenarna)
       for (const q of SIM.zonesOf(c)) for (let y = q.y - R; y < q.y + q.h + R; y++) for (let x = q.x - R; x < q.x + q.w + R; x++) fyll(x, y);
       for (const q of rutor) fyll(q.x, q.y);
       SIM.changed(c);
@@ -2526,7 +2528,9 @@ SCENARIER.tillbakaruta = {
       return { vill, x: Math.floor(b.x), y: Math.floor(b.y) };
     };
     const kvar = prova(par.langre!), in_ = prova(par.narmare!);
+    const barUte = SIM.forlustUte('bar', SIM.rutaOf('bar')), bandUte = SIM.forlustUte(k, 1);
     return [
+      [`det som fyller rutorna förlorar mer på att ligga ute än bandet (${barUte.toFixed(2)} mot ${bandUte.toFixed(2)} i värde per dygn)`, barUte > bandUte],
       [`bandet skulle läggas på samma ruta igen (${kvar.x}, ${kvar.y}), och ingen lyfter det`, kvar.x === par.langt.x && kvar.y === par.langt.y && !kvar.vill],
       [`är rutan i byn närmast lagret bärs bandet dit (${in_.x}, ${in_.y})`, in_.x === par.narmare!.x && in_.y === par.narmare!.y && in_.vill],
     ];

@@ -2179,7 +2179,7 @@ SCENARIER.runsten = {
     SIM.die(s, d, 'alderdom');
     const lust = SIM.runstenLust(s, w);
     const ingenBedrift = () => { for (const p of SIM.living(s)) p.bedrift = undefined; }; // det som kommer på något under tiden vill resa en sten om det
-    korTills(s, () => !!s.runstenar?.length, 72 * 3600, () => { ingenBedrift(); for (const g of s.gravar ?? []) g.ovardig = true; }); // graven får ingen vård och ingen gravtext, som annars tar lusten
+    korTills(s, () => !!s.runstenar?.length, 72 * 3600, () => { ingenBedrift(); s.bjornMott = { ar: SIM.yearNo(s, s.now), ids: SIM.living(s).map(p => p.id) }; if (!s.runstenar?.length && !SIM.living(s).some(q => q.task?.act === 'runsten')) SIM.setAmount(s, 'huggen_sten', SIM.SKRIFT.stenar); for (const g of s.gravar ?? []) g.ovardig = true; }); // stenarna går inte åt till något annat innan någon börjar resa stenen, graven får ingen vård och ingen gravtext, som annars tar lusten, och ingen möter björnen, som annars kan fälla den som sörjer
     const r = s.runstenar?.[0], sten = SIM.amountOf(s, 'huggen_sten');
     // en inflyttad som aldrig kände den döda går förbi
     const ny = nyInvanare(s, 'k', 30);

@@ -272,6 +272,8 @@ export function medHus(s: State) {
   s.people.forEach((p, i) => { p.tek = tek[i]; });
   return byggKlart(s);
 }
+// har stationen k ingen plats, för att husets sovplatser behövs (det som ställs in tar ingens sovplats, steg 16.3.643), byggs en sovsal till
+export const medGolv = (s: State, k: string) => { if (!SIM.stationSite(s, k)) { SIM.planeraHus(s, 'sovsal', { v: 1, plats: 6 }); byggKlart(s); } };
 // en by utan kläderna från början (steg 10.2.73), för de scenarier som prövar något kläderna ändrar (värmen, rikedomen)
 export const utanStartKlader = (s: State) => { s.ting = SIM.tingOf(s).filter(t => !SIM.kladAv(t.k)); };
 // tomt förråd: ingen mat, inget trä, inga grenar, ingen flinta och inget hö
