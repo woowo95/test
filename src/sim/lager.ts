@@ -738,37 +738,44 @@ function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, 
 }
 // ---------- lagerplatsen går till det som behöver den mest (steg 16.3.642, Förvaring: Förråden växer) ----------
 // värdet som n av slaget k förlorar på ett dygn av att ligga ute i stället för under tak, som slitaget räknar det (wearAt). Räknat i
-// rumstemperatur, så att ordningen mellan sakerna är densamma hela året och ingen byter tillbaka när vädret slår om
-export const forlustUte = (k: string, n: number) => grundvarde(k) * n * 24 * (wearAt(k, LAGER.ute, true, LAGER.rumstemp) - wearAt(k, LAGER.inne, true, LAGER.rumstemp));
-// vad det som ligger på rutan (x, y) i en av byns lagerplatser förlorar på att läggas ut så att slaget k får rutan, eller ingenting när
-// rutan inte får bytas. Slaget k måste också förlora mer än det som ligger där när båda högarna är fulla: annars bytte de tillbaka
-// när den ena ätits ner eller den andra vuxit. Det som ligger i en kista, i ett ställ eller framme på varubordet ligger på sin plats
+// rumstemperatur, så att ordningen mellan sakerna är densamma hela året och ingen byter tillbaka när vädret slår om. Ett redskaps n är
+// dess skick (asStack), och slitaget tar lika mycket av skicket hur slitet det än är: det räknas som en hel sak
+export const forlustUte = (k: string, n: number) => grundvarde(k) * (isTool(k) ? Math.max(1, n) : n) * 24 * (wearAt(k, LAGER.ute, true, LAGER.rumstemp) - wearAt(k, LAGER.inne, true, LAGER.rumstemp));
+// vad det som ligger på rutan (x, y) i en av byns lagerplatser, så mycket som ligger där nu, förlorar på att läggas ut så att slaget k får
+// rutan, eller ingenting när rutan inte får bytas. Det som ligger i en kista, i ett ställ eller framme på varubordet ligger på sin plats
 function bytbar(s: State, k: string, occ: Occ) {
-  const hel = (q: string) => forlustUte(q, rutaOf(q)), topp = hel(k), pa = new Map<number, { v: number; topp: number }>();
-  if (topp > 0) for (const a of [...stacksOf(s), ...tingOf(s).filter(paRutan).map(asStack)]) {
-    const i = key(a.x, a.y), q = pa.get(i) ?? { v: 0, topp: 0 };
-    q.v += forlustUte(a.k, a.n); if (harNagot(a)) q.topp = Math.max(q.topp, hel(a.k)); pa.set(i, q);
-  }
-  const framme = topp > 0 ? besokLager.framme(s) : undefined;
+  const pa = new Map<number, number>();
+  for (const a of [...stacksOf(s), ...tingOf(s).filter(paRutan).map(asStack)]) { const i = key(a.x, a.y); pa.set(i, (pa.get(i) ?? 0) + forlustUte(a.k, a.n)); }
+  const framme = besokLager.framme(s);
   return (x: number, y: number): number | undefined => {
     const i = key(x, y), a = occ.get(i), q = pa.get(i), f = forvarAt(s, x, y);
-    if (!a || !q || q.topp >= topp || framme!.has(i) || f && (f.privat || f.redskap || f.bara && !f.bara.includes(k))) return undefined;
-    return lyft(occ, a, () => roomIn(s, occ, x, y, k)) ? q.v : undefined;
+    if (!a || q === undefined || framme.has(i) || f && (f.privat || f.redskap || f.bara && !f.bara.includes(k))) return undefined;
+    return lyft(occ, a, () => roomIn(s, occ, x, y, k)) ? q : undefined;
   };
 }
-// rutan i byns lagerplatser där det som ligger förlorar minst på att läggas ut för slaget k, och hur mycket (v)
-function bytRuta(s: State, k: string, occ: Occ): { x: number; y: number; v: number } | undefined {
-  const v = bytbar(s, k, occ); let bast: { x: number; y: number; v: number } | undefined;
+// rutorna i byns lagerplatser som slaget k får byta till sig: vad det som ligger där förlorar på att läggas ut (v), och hur mycket av k rutan rymmer (r)
+type BytRuta = { x: number; y: number; v: number; r: number };
+function bytRutor(s: State, k: string, occ: Occ): BytRuta[] {
+  const ut: BytRuta[] = [];
+  if (forlustUte(k, 1) <= 0) return ut; // det som inte förlorar något på att ligga ute behöver ingen lagerplats
+  const v = bytbar(s, k, occ);
   for (const z of zonesOf(s)) if (z.ag === undefined && allows(z, k)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
     const f = v(x, y);
-    if (f !== undefined && f < (bast?.v ?? Infinity)) bast = { x, y, v: f };
+    if (f !== undefined) ut.push({ x, y, v: f, r: rymd(s, x, y, k) });
   }
+  return ut;
+}
+// av rutorna den där n av slaget k vinner mest på att byta plats: det av k som får plats på rutan måste förlora mer på att ligga ute än det
+// som ligger där
+function bastByte(rutor: BytRuta[], k: string, n: number): BytRuta | undefined {
+  let bast: BytRuta | undefined, vinst = 1e-9;
+  for (const q of rutor) { const d = forlustUte(k, Math.min(n, q.r)) - q.v; if (d > vinst) { bast = q; vinst = d; } }
   return bast;
 }
-// rutan som n av slaget k får byta till sig när lagerplatserna är fulla: det nya förlorar mer på att ligga ute än det som ligger där
+// rutan som n av slaget k får byta till sig när lagerplatserna är fulla
 function bytPlats(s: State, k: string, n: number, occ: Occ): { x: number; y: number; byt: true } | undefined {
-  const b = n > 0 ? bytRuta(s, k, occ) : undefined;
-  return b && forlustUte(k, n) > b.v ? { x: b.x, y: b.y, byt: true } : undefined;
+  const b = n > 0 ? bastByte(bytRutor(s, k, occ), k, n) : undefined;
+  return b && { x: b.x, y: b.y, byt: true };
 }
 // den som bär hem saken lägger det som låg på rutan på marken intill: på den närmaste lediga rutan i ringen runt lagerplatserna, som
 // räknas till förrådet, annars längre ut. Högen flyttas som den är, med ägare, skick, väta och det gömda
@@ -2066,10 +2073,10 @@ function villDel(s: State, a: { k: string; n: number; ag?: Del }, svar = new Map
 // den plats besideSpot ger, och då bärs bara det som kommer tillräckligt mycket närmare lägret där (LAGER.barFullt), mindre ju mer
 // det är värt (steg 10.2.44). Svaren räknas en gång per slag (steg 12.1.190). Bärlistan frågar när den räknas, och haulJob igen när
 // saken väljs: listan gäller en timme, och har lagret fyllts sedan dess lades saken tillbaka där den låg, om och om igen
-// får n av slaget k byta plats med något i lagret (bytPlats)? Rutan letas upp en gång per slag
+// får n av slaget k byta plats med något i lagret (bytPlats)? Rutorna letas upp en gång per slag
 function bytProv(s: State, occ: () => Occ) {
-  const svar = new Map<string, number>();
-  return (k: string, n: number) => { let v = svar.get(k); if (v === undefined) svar.set(k, v = bytRuta(s, k, occ())?.v ?? Infinity); return forlustUte(k, n) > v; };
+  const svar = new Map<string, BytRuta[]>();
+  return (k: string, n: number) => { let r = svar.get(k); if (!r) svar.set(k, r = bytRutor(s, k, occ())); return !!bastByte(r, k, n); };
 }
 const vemsNyckel = (k: string, v: Vems) => `${k}|${v.by ? 1 : 0}|${v.ids.join()}`;
 function kommerIn(s: State, occ: () => Occ) {

@@ -22221,17 +22221,17 @@ SCENARIER.stationstrad = {
 
 SCENARIER.lagerbyte = {
   lang: true,
-  text: 'Steg 16.3.642: lagerplatsen går till det som behöver den mest (Förvaring och lager, i fliken Bygga, odla och äta). Är lagret fullt av ved byter maten som bärs hem plats med veden, och veden läggs på marken intill med ägare och skick kvar. Veden går på samma sätt före stenen, men inget byter åt andra hållet, och en liten hög får inte plats före en stor som förlorar mer. Under ett dygn (ett år i spelet) byts ingen ruta fram och tillbaka och ingen bär samma sak ut igen. Med gott om plats ligger allt kvar där det låg',
+  text: 'Steg 16.3.642: lagerplatsen går till det som behöver den mest (Förvaring och lager, i fliken Bygga, odla och äta). Är lagret fullt av ved byter maten som bärs hem plats med veden, och veden läggs på marken intill med ägare och skick kvar. Veden går på samma sätt före stenen, men inget byter åt andra hållet, och en liten hög får inte plats före en stor som förlorar mer. Ligger bara en bit på varje ruta går en full hög som förlorar mer före den, också när biten är av ett ömtåligare slag. Under ett dygn (ett år i spelet) byts ingen ruta fram och tillbaka och ingen bär samma sak ut igen. Med gott om plats ligger allt kvar där det låg',
   kor: () => {
     type Ruta = { x: number; y: number };
     const full = (k: string) => SIM.rutaOf(k), nyckel = (a: Ruta) => `${a.x},${a.y}`;
-    // en by vars lagerplats är full av slaget k (del: hur stor del av rutorna), och inget annat ligger framme
-    const by = (k: string, del = 1, seed = 4) => {
+    // en by vars lagerplats är full av slaget k (del: hur stor del av rutorna, antal: så många på varje ruta, annars fulla högar), och inget annat ligger framme
+    const by = (k: string, del = 1, seed = 4, antal = Infinity) => {
       const s = SIM.createState(seed, START); klockan(s, 10); tandEld(s); s.stackar = [];
       const z = SIM.zonesOf(s)[0]!, rutor: Ruta[] = [];
       for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (SIM.usable(s, x, y) && !SIM.nagotPa(s, x, y)) rutor.push({ x, y });
       const fyllda = rutor.slice(0, Math.ceil(rutor.length * del)), agare = vuxna(s)[0]!.id;
-      for (const r of fyllda) { const n = SIM.rymd(s, r.x, r.y, k); SIM.stacksOf(s).push({ k, n, c: 0.5, ag: { [agare]: n }, x: r.x, y: r.y }); } // också vagnen som står i lagret är full
+      for (const r of fyllda) { const n = Math.min(antal, SIM.rymd(s, r.x, r.y, k)); SIM.stacksOf(s).push({ k, n, c: 0.5, ag: { [agare]: n }, x: r.x, y: r.y }); } // också vagnen som står i lagret är full
       SIM.touch(s); SIM.changed(s);
       return { s, z, rutor, fyllda, agare };
     };
@@ -22244,8 +22244,8 @@ SCENARIER.lagerbyte = {
       SIM.storeLoad(s, t, Math.floor(d.x), Math.floor(d.y), p.id);
       return d;
     };
-    const byte = (gammal: string, ny: string, n = full(ny)) => {
-      const b = by(gammal), fore = alla(b.s, gammal), d = hem(b.s, ny, n), ute = SIM.stacksOf(b.s).filter(a => a.k === gammal && !iZon(b.s, a));
+    const byte = (gammal: string, ny: string, n = full(ny), antal = Infinity) => {
+      const b = by(gammal, 1, 4, antal), fore = alla(b.s, gammal), d = hem(b.s, ny, n), ute = SIM.stacksOf(b.s).filter(a => a.k === gammal && !iZon(b.s, a));
       return { ...b, dit: iZon(b.s, { x: Math.floor(d.x), y: Math.floor(d.y) }), inne: inne(b.s, ny), fore, efter: alla(b.s, gammal), ute };
     };
     const mat = byte('ved', 'torrkott'), ved = byte('sten', 'ved'), sten = byte('ved', 'sten'), vedMat = byte('torrkott', 'ved'), lika = byte('torrkott', 'torrkott');
@@ -22253,9 +22253,21 @@ SCENARIER.lagerbyte = {
     const agt = mat.ute.every(a => a.c === 0.5 && Math.abs((a.ag?.[mat.agare] ?? 0) - a.n) < 1e-9);
     // en ensam bit mot en full hög: det som står på spel räknas på hela högarna
     const litet = byte('skinn', 'rotter', 1), stort = byte('skinn', 'rotter'), vantat = SIM.forlustUte('rotter', 1) > SIM.forlustUte('skinn', full('skinn'));
+    // en bit av ett ömtåligare slag på varje ruta mot en full hög av ett tåligare
+    const bitar = ([['fisk', 'kott'], ['torrkott', 'rotter'], ['skinn', 'ved']] as const).map(([g, ny]) => ({ g, ny, per: SIM.forlustUte(g, 1) / SIM.forlustUte(ny, 1), b: byte(g, ny, full(ny), 1), ater: byte(ny, g, 1) }));
+    const bitOk = (q: typeof bitar[number]) => q.b.dit && q.b.inne === full(q.ny) && q.b.efter === q.b.fore && q.b.ute.length === 1 && q.b.ute[0].n === 1 && SIM.isStored(q.b.s, q.b.ute[0].x, q.b.ute[0].y);
+    // ett slitet redskap i lagret ger inte plats åt ett likadant: de förlorar lika mycket på att ligga ute, vilket skick de än har
+    const yxor = (() => {
+      const { s, rutor } = by('ved', 0), lage = (q: SIM.Ting) => [q.id, q.x, q.y].join();
+      s.ting = [];
+      for (const q of rutor) Object.assign(SIM.newTing(s, 'yxa', 0.3, SIM.BYN), { x: q.x, y: q.y });
+      const gamla = [...SIM.tingOf(s)], fore = gamla.map(lage).join(' '), ny = SIM.newTing(s, 'yxa', 1, SIM.BYN);
+      SIM.touch(s); SIM.changed(s); SIM.placeTools(s);
+      return { n: rutor.length, kvar: SIM.forlustUte('yxa', 1) > 0 && gamla.map(lage).join(' ') === fore, ute: ny.x !== undefined && !iZon(s, { x: ny.x, y: ny.y! }) };
+    })();
     // ett dygn i en levande by: högar av mat och ved på marken utanför byn, och lagret fullt av ved (del 1) eller nästan tomt
-    const dygn = (del: number, seed: number) => {
-      const b = by('ved', del, seed), { s, z } = b, lagd: SIM.Stack[] = [];
+    const dygn = (del: number, seed: number, gammal = 'ved', antal = Infinity) => {
+      const b = by(gammal, del, seed, antal), { s, z } = b, lagd: SIM.Stack[] = [];
       for (let r = SIM.LAGER.bredvid + 1; lagd.length < 4 && r < 14; r++) for (let y = z.y - r; y < z.y + z.h + r && lagd.length < 4; y++) for (let x = z.x - r; x < z.x + z.w + r && lagd.length < 4; x += 3) {
         if (!SIM.ledig(s, x, y) || SIM.isStored(s, x, y) || SIM.nagotPa(s, x, y)) continue;
         const a: SIM.Stack = { k: 'torrkott', n: full('torrkott'), c: 1, x, y }; lagd.push(a); SIM.stacksOf(s).push(a);
@@ -22273,7 +22285,7 @@ SCENARIER.lagerbyte = {
       }
       return { bytena, fel, inneMest, inneTim, mest: Math.max(0, ...turer.values()), turer: [...turer.values()].reduce((a, c) => a + c, 0) };
     };
-    const levande = [4, 6].map(n => dygn(1, n));
+    const levande = [...[4, 6].map(n => dygn(1, n)), dygn(1, 4, 'fisk', 1)]; // och ett lager med en fisk på varje ruta
     // gott om plats: maten får en ledig ruta, och veden ligger orörd
     const r = by('ved', 0.3), foreR = JSON.stringify(SIM.stacksOf(r.s)), dr = hem(r.s, 'torrkott', full('torrkott')), vedR = JSON.stringify(SIM.stacksOf(r.s).filter(a => a.k === 'ved'));
     const l = (q: ReturnType<typeof dygn>) => `mat inne efter ${q.inneTim.toFixed(1)} timmar, som mest ${q.inneMest}; ${q.bytena} byten, ${q.turer} turer, högst ${q.mest} från samma ruta`;
@@ -22283,7 +22295,10 @@ SCENARIER.lagerbyte = {
       [`veden går före stenen (${ved.inne})`, ved.dit && ved.inne === full('ved')],
       [`men stenen inte före veden (${sten.inne}), veden inte före maten (${vedMat.inne}) och maten inte före samma mat (${lika.ute.length} högar flyttade)`, !sten.inne && !sten.dit && !sten.ute.length && !vedMat.inne && !vedMat.ute.length && !lika.dit],
       [`en ensam rot byter bara plats med en full hög skinn om den förlorar mer (${litet.inne}, väntat ${vantat ? 1 : 0}), och en full hög rötter gör det (${stort.inne})`, litet.inne === (vantat ? 1 : 0) && stort.inne === full('rotter')],
-      [`i en levande by med lagret fullt av ved bärs maten in från marken (${levande.map(l).join(' | ')})`, levande.every(q => q.inneTim >= 0 && q.bytena > 0)],
+      [`ligger en bit av något ömtåligare på varje ruta får den fulla högen en ruta, och biten ligger på marken intill (${bitar.map(q => `${q.b.inne} ${q.ny} mot 1 ${q.g}, som förlorar ${q.per.toFixed(1)} gånger så mycket per styck`).join('; ')})`, bitar.every(bitOk) && bitar.some(q => q.per > 1)],
+      [`och biten som bärs hem får inte plats före de fulla högarna (${bitar.map(q => q.ater.inne).join(', ')})`, bitar.every(q => q.ater.fyllda.length > 0 && !q.ater.inne && !q.ater.ute.length)],
+      [`slitna yxor i lagret (${yxor.n}) ligger kvar när en ny likadan läggs in, och den nya läggs bredvid`, yxor.n > 0 && yxor.kvar && yxor.ute],
+      [`i en levande by med lagret fullt av ved, eller med en fisk på varje ruta, bärs maten in från marken (${levande.map(l).join(' | ')})`, levande.every(q => q.inneTim >= 0 && q.bytena > 0)],
       [`ingen ruta byts fram och tillbaka under ett dygn (${levande.flatMap(q => q.fel).join(', ') || 'ingen'})`, levande.every(q => !q.fel.length)],
       [`och ingen bär samma sak om och om igen (högst ${Math.max(...levande.map(q => q.mest))} turer från samma ruta)`, levande.every(q => q.mest <= 12)],
       ['med gott om plats får maten en ledig ruta och veden ligger orörd', iZon(r.s, { x: Math.floor(dr.x), y: Math.floor(dr.y) }) && inne(r.s, 'torrkott') === full('torrkott') && vedR === foreR],
