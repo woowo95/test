@@ -973,23 +973,75 @@ function lyft<T>(occ: Occ, a: { x: number; y: number; k: string }, f: () => T): 
   occ.delete(i); occ.redskap.delete(i);
   try { return f(); } finally { occ.set(i, lag); if (n !== undefined) occ.redskap.set(i, n); }
 }
+// värdet (zonVarde) som en annan lagerplats måste ha mer än för att en hög ska flyttas dit från rutan den ligger på: samma svar i
+// bärlistan (barLista), när raden prövas (barProv) och när bördan läggs (flyttTill). En hög som inte ligger i en lagerplats som tar
+// emot den flyttas till vilken som helst. Annars ska flytten spara minst LAGER.flyttMarg, i samma mått som zonVarde: det högen själv
+// vinner, och gångtiden som sparas när en hög av ett slag som hämtas oftare, och som saknar plats här, får rutan (steg 16.1.175 och
+// 16.3.673). Platsen måste alltid vara bättre för högen själv, så att den inte bärs tillbaka
+interface Lagd { x: number; y: number; k: string; buren?: true }
+function flyttGrans(s: State, occ: () => Occ) {
+  const zs = zonesOf(s), ofta = new Map<string, number>(), saknar = new Map<string, boolean>();
+  const hurOfta = (k: string) => { let v = ofta.get(k); if (v === undefined) ofta.set(k, v = oftaHamtas(s, k)); return v; };
+  // högarna i byns förråd som kan vilja ha en annan ruta: i en av byns lagerplatser (z), eller i ringen runt dem. d: avståndet till mitten
+  let hogar: { k: string; z?: Zone; d: number }[] | undefined;
+  const samla = () => {
+    const framme = besokLager.framme(s), sedda = new Map<string, { k: string; z?: Zone; d: number }>();
+    for (const a of things(s)) {
+      if (!isStored(s, a.x, a.y) || forvarAt(s, a.x, a.y)?.privat || framme.has(key(a.x, a.y))) continue;
+      const zi = zoneAt(s, a.x, a.y), z: Zone | undefined = zs[zi], id = `${zi}|${a.k}`, d = mittAvst(s, z ?? { x: a.x, y: a.y, w: 1, h: 1 });
+      if (z?.ag === undefined && d > (sedda.get(id)?.d ?? -1)) sedda.set(id, { k: a.k, z, d }); // den som ligger längst bort vinner mest
+    }
+    return [...sedda.values()];
+  };
+  // finns ingen ruta för slaget k i lagerplatsen z eller i en som är bättre för det?
+  const utanPlats = (z: Zone, k: string, a: Lagd) => {
+    const id = `${zs.indexOf(z)}|${k}`; let v = saknar.get(id);
+    if (v === undefined) {
+      const o = occ(), i = key(a.x, a.y), lag = o.get(i), n = o.redskap.get(i);
+      if (a.buren) { if (!lag) o.set(i, { k: a.k, n: 1, c: 1, x: a.x, y: a.y }); if (isTool(a.k)) o.redskap.set(i, (n ?? 0) + 1); } // rutan räknas som när högen lyftes
+      v = !zoneSpot(s, k, zonVarde(s, z, k) - 1e-9, o);
+      if (a.buren) { if (!lag) o.delete(i); if (n === undefined) o.redskap.delete(i); else o.redskap.set(i, n); }
+      saknar.set(id, v);
+    }
+    return v;
+  };
+  // gångtiden som sparas när en hög som hämtas oftare än a får rutan där a ligger, i lagerplatsen z
+  const sparad = (z: Zone, a: Lagd) => {
+    const dz = mittAvst(s, z), o = hurOfta(a.k); let v = 0;
+    for (const h of hogar ??= samla()) {
+      if (h.z === z || hurOfta(h.k) <= o || !allows(z, h.k)) continue;
+      const g = (h.d - dz) * LAGER.ordMitt * hurOfta(h.k);
+      if (g <= v || h.z && allows(h.z, h.k) && zonVarde(s, z, h.k) <= zonVarde(s, h.z, h.k) + LAGER.flyttMarg) continue; // den flyttas inte hit
+      if (utanPlats(z, h.k, a) && lyft(occ(), a, () => roomIn(s, occ(), a.x, a.y, h.k))) v = g;
+    }
+    return v;
+  };
+  return (a: Lagd): number => {
+    const z = zs[zoneAt(s, a.x, a.y)];
+    if (!z || !allows(z, a.k)) return -Infinity;
+    const har = zonVarde(s, z, a.k), grans = har + LAGER.flyttMarg;
+    // bara när en lagerplats är bättre men inte tydligt bättre kan den andra högens vinst avgöra
+    if (z.ag !== undefined || !zs.some(q => { if (q.ag !== undefined || !allows(q, a.k)) return false; const v = zonVarde(s, q, a.k); return v > har && v <= grans; })) return grans;
+    return Math.max(har, grans - sparad(z, a));
+  };
+}
 // dit högen a ska bäras, när den är lyft (steg 16.3.494): samma svar när den väljs (haulJob), när den lyfts (pickUp) och när den läggs
 // (backSpot). Det en familj äger helt bärs till familjens förvaring (steg 16.1.174). Det som får ligga i sin lagerplats flyttas bara till
 // en som är tydligt bättre, det som ligger bredvid eller i fel lager till en lagerplats, och det på marken dit platsFor säger, om det
 // kommer tillräckligt mycket närmare lägret (LAGER.barFullt). Ingenting när den ligger bäst där den ligger
 // kvar = det som ligger kvar i högen när bara en del av den lyfts: hela högen avgör om den får byta plats med något i lagret (bytPlats)
-function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: number; kvar?: number }, occ: Occ): { x: number; y: number } | undefined {
-  const { x, y, k } = a;
+// buren: den bärs redan, och rutan den låg på är tom i occ (backSpot)
+function flyttTill(s: State, a: { x: number; y: number; k: string; ag?: Del; n: number; kvar?: number; buren?: true }, occ: Occ): { x: number; y: number } | undefined {
+  const { x, y, k } = a, grans = flyttGrans(s, () => occ)(a); // medan rutan är upptagen: den räknas inte som ledig för en annan hög
   const till = lyft(occ, a, () => {
     const ute = !isStored(s, x, y);
     const vill = flyttDel(s, a); // bara den del som ska flyttas lyfts (pickUp)
     if (!vill.n || vill.n < a.n && helt(vill.n) < 1) return undefined; // en del mindre än en hel sak kan ingen lyfta (ett redskaps n är dess skick)
     const hem = vill.ag && hemSpot(s, k, vill.ag, vill.n, occ);
     if (hem) return hem;
-    const z = zonesOf(s)[zoneAt(s, x, y)];
     // det som ligger bredvid lagret eller utanför får byta plats med något där (steg 16.3.642); det som redan ligger i ett lager gör det inte
     const byt = () => bytPlats(s, k, vill.n + (a.kvar ?? 0), occ);
-    if (!ute) return zoneSpot(s, k, z && allows(z, k) ? zonVarde(s, z, k) + LAGER.flyttMarg : -Infinity, occ) ?? (bredvidLagret(s, x, y) ? byt() : undefined);
+    if (!ute) return zoneSpot(s, k, grans, occ) ?? (bredvidLagret(s, x, y) ? byt() : undefined);
     const inne = zoneSpot(s, k, -Infinity, occ) ?? byt() ?? ringSpot(s, k, occ);
     if (inne) return inne;
     const r = besideSpot(s, k, occ, a, vemsAv(vill.n, vill.ag));
@@ -1012,7 +1064,7 @@ export function backSpot(s: State, t: Task) {
   const ag = t.ag?.[k], n = isCarrying(t) ? t.items?.[k] ?? 0 : 1; // det en familj äger helt bärs hem till familjens kista (steg 16.1.174). Ett redskap är en sak: med noll läggs det tillbaka och lyfts igen, om och om igen
   if (ag && isCarrying(t)) { const hem = hemSpot(s, k, ag, n, occupancy(s)); if (hem) return { x: hem.x + 0.5, y: hem.y + 0.5 }; }
   const kvar = t.kvarDar?.[k] ?? 0;
-  if (flytt) { const sp = flyttTill(s, { x, y, k, ag, n, kvar }, occupancy(s)); if (sp) return { x: sp.x + 0.5, y: sp.y + 0.5 }; }
+  if (flytt) { const sp = flyttTill(s, { x, y, k, ag, n, kvar, buren: true }, occupancy(s)); if (sp) return { x: sp.x + 0.5, y: sp.y + 0.5 }; }
   if (z && allows(z, k) && roomIn(s, occupancy(s), x, y, k)) return { x: x + 0.5, y: y + 0.5 };
   const p = ag || flytt ? undefined : living(s).find(q => q.task === t); // det ingen står som ägare till delas mellan byn och den som skaffat det (storeLoad)
   return dropSpot(s, k, p ? vemsTur(s, p) : vemsAv(n, ag), n, kvar);
@@ -2128,7 +2180,7 @@ function barProv(s: State) {
   };
   // platsens värde nu, räknat som när bördan läggs (backSpot): hur ofta slaget hämtas ändras under timmen, och med värdet från när
   // listan räknades lyftes samma hög och lades tillbaka om och om igen
-  const zs = zonesOf(s), minNu = (a: Bara) => { const z = a.min === -Infinity ? undefined : zs[zoneAt(s, a.x, a.y)]; return z ? zonVarde(s, z, a.k) + LAGER.flyttMarg : a.min!; };
+  const grans = flyttGrans(s, () => occ ??= occupancy(s)), minNu = (a: Bara) => a.min === -Infinity ? a.min : grans(a);
   let kommer: ReturnType<typeof kommerIn> | undefined;
   const byt = bytProv(s, () => occ ??= occupancy(s));
   return (a: Bara) => {
@@ -2226,7 +2278,7 @@ function barLista(s: State) {
     if (!plats.has(q)) plats.set(q, zoneSpot(s, k, prio, occ));
     return plats.get(q);
   };
-  const kommer = kommerIn(s, () => occ), byt = bytProv(s, () => occ);
+  const kommer = kommerIn(s, () => occ), byt = bytProv(s, () => occ), grans = flyttGrans(s, () => occ);
   const framme = besokLager.framme(s);
   const vidBygge = tillBygge(s);
   const hemma = new Map<number, number>(); for (const t of stationerOf(s)) if (hemForvarRuta(t)) hemma.set(t.y * W + t.x, t.ag!); // kistorna och ägarna
@@ -2256,7 +2308,7 @@ function barLista(s: State) {
     if (!isStored(s, a.x, a.y)) { if (kommer(a.k, d, vemsAv(a.n, a.id === undefined ? a.ag : undefined), a.n)) why = 'Det ligger saker på marken som ska in i lagret'; }
     else if (zi < 0) { if (spot(a.k, -Infinity)) { why = 'Det ligger saker bredvid lagret och nu finns det plats'; sc += LAGER.barBredvid; min = -Infinity; } else if (bredvidLagret(s, a.x, a.y) && byt(a.k, a.n)) { why = `Byter plats: ${sakNamn(a.k).toLowerCase()} behöver lagerplatsen mer än det som ligger där`; sc += LAGER.barBredvid; min = -Infinity; } }
     else if (!allows(zs[zi], a.k)) { if (spot(a.k, -Infinity)) { const till = zs.find(z => allows(z, a.k)); why = `Sorterar: flyttar ${sakNamn(a.k).toLowerCase()} till ${till ? lagerIMening(till) : 'rätt lager'}`; sc += LAGER.barSortera; min = -Infinity; } }
-    else { const mv = zonVarde(s, zs[zi], a.k) + LAGER.flyttMarg; if (spot(a.k, mv)) { why = oftaHamtas(s, a.k) < 0 ? 'Flyttar det som hämtas sällan längre ut' : 'Flyttar saker till ett lager närmare elden'; sc += LAGER.barNarmare; min = mv; } }
+    else { const mv = grans(a); if (spot(a.k, mv)) { why = oftaHamtas(s, a.k) < 0 ? 'Flyttar det som hämtas sällan längre ut' : 'Flyttar saker till ett lager närmare elden'; sc += LAGER.barNarmare; min = mv; } }
     if (why) l.push({ x: a.x, y: a.y, k: a.k, d, sc, why, ...(min !== undefined ? { min } : { ute: true as const }) });
   }
   const ut = { key, l, ...(l.some(a => Number.isNaN(a.sc)) ? {} : { sorterad: [...l].sort((a, b) => a.sc - b.sc) }) };
