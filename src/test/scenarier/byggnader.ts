@@ -149,7 +149,7 @@ SCENARIER.forradshus = {
     const iH = (i: number | undefined) => !!h && i !== undefined && i % W >= h.x && i % W < h.x + h.w && Math.floor(i / W) >= h.y && Math.floor(i / W) < h.y + h.h;
     const sover = !!h && gridOf(s).rooms.every(r => r.hus !== h.id || !sovplatser(s, r)) && !living(s).some(p => iH(bedTile(s, p)));
     // samma by, men det är maten som saknar mest plats när huset blir klart: då blir det matens förråd, och maten bärs in (steg 16.1.168)
-    for (const k of ['bar', 'rotter', 'kott', 'svamp', 'fisk', 'rovor']) SIM.setAmount(matby, k, 60); // bredvid lagret, där det räknas som förråd utan plats
+    for (const k of ['bar', 'rotter', 'kott', 'svamp', 'fisk', 'rovor']) SIM.setAmount(matby, k, 120); // mer än en hög av nästan varje: maten byter till sig lagerplatsen från det som tål att ligga ute (steg 16.3.642), och resten ligger bredvid lagret, där den räknas som förråd utan plats
     let mh: ReturnType<typeof byggKlart>, brist: SIM.LagerSort | undefined;
     for (let k = 0; k < 4 && mh?.fn !== 'forrad'; k++) { planBuild(matby); brist = SIM.bristSort(matby); mh = byggKlart(matby); }
     const mz = () => zonesOf(matby).find(q => q.hus === mh?.id), mSort = mz()?.slag;
