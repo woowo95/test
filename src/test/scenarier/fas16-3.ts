@@ -1771,7 +1771,7 @@ const bordan = (t: SIM.Task) => (t.carry || 0) + Object.values(t.items ?? {}).re
 // mindre än bufferten när de valdes, om: så många sådana turer (tomma eller med en enda sak) samma person som mest går, alla: alla
 // turerna, over: så långt över taket förrådet kom när en börda från en tur som fyller förrådet (uppgiftens fält fyller) lades in (i delar av
 // taket): den som är ute för något annat, som tändmaterialet, plockar bördan full (Målet för en tur)
-function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
+function turTimme(fro: number, k: 'mat' | 'ved', del: number) { // ryms: så mycket av en full börda grenar (50) förrådet tar emot när timmen börjar, lagd på riktigt i en kopia av byn
   const s = SIM.createState(fro, START); while (living(s).length < 40) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
   klockan(s, 10); tandEld(s); tandOchFlinta(s); SIM.setAmount(s, 'ved', 300); setFood(s, 600);
   // resursen på del av bufferten, och den andra på det dubbla
@@ -1780,6 +1780,7 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
   till(k === 'mat' ? 'ved' : 'mat', 2); till(k, del); s.arbBehov = undefined; SIM.arbetsTimme(s);
   Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true }); // byn delar allt hela tiden
   const R = SIM.FORRADSMAL[k], turer = new Map<number, { t: SIM.Task; fran: number; n: number; nyss: number; under: boolean }>(), korta = new Map<string, number>(), start = R.haller(s) / SIM.buffert(s, k);
+  const kopia = structuredClone(s), fore = SIM.amountOf(kopia, 'grenar'); SIM.put(kopia, 'grenar', 50); const ryms = SIM.amountOf(kopia, 'grenar') - fore;
   for (const p of living(s)) p.task = undefined;
   let tomma = 0, enda = 0, alla = 0, over = 0, forr = R.nu(s), mest = start; const burit = new Map<number, { t: SIM.Task; n: number }>(), bordor: number[] = []; // bordor: varje börda en tur som fyller förrådet lämnat (steg 16.3.585)
   for (const slut = s.now + SIM.HOUR - 10 * SIM.MIN; s.now < slut;) {
@@ -1796,7 +1797,7 @@ function turTimme(fro: number, k: 'mat' | 'ved', del: number) {
       const n = turer.get(p.id); if (n && t) { const b = bordan(t); n.n += Math.max(0, b - n.nyss); n.nyss = b; }
     }
   }
-  return { start, tomma: tomma * 60 / 50, enda, om: Math.max(0, ...korta.values()), alla, over, bordor, mest, slut: R.haller(s) / SIM.buffert(s, k) };
+  return { ryms, start, tomma: tomma * 60 / 50, enda, om: Math.max(0, ...korta.values()), alla, over, bordor, mest, slut: R.haller(s) / SIM.buffert(s, k) };
 }
 SCENARIER.turslut = {
   lang: true,
@@ -1896,8 +1897,8 @@ SCENARIER.turborda = {
       // före steget var 225 av 312 bördor en enda sak (89fa3665), och medelbördan var 3,2
       [`maten strax under: högst var femte börda är en enda sak, och medelbördan är minst 5 (${tal(b)}; per by ${x.map(q => tal(q.bordor)).join('; ')})`, b.length > 0 && ens(b) <= b.length / 5 && medel(b) >= 5],
       [`maten når bufferten i varje by (${x.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den)`, x.every(q => q.start < 1 && q.mest >= 1)],
-      // slumpföljd 6 har inga lagerplatser som rymmer veden, och 7 når bufferten; före steget var 11 av 16 bördor en enda sak
-      [`veden på hälften: ingen börda är en enda sak (${v.map(q => tal(q.bordor)).join('; ')}), och veden når bufferten där den får plats (${v.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den)`, v.every(q => q.bordor.length > 0 && !ens(q.bordor)) && v.some(q => q.mest >= 1)],
+      // slumpföljd 6 har ingen yxa och inga lagerplatser som rymmer grenarna: där är en tur inte värd något (steg 16.3.645), och ingen börda krävs
+      [`veden på hälften: ingen börda är en enda sak (${v.map(q => tal(q.bordor)).join('; ')}), och veden når bufferten där den får plats (${v.map(q => `${q.start.toFixed(2)} → ${q.mest.toFixed(2)}`).join(', ')} av den; av en full börda grenar rymmer förrådet ${v.map(q => q.ryms).join(', ')})`, v.some(q => q.ryms > 0) && v.every(q => (q.bordor.length > 0 || q.ryms <= 0) && !ens(q.bordor)) && v.some(q => q.mest >= 1)],
     ];
   },
 };
