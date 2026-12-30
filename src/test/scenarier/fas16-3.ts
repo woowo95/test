@@ -2011,7 +2011,8 @@ SCENARIER.turbars = {
 // ute = de fällda djuren som låg utanför förrådet varje timme utan att någon slaktade dem, bank = de som låg vid slaktbänken medan någon slaktade, kniv = timmarna byn hade en kniv och fällda djur i förrådet, slaktat = djuren som slaktades,
 // mat = dygnen maten i förrådet räcker, medlet av var kvart den sista timmen: flyttas en lagerplats för ett bygge är maten borta en kvart medan den
 // bärs, och sist = talet när den sista timmen är slut. utan = de fällda djuren i förrådet varje timme när byn inte hade någon kniv (annars 0),
-// knivar = knivarna byn hade varje timme (steg 16.3.604)
+// knivar = knivarna byn hade varje timme (steg 16.3.604), flinta = minuterna någon bar hem eller letade vidare med flinta i bördan medan minst tio fällda djur
+// väntade i förrådet utan kniv, mer = de av dem då hen bar mer än dubbelt så många som fattades byn, och mest = de flesta någon bar då (steg 16.3.646)
 const EFTER_MAT = /[Bb]ehöver (egen )?mat[ ,]|[Mm]er mat till/;
 export function fattigBy(n: number) {
   const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
@@ -2020,12 +2021,15 @@ export function fattigBy(n: number) {
     const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0]!;
     r.tal.folk = 24; r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 4).map(t => t.id); sattSaker(r, 600, 300);
     const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b);
-    const ut = { djur: [] as number[], jakt: 0, utanPlats: 0, borjar: 0, fulla: 0, ute: [] as number[], bank: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[] }, kvart: number[] = [], sett = new Map<number, unknown>();
+    const ut = { djur: [] as number[], jakt: 0, utanPlats: 0, borjar: 0, fulla: 0, ute: [] as number[], bank: [] as number[], kniv: 0, utan: [] as number[], knivar: [] as number[], flinta: 0, mer: 0, mest: 0 }, kvart: number[] = [], sett = new Map<number, unknown>();
+    const viltInne = () => SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0);
     for (let k = 1; k <= 24; k++) {
       for (const till = b.now + 15 * SIM.MIN; till - b.now > 1e-3;) {
         const f = b.now; SIM.step(b, Math.min(SIM.nastaSteg(b), till - b.now));
         for (const p of living(b)) {
-          const t = p.task; if (t?.act !== 'jakt') { sett.delete(p.id); continue; }
+          const t = p.task, bar = t?.act === 'samla' ? t.items?.flinta ?? 0 : 0;
+          if (bar >= 1 && !SIM.nTools(b, 'kniv') && viltInne() >= 10) { const min = (b.now - f) / SIM.MIN; ut.flinta += min; ut.mest = Math.max(ut.mest, bar); if (bar > 2 * Math.max(1, b.projektSaknar?.flinta?.n ?? 0)) ut.mer += min; }
+          if (t?.act !== 'jakt') { sett.delete(p.id); continue; }
           const v = SIM.vemsTur(b, p), q = SIM.platsHemma(b, 'vilt', 1, v.by ? [] : SIM.familjOf(b, p.id), v), full = q.inne + q.bredvid <= 0, min = (b.now - f) / SIM.MIN; // plats för byns del eller jägarens egen (jagRum)
           ut.jakt += min; if (full) ut.utanPlats += min;
           if (sett.get(p.id) !== t && t.phase === 'go' && EFTER_MAT.test(t.why ?? '')) { ut.borjar++; if (full) ut.fulla++; }
@@ -2037,7 +2041,7 @@ export function fattigBy(n: number) {
       const slaktas = living(b).flatMap(p => p.task?.act === 'slakta' ? [p.task.site ?? { x: p.task.tx, y: p.task.ty }] : []), vidBank = (a: { x: number; y: number }) => slaktas.some(q => Math.hypot(a.x + 0.5 - q.x, a.y + 0.5 - q.y) <= SIM.LAGER.rackvidd);
       const ute = SIM.stacksOf(b).filter(a => a.k === 'vilt' && !SIM.isStored(b, a.x, a.y)), antal = (v: typeof ute) => v.reduce((m, a) => m + a.n, 0), bank = antal(ute.filter(vidBank)); ut.bank.push(bank); ut.ute.push(antal(ute) - bank);
       if (SIM.tingOf(b).some(t => t.k === 'kniv') && SIM.stacksOf(b).some(a => a.k === 'vilt' && SIM.isStored(b, a.x, a.y))) ut.kniv++;
-      ut.knivar.push(SIM.nTools(b, 'kniv')); ut.djur.push(SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0)); ut.utan.push(ut.knivar.at(-1) ? 0 : SIM.stacksOf(b).reduce((m, a) => m + (a.k === 'vilt' && SIM.isStored(b, a.x, a.y) ? a.n : 0), 0));
+      ut.knivar.push(SIM.nTools(b, 'kniv')); ut.djur.push(viltInne()); ut.utan.push(ut.knivar.at(-1) ? 0 : viltInne());
     }
     // slaktat = kaninerna och kaninlikt vilt, slaktade = alla djur och stycken som slaktats med kniv, också de stora djurens
     return { ...ut, slaktat: b.stat?.slaktat ?? 0, slaktade: Object.values(SIM.DJUR as Record<string, { kniv?: true; stat: string }>).reduce((m, d) => m + (d.kniv ? b.stat?.[d.stat] ?? 0 : 0), 0), mat: kvart.slice(-4).reduce((a, q) => a + q, 0) / 4, sist: kvart.at(-1)! };
