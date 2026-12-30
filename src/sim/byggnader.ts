@@ -751,7 +751,7 @@ export function husetsLager(s: State, h: Hus) {
 // ett förrådshus: golvet blir en lagerplats under tak, viktigast av alla, så att det som ligger ute bärs in dit
 export function husKlar(s: State, h: Hus) {
   if (!fnOf(h).lager || zonesOf(s).some(z => z.hus === h.id)) return;
-  const r = h.rek[0], z: Zone = { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2, namn: h.namn, prio: 3, hus: h.id }, sort = bristSort(s); // huset tar emot den sort som saknar mest plats, annars allt (steg 16.1.168)
+  const r = h.rek[0], z: Zone = { x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2, namn: h.namn, prio: 3, hus: h.id }, sort = bristSort(s); // huset tar emot den sort som förlorar mest på att ligga ute, annars allt (steg 16.3.644)
   zonesOf(s).push(z);
   if (sort) satSort(s, z, sort);
   changed(s);

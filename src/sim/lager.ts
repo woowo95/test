@@ -29,7 +29,7 @@ import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag }
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
 import { FLOD } from './flod';
-import { FORRAD, FORRADSMAL, actForbrukat, forbrukat, lyxmal, vemsAv, vemsTur, villHaIn, BYNS, type Vems } from './forradsmal';
+import { FORRAD, actForbrukat, forbrukat, vemsAv, vemsTur, villHaIn, BYNS, type Vems } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
 import { KRUKA, branns, eldSlitTim, iElden, slappKruka } from './kruka';
@@ -1625,9 +1625,9 @@ export function tidyStore(s: State) {
 // behovet av mer förvaring, oavsett om byn vill ha mer av saken. Det som inte tar skada ute (sten, flinta) ger inget behov
 // det som saknar plats och tar skada där det ligger
 export const utanPlatsSkadas = (s: State) => { const fullt = lagerFulltFor(s); return [...overflow(s), ...matUteUtanPlats(s)].filter(a => wearRate(a.k) > 0 && fullt(a.k)); };
-// maten som blev liggande utanför förrådet för att den inte fick plats (steg 16.3.593): byn hade velat ha den om lagret rymt den (lyxmålet, före
-// platsen), så den väger in i behovet av ett större lager. Maten över lyxmålet ligger ute för att byn har nog, och är inget behov
-const matUteUtanPlats = (s: State) => { const ute = summa(s).ute.filter(a => isFood(a.k) && a.n > 0 && garAttNa(s, a.x, a.y) && !blocked(s, a.x, a.y)); return ute.length && FORRADSMAL.mat.nu(s) < lyxmal(s, 'mat') ? ute : []; };
+// maten som ligger utanför förrådet (steg 16.3.593), också den över förrådsmålet (steg 16.3.644): behovet av plats räknas ur det som ligger ute,
+// inte ur om byn vill ha mer av det
+const matUteUtanPlats = (s: State) => summa(s).ute.filter(a => isFood(a.k) && a.n > 0 && garAttNa(s, a.x, a.y) && !blocked(s, a.x, a.y));
 // vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
 // gånger värdet. Det som ligger utanför förrådet har byn dessutom ingen nytta av: ingen kan äta det (steg 16.3.593). Då läggs hela värdet delat på
 // LAGER.uteDygn till det som ruttnar, så samma hög väger tyngre där än bredvid lagret i all väderlek
@@ -1787,9 +1787,9 @@ function growOf(s: State, i: number, rojt = false): Zone | undefined {
 // Platsen ska gå att gå till från elden: en ö i sjön nära lägret blir ingen lagerplats (då gick bärarna genom vattnet)
 function newZone(s: State, rojt = false) {
   const zs = zonesOf(s), f = eldPlats(s), z0 = zs[0], g = groundOf(s), kand: { c: Zone; d: number }[] = [], langt: typeof kand = [];
-  // det mesta som saknar plats hämtas sällan: ett utlager (steg 16.1.175) minst LAGER.utMin från mitten, utan dragningen mot mitten
+  // det mesta av det som går förlorat ute hämtas sällan: ett utlager (steg 16.1.175) minst LAGER.utMin från mitten, utan dragningen mot mitten
   // finns ingen plats så långt ut blir det en vanlig lagerplats: det som ligger framme behöver plats var den än är
-  const over = overflow(s), sallan = over.length > 0 && over.filter(a => oftaHamtas(s, a.k) < 0).length * 2 > over.length;
+  const over = utanPlatsSkadas(s), forlust = (l: Stack[]) => l.reduce((v, a) => v + forlustUte(a.k, a.n), 0), sallan = forlust(over.filter(a => oftaHamtas(s, a.k) < 0)) * 2 > forlust(over);
   // bara runt byns område (steg 6.2.21): en plats längre ut än nyLagerMax från området blir ändå ingen lagerplats
   const o = omrade(s), r = Math.ceil(LAGER.nyLagerMax + OMRADE.kant) + Math.max(LAGER.nyBredd, LAGER.nyHojd) + 1;
   for (let y = Math.max(0, o.y0 - r); y < Math.min(H - 2, o.y1 + r + 1); y++) for (let x = Math.max(0, o.x0 - r); x < Math.min(W - 2, o.x1 + r + 1); x++) {
@@ -1803,19 +1803,20 @@ function newZone(s: State, rojt = false) {
   const utlager = narmast(langt), best = utlager ?? narmast(kand), ut = !!utlager;
   if (!best) return;
   if (skogI(s, best, rojt) > 0) best.rojs = true;
-  // den nya lagerplatsen får sorten som saknar mest plats (steg 16.1.168). Den första uppdelningen ger maten den gamla platsen närmast elden
+  // den nya lagerplatsen får sorten som förlorar mest på att ligga ute (bristSort). Den första uppdelningen ger maten den gamla platsen närmast elden
   if (vanliga(s) === 1 && !z0.slag && !ut) Object.assign(z0, { namn: LAGERSORT.mat.namn, slag: 'mat', prio: 2 }); // (utlagret delar inte upp lagret nära mitten)
   const sort = ut ? 'utlager' : bristSort(s), z: Zone = { ...best, prio: vanliga(s) === 1 && !ut ? 1 : 0, ...(ut ? { slag: 'utlager' as const } : {}) }; // (sorten före push: utlagret räknas inte till byns område)
   zs.push(z); enPerRuta(s); // det som redan låg där blir en sak per ruta
   if (sort) satSort(s, z, sort); else z.namn = `Lagerplats ${vanliga(s)}`;
   log(s, sort ? `Lagren räckte inte till, så byn gjorde ${lagerIMening(z)} för det som saknade plats.` : 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
 }
-// sorten med flest högar utan plats (overflow), om de är minst LAGER.sortMin, och hur många
+// sorten som förlorar mest på att ligga ute (steg 16.3.644): värdet högarna utan plats förlorar per dygn ute jämfört med under tak
+// (forlustUte, som när två högar vill ha samma ruta), om minst LAGER.sortMin högar av sorten saknar plats
 export function bristSort(s: State): LagerSort | undefined {
-  const n = new Map<LagerSort, number>();
-  for (const a of overflow(s)) n.set(lagerSortAv(a.k), (n.get(lagerSortAv(a.k)) ?? 0) + 1);
-  const [k, m] = [...n].sort((a, b) => b[1] - a[1] || LAGERSORT_LIST.indexOf(a[0]) - LAGERSORT_LIST.indexOf(b[0]))[0] ?? [];
-  return k && m! >= LAGER.sortMin ? k : undefined;
+  const n = new Map<LagerSort, { f: number; hogar: number }>();
+  for (const a of utanPlatsSkadas(s)) { const k = lagerSortAv(a.k), q = n.get(k) ?? { f: 0, hogar: 0 }; q.f += forlustUte(a.k, a.n); q.hogar++; n.set(k, q); }
+  const [k, m] = [...n].sort((a, b) => b[1].f - a[1].f || LAGERSORT_LIST.indexOf(a[0]) - LAGERSORT_LIST.indexOf(b[0]))[0] ?? [];
+  return k && m!.hogar >= LAGER.sortMin ? k : undefined;
 }
 // lagerplatsen z får sorten k, och en lagerplats under bar himmel namnet efter sorten (Vedlager 2 när det finns flera)
 export function satSort(s: State, z: Zone, k: LagerSort) {

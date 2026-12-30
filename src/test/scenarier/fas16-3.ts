@@ -22305,3 +22305,60 @@ SCENARIER.lagerbyte = {
     ];
   },
 };
+
+// steg 16.3.644 (Sorterna, i Sorteringen i förrådet): ett nytt lager får den sort som förlorar mest på att ligga ute, inte den med flest högar
+SCENARIER.lagersortforlust = {
+  text: 'Steg 16.3.644: ett nytt lager får den sort som förlorar mest på att ligga ute. En by med många vedhögar och några högar kött som ruttnar ute gör sitt nya förrådshus och sin nya lagerplats till matförråd, fast byn har mer mat än den vill ha, och bär in köttet i huset. En by med bara ved ute gör vedlager, och sten ute ger varken behov eller sort',
+  kor: () => {
+    // en by med tak över huvudet och torkat kött på varje ruta i lagret. nara är högarna bredvid lagret, borta de som ligger utanför förrådet
+    const by = (nara: Record<string, number>, borta: Record<string, number>) => {
+      const s = SIM.createState(6, START); klockan(s, 10); tandEld(s);
+      byggare(s); SIM.planBuild(s); byggKlart(s);
+      const ta = new Set<number>(), i = (x: number, y: number) => y * SIM.W + x;
+      s.stackar = []; SIM.changed(s);
+      for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!ta.has(i(x, y))) { ta.add(i(x, y)); s.stackar.push({ k: 'torrkott', n: SIM.rutaOf('torrkott'), c: 1, x, y }); }
+      const m = SIM.bynsMitt(s), lagg = (vad: Record<string, number>, forrad: boolean) => {
+        for (const [k, n] of Object.entries(vad)) for (let j = 0; j < n; j++) {
+          const q = iRing(m, 0, 30, 24, (x, y) => !ta.has(i(x, y)) && SIM.zoneAt(s, x, y) < 0 && SIM.isStored(s, x, y) === forrad && SIM.usable(s, x, y) && !SIM.blocked(s, x, y) && SIM.garAttNa(s, x, y) && { x, y });
+          if (!q) throw new Error(`ingen ruta för ${k}`);
+          ta.add(i(q.x, q.y)); s.stackar!.push({ k, n: SIM.rutaOf(k), c: 1, x: q.x, y: q.y });
+        }
+      };
+      lagg(nara, true); lagg(borta, false); SIM.changed(s);
+      s.forbruk = { ved: 20, kott: 20 }; // veden och köttet används varje dag (oftaHamtas), så ett utlager är inte svaret
+      return s;
+    };
+    const timmar = (s: SIM.State, n: number) => { for (let h = 0; h < n; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; } };
+    const hogar = (s: SIM.State) => { const n: Record<string, number> = {}; for (const a of SIM.utanPlatsSkadas(s)) n[a.k] = (n[a.k] ?? 0) + 1; return n; };
+    // samma by gör en ny lagerplats, och ett förrådshus i Byggplanen
+    const prova = (nara: Record<string, number>, borta: Record<string, number>) => {
+      const s = by(nara, borta), ute = hogar(s);
+      timmar(s, 24);
+      const forlust = SIM.utanForlustNu(s), l = SIM.cloneState(s), n = SIM.zonesOf(l).length;
+      const ny = SIM.lagerNy(l) && SIM.zonesOf(l).length > n ? SIM.zonesOf(l)[n]!.slag ?? 'allt' : 'ingen';
+      let h: ReturnType<typeof byggKlart>;
+      for (let j = 0; j < 4 && h?.fn !== 'forrad'; j++) { SIM.planBuild(s); h = byggKlart(s); }
+      const z = h?.fn === 'forrad' ? SIM.zonesOf(s).find(q => q.hus === h!.id) : undefined;
+      return { s, ute, forlust, ny, z, hus: z ? z.slag ?? 'allt' : 'inget', gjorda: SIM.zonesOf(s).slice(n).map(q => q.slag ?? 'allt') };
+    };
+    const visa = (r: ReturnType<typeof prova>) => `utan plats ${Object.entries(r.ute).map(([k, n]) => `${n} ${k}`).join(' och ') || 'inget'}: huset ${r.hus}, lagerplatsen ${r.ny}`;
+    const nara = prova({ ved: 12, kott: 4 }, {}), borta = prova({ ved: 12 }, { kott: 4 }), ved = prova({ ved: 12 }, {}), sten = prova({ sten: 12 }, {});
+    const fler = (r: typeof nara) => r.ute.ved! >= 2 * r.ute.kott! && r.ute.kott! > 0;
+    // köttet bärs in i det nya matförrådet
+    const inne = () => SIM.pilesOf(nara.s).filter(a => a.k === 'kott' && nara.z && SIM.inZone(nara.z, a.x, a.y)).length, fore = inne();
+    let tim = 0; while (tim < 12 && inne() < 4) { kor(nara.s, 1); tim++; } // det bärs in mellan annat arbete
+    const efter = inne();
+    // samma by med bara köttet utanför förrådet, där ingen kan bygga hus: behovet räknas fast byn har mer mat än den vill ha, och lagren växer
+    const over = by({}, { kott: 4 }); for (const p of living(over)) p.tek = {};
+    const yta = () => SIM.zonesOf(over).reduce((v, z) => v + z.w * z.h, 0), ytaFore = yta(); timmar(over, 24);
+    const behov = SIM.utanForlustNu(over), nog = SIM.FORRADSMAL.mat.nu(over) >= SIM.lyxmal(over, 'mat'); SIM.planLager(over);
+    return [
+      [`köttet ruttnar bredvid lagret bland tre gånger så många vedhögar: matförråd (${visa(nara)})`, fler(nara) && nara.hus === 'mat' && nara.ny === 'mat'],
+      [`köttet ligger utanför förrådet: också matförråd (${visa(borta)})`, fler(borta) && borta.hus === 'mat' && borta.ny === 'mat'],
+      [`och köttet bärs in i huset (${fore} högar före, ${efter} av 4 efter ${tim} timmar)`, fore === 0 && efter === 4],
+      [`bara ved ute: den nya lagerplatsen blir ett vedlager, och Byggplanen gör ett vedlager och inget annat sorterat (${visa(ved)}, Byggplanen ${ved.gjorda.join(' och ')})`, ved.ny === 'bransle' && ved.gjorda.includes('bransle') && ved.gjorda.every(q => q === 'bransle' || q === 'allt')],
+      [`bara sten ute: inget behov (${sten.forlust.toFixed(2)}) och inget sorterat lager (${visa(sten)})`, sten.forlust === 0 && sten.ny === 'allt' && sten.gjorda.every(q => q === 'allt')],
+      [`mat som ligger ute över förrådsmålet (${nog ? 'över' : 'under'}) ger behov av plats (${behov.toFixed(2)} värde per timme) och lagren växer (${ytaFore} till ${yta()} rutor)`, nog && behov > 0 && yta() > ytaFore],
+    ];
+  },
+};
