@@ -470,7 +470,7 @@ function jaktVal(o: { vilt?: number; turer?: boolean[]; sedan?: number }) {
 // de fattiga byarna (fattigBy, slumpföljderna 0 till 23) före steget (9aa63b5b): minuterna av jakt per by på sex timmar och dygnen maten räcker, med
 // spridningen i maten mellan följderna som i fulltlagermat. När steget skrevs jagade de plan minuter
 const JAKT_FORE = { jakt: 590, mat: 5.19, spridning: 1.09, plan: 1110 };
-SCENARIER.jaktvarde = {
+SCENARIER.jaktutsikt = {
   lang: true,
   text: 'Steg 16.3.640: värdet av en jakttur räknar med hur ofta jakten nyligen gett ett byte, och med de fällda djuren som redan väntar på att styckas (Förråden, i fliken Bygga, odla och äta). Kommer jägarna hem tomhänta jagar färre och fler skaffar annan mat, och ger jakten byte igen stiger värdet. Med tre knivar och minst 22 djur som väntar väljs styckningen före jakten. Fattiga byar jagar mindre än före steget och har lika mycket mat, och där jakten lyckas jagar byn som förut',
   env: { BALANS: 'bjornmote.hotNara=-1000' }, // utan björnen, som i fulltlagermat
