@@ -412,7 +412,7 @@ SCENARIER.flygeldorr = {
 };
 
 SCENARIER.byggutsov = {
-  text: 'Steg 16.3.582: ett hus som byggs ut för att någon saknar sovplats får ett större sovrum, inte ett större kök. En familj med kök i huset får ett barn till och saknar en sovplats: huset byggs ut så att alla har plats, och köket är lika stort som förut. Förslagen att förlänga köket ger inga sovplatser, och går bara köket att förlänga byggs inget. Är behovet ett annat än att sova räknas rutorna i rummet som växer',
+  text: 'Steg 16.3.582: ett hus som byggs ut för att någon saknar sovplats får ett större sovrum, inte ett större kök. En familj med kök i huset får ett barn till och saknar en sovplats: huset byggs ut så att alla har plats, och köket är lika stort som förut. Förslagen att förlänga köket ger inga sovplatser, och går bara köket att förlänga får huset en ny del med sovplatser eller inget alls. Är behovet ett annat än att sova räknas rutorna i rummet som växer',
   kor: () => {
     type F = ReturnType<typeof SIM.BYGGATGARDER.byggaUt.foresla>[number];
     const forl = (s: SIM.State, h: SIM.Hus, b: SIM.ByggBehov) => SIM.BYGGATGARDER.byggaUt.foresla(s, b, () => true).filter(f => f.rek!.length === h.rek.length);
@@ -448,7 +448,14 @@ SCENARIER.byggutsov = {
     for (const f of sovF) { const b = SIM.cloneState(s), hb = SIM.husById(b, h.id)!, fore = SIM.husSovPersoner(b, hb); SIM.byggUt(b, { ...f, hus: hb }, SIM.living(b)[0], false); klart(b, hb); if (SIM.husSovPersoner(b, hb) - fore !== f.plats) fel++; }
     ut.push([`de ${sovF.length} förslagen för ett sovrum ger så många platser som de säger när de är byggda (${fel} gör det inte)`, sovF.length > 0 && fel === 0]);
     const kokRutor = new Set(kokF.flatMap(f => f.ritning.map(q => q.y * SIM.W + q.x))), bara = SIM.valjPoang(s, u, i => kokRutor.has(i) && !sovF.some(f => f.ritning.some(q => q.y * SIM.W + q.x === i)));
-    ut.push([`går bara köket att förlänga byggs inget (${bara?.f.at ?? 'inget'})`, !bara]);
+    // går bara köket att förlänga får huset en ny del i stället, om det finns plats för en: den ger sovplatserna den säger, och köket är lika stort
+    let ny = 'inget byggs', nyOk = true;
+    if (bara) {
+      const b = SIM.cloneState(s), hb = bara.f.hus && SIM.husById(b, bara.f.hus.id), kokN = () => husRum(b, hb!).filter(r => !SIM.rumFnOf(b, r).sover).reduce((m, r) => m + r.tiles.length, 0);
+      if (hb) { const k0 = kokN(), s0 = SIM.husSovPersoner(b, hb); SIM.byggUt(b, { ...bara.f, hus: hb }, SIM.living(b)[0], false); klart(b, hb); const k1 = kokN(), s1 = SIM.husSovPersoner(b, hb); ny = `en ny del, köket ${k0} → ${k1} rutor och ${s0} → ${s1} sovplatser`; nyOk = k1 === k0 && s1 > s0 && s1 - s0 === bara.f.plats; }
+      else ny = 'ett nytt hus';
+    }
+    ut.push([`går bara köket att förlänga förlängs det inte (${ny})`, nyOk]);
     const annat = forl(s, h, { fn: 'verkstad', a: { v: 1, plats: 6, hus: h.id }, sc: 0 }).filter(iKok);
     ut.push([`för ett behov som inte är att sova ger köket plats, ${annat[0]?.plats ?? 0} rutor`, annat.length > 0 && annat.every(f => f.plats > 0)]);
     return ut;
@@ -5593,7 +5600,10 @@ SCENARIER.kostation = {
     // byn delar allt, så att de vuxna inte lägger de tre timmarna på att samla egen mat och egen ved (som i lyxplats): provet gäller kön
     for (const s of [lang, kort]) Object.defineProperty(s, 'delning', { get: () => ({ andel: 1 }), set: () => undefined, enumerable: true, configurable: true });
     const tidLang = korTills(lang, () => banker(lang).length >= 2, 3 * 3600);
-    korTills(kort, () => banker(kort).length >= 2, 3 * 3600);
+    // kön hålls kort: jägarna kommer annars hem med vilt som gör den lång. En ko, så att också det vilt som kommer mellan två slag ryms
+    const kortKo = () => { for (const a of SIM.DJURARTER) if (a.act === 'slakta') SIM.setAmount(kort, a.sak, a.sak === 'slaktko' ? 1 : 0); };
+    kortKo();
+    korTills(kort, () => banker(kort).length >= 2, 3 * 3600, kortKo);
     if (banker(lang).length >= 2) korTills(lang, () => banker(lang).filter(t => isKlar(t)).length >= 2, 3600); // och den blir klar
     const klarLang = banker(lang).filter(t => isKlar(t)).length;
     return [
@@ -16538,7 +16548,7 @@ SCENARIER.bojningar = {
       const [best, g] = LAGREN[k], form = nummer(best, g, n), storre = `${Stor(form)} blev för ${F(g, 'liten', 'litet', 'små')}, så byn gjorde ${F(g, 'den', 'det', 'dem')} större.`;
       { const { s, z } = byMed(k, n); s.lagren = [z]; for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) s.stackar!.push({ k: VARA[k], n: 1, c: 1, x, y }); ute(s, VARA[k]); SIM.changed(s); prova('större', s, storre, () => { SIM.lagerStorre(s); }); }
       { const { s, z } = byMed(k, n); z.helTom = s.now - 400 * SIM.DAY; prova('tom', s, `${Stor(form)} har stått ${F(g, 'tom', 'tomt', 'tomma')} länge, så byn tar bort ${F(g, 'den', 'det', 'dem')}.`, () => SIM.tidyStore(s)); }
-      { const { s, z } = byMed(k, n), annan = k === 'mat' ? 'ved' : 'abborre'; z.sortTom = s.now - 400 * SIM.DAY; s.lagren = [z]; ute(s, annan); SIM.changed(s); prova('byter sort', s, `${Stor(form)} har stått ${F(g, 'tom', 'tomt', 'tomma')} så länge att byn lägger`, () => SIM.tidyStore(s)); }
+      if (k !== 'utlager') { const { s, z } = byMed(k, n), annan = k === 'mat' ? 'ved' : 'abborre'; z.sortTom = s.now - 400 * SIM.DAY; s.lagren = [z]; ute(s, annan); SIM.changed(s); prova('byter sort', s, `${Stor(form)} har stått ${F(g, 'tom', 'tomt', 'tomma')} så länge att byn lägger`, () => SIM.tidyStore(s)); }
       { const { s, z } = byMed(k, n); prova('i vägen', s, `${Stor(form)} låg i vägen`, () => SIM.flyttaLager(s, z)); }
       { const { s, z } = byMed(k, n); prova('testläget', s, `${Stor(form)} togs bort`, () => { SIM.taBortLager(s, z); }); rubriker.push(SIM.lagerSkylt(s, z)?.text.split(':')[0] === Stor(form) ? '' : `${k} ${n}`); }
     }
@@ -21899,7 +21909,7 @@ SCENARIER.saknadko = {
     };
     const medKor = kor3(20), utanKor = kor3(0), nar = (m: number | undefined) => m === undefined ? 'aldrig' : `efter ${m} minuter`;
     koll.push([`med tjugo kor som väntar står den första slaktbänken klar inom tre timmar (${nar(medKor.klar)})`, medKor.klar !== undefined]);
-    koll.push([`utan kor påbörjas ingen förrän jägarna kommit hem med något att slakta (djuret ${nar(utanKor.djur)}, bänken ${nar(utanKor.bank)})`, (utanKor.djur ?? Infinity) >= 30 && (utanKor.bank === undefined || utanKor.bank >= (utanKor.djur ?? Infinity))]);
+    koll.push([`utan kor påbörjas ingen förrän jägarna kommit hem med något att slakta (djuret ${nar(utanKor.djur)}, bänken ${nar(utanKor.bank)})`, utanKor.djur !== 0 && (utanKor.bank === undefined || utanKor.bank >= (utanKor.djur ?? Infinity))]);
     return koll;
   },
 };

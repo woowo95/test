@@ -2267,8 +2267,7 @@ SCENARIER.turmal = {
       p.task = { act: 'samla', phase: 'do', tx: at.x, ty: at.y, until: s.now + 2 * SIM.HOUR, carry: 0, why: 'Det behövs', dark: false, ...extra } as SIM.Task;
       const t0 = p.task, n0 = SIM.taskName(t0), mal = SIM.rundMal(t0)!;
       let med: Record<string, number> = {}, langst = 0;
-      for (let i = 0; i < 900 && p.task === t0 && (t0.phase as string) !== 'back'; i++) { SIM.step(s, 10); if ((t0.phase as string) !== 'back') { med = { ...t0.items }; langst = Math.max(langst, Math.hypot(p.x - at.x, p.y - at.y)); } }
-      med = { ...med, ...(t0.items ?? {}) };
+      for (let i = 0; i < 9000 && p.task === t0; i++) { SIM.step(s, 1); if (SIM.isCarrying(t0)) med = { ...t0.items }; if ((t0.phase as string) !== 'back') langst = Math.max(langst, Math.hypot(p.x - at.x, p.y - at.y)); } // en sekund i taget: är det nära hem hinner hen annars lägga av bördan mellan två slag
       const malN = mal.reduce((a, k) => a + (med[k] ?? 0), 0), barRot = (med.bar ?? 0) + (med.rotter ?? 0) * ('fron' in extra ? 0 : 1);
       ut.push([`${namn}: turen heter så (${n0})`, n0 === namn]);
       ut.push([`${namn}: hen bär hem minst en hel sak av målet och inga bär${'fron' in extra ? '' : ' eller rötter'} (${JSON.stringify(med)})`, malN >= 1 && !(barRot > 0)]);
@@ -3137,14 +3136,14 @@ SCENARIER.flintatand = {
     for (const q of SIM.living(s)) if (q !== p) { q.x = 5; q.y = 5; q.task = undefined; }
     const sp = SIM.vidEld(s, s.fire, 0.6, 1.3);
     p.task = { act: 'tanda', phase: 'go', tx: sp.x, ty: sp.y, until: s.now + 3 * SIM.HOUR, carry: 0, why: '' };
-    let hamtningar = 0, varHamta = false, barForTidigt = 0, varFlinta = false, lit = false, efter = 0;
+    let hamtningar = 0, varTand = 0, barForTidigt = 0, varFlinta = false, lit = false, efter = 0;
     for (let i = 0; i < 4 * 3600 && efter < 900; i++) {
         SIM.step(s, 1);
-        const t = p.task, har = (t?.items?.flinta ?? 0) > 0, ham = t?.act === 'tanda' && !!t.hamta;
-        if (ham && !varHamta) hamtningar++;
+        const t = p.task, har = (t?.items?.flinta ?? 0) > 0, tand = t?.act === 'tanda' ? (t.items?.torrgras ?? 0) + (t.items?.grenar ?? 0) : 0;
+        if (tand > varTand) hamtningar++; // mer tändmaterial i händerna, också när lagret ligger inom räckhåll och hen inte behöver gå dit
         if (hamtningar >= 2) p.skill.hantverk = 1000; // försöken misslyckas till en början (tandBas)
         if (varFlinta && !har && !s.fire.lit) barForTidigt++;
-        varHamta = ham; varFlinta = har; lit ||= s.fire.lit; if (lit) efter++;
+        varTand = tand; varFlinta = har; lit ||= s.fire.lit; if (lit) efter++;
     }
     return [
       [`tändmaterialet hämtades mer än en gång (${hamtningar})`, hamtningar >= 2],

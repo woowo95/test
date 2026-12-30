@@ -83,10 +83,11 @@ SCENARIER.handlarbyte = {
     // de tre första famnarna, och veden utöver dem är överflöd (steg 16.3.459), så veden måste vara billig för att räcka till ett skinn
     const rad = SIM.klanById(s, SIM.hp(s, h).gast!.klan)!;
     SIM.sattKlanPris(s, rad, { [k]: 1, ved: 1 - SIM.RADPRIS.vanligt }); SIM.larPris(s, a, rad.rad!, 'ved', 1);
-    const fore = SIM.ownsAmount(s, a, k), silver0 = SIM.ownsAmount(s, a, 'silver'), rep0 = SIM.ownsAmount(s, a, 'ved');
+    const vedAv = () => SIM.stacksOf(s).reduce((n, q) => n + (q.k === 'ved' ? q.ag?.[a.id] ?? 0 : 0), 0); // också den ved som läggs bredvid lagret när det är fullt
+    const fore = SIM.ownsAmount(s, a, k), silver0 = SIM.ownsAmount(s, a, 'silver'), rep0 = vedAv();
     const va = SIM.handlaVal(s, a);
     const st = va ? helAffar(s, a).steg : [];
-    const salt = fore - SIM.ownsAmount(s, a, k), kruk = SIM.ownsAmount(s, a, 'ved') - rep0, silver = SIM.ownsAmount(s, a, 'silver') - silver0;
+    const salt = fore - SIM.ownsAmount(s, a, k), kruk = vedAv() - rep0, silver = SIM.ownsAmount(s, a, 'silver') - silver0;
     return [
       [`den som har skinn över går till handlaren utan silver (${va?.why ?? 'går inte'})`, !!va],
       [`handlaren köper (${salt} skinn) och betalar med ved (${kruk}), inte med silver (${silver}) (${st.join(' → ')})`, salt >= 1 && kruk >= 1 && silver === 0 && h.varor.some(w => w.k === k) && (s.stat?.saltOver ?? 0) >= 1],

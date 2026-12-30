@@ -3,7 +3,7 @@ import * as SIM from '../../sim';
 import { START } from '../kor';
 import { carryTxt } from '../../ui/hjalp';
 import { setByn } from '../../ui/lage';
-import { SCENARIER, utanWebblasare, byggare, klockan, kor, medHus, setMat, tandEld, nyInvanare, rikBy, styreTimme, tandOchFlinta, tomtForrad, treVuxna, vidForradet } from './hjalp';
+import { SCENARIER, utanWebblasare, byggare, klockan, kor, medGolv, medHus, setMat, tandEld, nyInvanare, rikBy, styreTimme, tandOchFlinta, tomtForrad, treVuxna, vidForradet } from './hjalp';
 import { paborjadVager } from './fas15-27';
 
 SCENARIER.domsjalv = {
@@ -148,7 +148,7 @@ SCENARIER.byggblir = {
   // station väger mer i projektvalet, steg 15.1.218, men scenariot ställer själv tillbaka den som byggde)
   env: { BALANS: 'sport.vikt=0' },
   kor: () => {
-    const s = SIM.createState(1, START); klockan(s, 8); medHus(s); tandEld(s); byggare(s, 16);
+    const s = SIM.createState(1, START); klockan(s, 8); medHus(s); medGolv(s, 'flatarbank'); tandEld(s); byggare(s, 16);
     const v = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     for (const q of v) (q.tek ??= {}).flatarbank = 1;
     const p = v[0], sp0 = SIM.stationSpot(s, 'flatarbank', p)!;
@@ -156,7 +156,7 @@ SCENARIER.byggblir = {
     Object.assign(p, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
     p.task = { act: 'station', tool: 'flatarbank', phase: 'go', tx: sp0.x, ty: sp0.y, until: s.now + 2 * SIM.HOUR, carry: 0, dark: false, why: 'Byn saknar slöjdbänk' } as SIM.Task;
     const bank = () => SIM.stationerOf(s).find(q => q.k === 'flatarbank');
-    let plats = '', flyttad = false, avbruten = false;
+    let plats = '', flyttad = false, avbruten = false, kan = false;
     const bort = new Set<SIM.Task>(); // de som går för att bära något från bygget in i förrådet medan bygget väntar på det
     const vid = (b: SIM.Station, x: number, y: number) => Math.hypot(x - SIM.vidStation(b).x, y - SIM.vidStation(b).y) <= SIM.LAGER.rackvidd + 0.5;
     const varje = () => {
@@ -166,14 +166,14 @@ SCENARIER.byggblir = {
       if (!SIM.isKlar(b)) for (const q of SIM.living(s)) if (q.task?.act === 'bara' && q.task.phase === 'go' && vid(b, q.task.tx, q.task.ty)) bort.add(q.task);
       // när det första virket ligger vid bygget avbryts den som bygger en stund
       if (!avbruten && !SIM.isKlar(b) && (s.stackar ?? []).some(g => g.k === 'virke' && vid(b, g.x + 0.5, g.y + 0.5)) && p.task?.act === 'station' && p.task.phase === 'go') {
-        avbruten = true; SIM.avbryt(s, p);
+        avbruten = true; SIM.avbryt(s, p); kan = SIM.kanBygga(s, p, 'flatarbank'); // frågas direkt: medan hen vilar kan någon annan ta över bänken och göra den klar
         p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, dark: false, why: 'Vilar' } as SIM.Task;
       }
     };
     for (let i = 0; i < 360 && !avbruten; i++) { SIM.step(s, 5); varje(); } // vändorna i korta steg, så att avbrottet kommer mellan två av dem
     kor(s, 1, varje); // medan hen vilar ligger virket kvar vid bygget
     // sedan tar hen upp bygget igen, som valet gör när någon väljer den påbörjade stationen (kanBygga räknar det som ligger vid bygget)
-    const sp = SIM.stationSpot(s, 'flatarbank', p), kan = SIM.kanBygga(s, p, 'flatarbank');
+    const sp = SIM.stationSpot(s, 'flatarbank', p);
     if (sp && kan && !SIM.isKlar(bank()!)) { Object.assign(p, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 }); p.task = { act: 'station', tool: 'flatarbank', phase: 'go', tx: sp.x, ty: sp.y, until: s.now + 2 * SIM.HOUR, carry: 0, dark: false, why: 'Bygger vidare på slöjdbänken' } as SIM.Task; }
     kor(s, 3, varje);
     const b = bank();
