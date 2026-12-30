@@ -441,3 +441,61 @@ SCENARIER.slaktredskap = {
     ];
   },
 };
+
+// steg 16.3.640: valen i samma by och samma stund när maten är knapp och samlandet ger lite, med tre knivar och så många spjut som byn vill ha.
+// vilt = djuren som väntar, turer = hur det gått för jägarna nyss: varje sann tur gav byte och varje falsk slutade tomhänt, en timme var, och
+// sedan = timmarna sedan den sista. Var och en av de vuxna väljer 40 gånger. annat = de andra arbetena som ger mat
+function enTur(s: State, p: SIM.Person, gav: boolean, tim = 1) { // en tur som den räknas i spelet: starten, bytet i förrådet (eller inget) och slutet
+  const kvar = p.task, t = { act: 'jakt', phase: 'back', tx: p.x, ty: p.y, until: s.now + 9 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+  p.task = undefined; SIM.turTid(s, p); p.task = t; SIM.turTid(s, p); s.now += tim * SIM.HOUR;
+  if (gav) SIM.matHem(s, t, { vilt: 1 });
+  p.task = undefined; SIM.turTid(s, p); p.task = kvar;
+}
+function jaktVal(o: { vilt?: number; turer?: boolean[]; sedan?: number }) {
+  const { s, p } = slaktby(o.vilt ?? 0), turer = o.turer ?? [];
+  tandEld(s); for (let i = 0; i < 3; i++) addTool(s, 'kniv', p);
+  for (const k of Object.keys(SIM.SAKER)) if (SIM.isFood(k) && k !== 'vilt') setAmount(s, k, 0);
+  for (const q of living(s)) q.hunger = 0.7;
+  setAmount(s, 'torrkott', 6); s.matTimmar = { ...s.matTimmar, samla: { n: 200, h: 100 } }; timmen(s);
+  const nu = s.now; s.now -= (turer.length + (o.sedan ?? 0)) * SIM.HOUR; for (const gav of turer) enTur(s, p, gav); s.now = nu; // alla väljer i samma stund
+  const ut = { jakt: 0, slakt: 0, annat: 0, val: 0, utsikt: SIM.turUtsikt(s, 'jakt') };
+  for (let i = 0; i < 40; i++) for (const q of vuxna(s)) {
+    for (const r of living(s)) r.task = undefined;
+    SIM.chooseTask(s, q); const t = q.task as SIM.Task | undefined; ut.val++;
+    if (t?.act === 'jakt') ut.jakt++; else if (t?.act === 'slakta') ut.slakt++; else if (t && SIM.ACTS[t.act].behov === 'mat') ut.annat++;
+    SIM.tidyTools(s);
+  }
+  return ut;
+}
+// de fattiga byarna (fattigBy, slumpföljderna 0 till 23) före steget (9aa63b5b): minuterna av jakt per by på sex timmar och dygnen maten räcker, med
+// spridningen i maten mellan följderna som i fulltlagermat. När steget skrevs jagade de plan minuter
+const JAKT_FORE = { jakt: 590, mat: 5.19, spridning: 1.09, plan: 1110 };
+SCENARIER.jaktvarde = {
+  lang: true,
+  text: 'Steg 16.3.640: värdet av en jakttur räknar med hur ofta jakten nyligen gett ett byte, och med de fällda djuren som redan väntar på att styckas (Förråden, i fliken Bygga, odla och äta). Kommer jägarna hem tomhänta jagar färre och fler skaffar annan mat, och ger jakten byte igen stiger värdet. Med tre knivar och minst 22 djur som väntar väljs styckningen före jakten. Fattiga byar jagar mindre än före steget och har lika mycket mat, och där jakten lyckas jagar byn som förut',
+  env: { BALANS: 'bjornmote.hotNara=-1000' }, // utan björnen, som i fulltlagermat
+  async kor() {
+    const { korJson, pool } = await import('../pool');
+    const x: { jakt: number; mat: number; slaktat: number }[] = [];
+    await pool(Array.from({ length: 24 }, (_, n) => async () => { x[n] = await korJson('fattigby.ts', [String(n)], `den fattiga byn (slumpföljd ${n})`); }), 4);
+    const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), jakt = sum(x.map(q => q.jakt)) / x.length, mat = sum(x.map(q => q.mat)) / x.length, minst = JAKT_FORE.mat - 2 * JAKT_FORE.spridning / Math.sqrt(x.length);
+    const T = [true, true, true, true], F = T.map(() => false), text = (q: ReturnType<typeof jaktVal>) => `${q.jakt} jagar, ${q.slakt} slaktar och ${q.annat} skaffar annan mat av ${q.val} val (värdet gånger ${q.utsikt.toFixed(2)})`;
+    const ny = jaktVal({}), gav = jaktVal({ turer: T }), tom = jaktVal({ turer: F }), igen = jaktVal({ turer: [...F, ...T] });
+    const steg = [0, 1, 2, 4, 8].map(n => jaktVal({ turer: F.concat(F).slice(0, n) }).utsikt), sedan = [0, 6, 24].map(h => jaktVal({ turer: F, sedan: h }).utsikt);
+    const vantar = [0, 5, 10, 22, 40, 80].map(vilt => ({ vilt, ...jaktVal({ vilt }) })), manga = vantar.filter(q => q.vilt >= 22);
+    const { s, p } = slaktby(0), kort = SIM.turUtsikt(s, 'jakt'); enTur(s, p, false, 1 / 60); const avbruten = SIM.turUtsikt(s, 'jakt');
+    const sjunker = (l: number[]) => l.every((v, i) => !i || v < l[i - 1]!);
+    return [
+      [`i samma stund: efter fyra tomhänta turer ${text(tom)}; efter fyra med byte ${text(gav)}`, tom.jakt < gav.jakt * 0.8 && tom.annat > gav.annat && tom.jakt > 0],
+      [`ju fler turer utan byte desto lägre värde, men aldrig noll: ${steg.map(v => v.toFixed(2)).join(', ')} efter 0, 1, 2, 4 och 8 timmar`, sjunker(steg) && steg.at(-1)! > 0],
+      [`ger jakten byte igen stiger värdet från ${tom.utsikt.toFixed(2)} till ${igen.utsikt.toFixed(2)}, och ${igen.jakt} jagar`, igen.utsikt > tom.utsikt && igen.jakt > tom.jakt],
+      [`det byn sett bleknar, så att den prövar igen: ${sedan.map(v => v.toFixed(2)).join(', ')} 0, 6 och 24 timmar efter de tomhänta turerna`, sjunker([...sedan].reverse()) && sedan[2]! > 0.9],
+      [`en tur som avbryts efter en minut säger nästan inget (${kort.toFixed(3)} mot ${avbruten.toFixed(3)})`, avbruten < kort && avbruten > kort - 0.02],
+      [`en by där jakten lyckas jagar som en där värdet inte ändras: ${gav.jakt} och ${ny.jakt} av ${ny.val} val, värdet gånger ${gav.utsikt} och ${ny.utsikt}`, gav.utsikt === 1 && ny.utsikt === 1 && gav.jakt === ny.jakt && gav.jakt > 30],
+      [`ju fler djur som väntar på att styckas desto mindre är ett till värt, men aldrig noll: ${vantar.map(q => `${q.utsikt.toFixed(2)} med ${q.vilt}`).join(', ')}`, sjunker(vantar.map(q => q.utsikt)) && vantar.at(-1)!.utsikt > 0],
+      [`med tre knivar och minst 22 djur väljs styckningen före jakten: ${manga.map(q => `med ${q.vilt} djur ${text(q)}`).join('; ')}`, manga.every(q => q.slakt > q.jakt)],
+      [`fattiga byar jagar ${jakt.toFixed(0)} minuter på sex timmar i snitt över 24 följder (före steget ${JAKT_FORE.jakt}, och ${JAKT_FORE.plan} när det skrevs): ${x.map(q => q.jakt.toFixed(0)).join(', ')}`, jakt < JAKT_FORE.jakt && jakt < JAKT_FORE.plan],
+      [`och maten räcker ${mat.toFixed(2)} dygn i snitt (före steget ${JAKT_FORE.mat}, minst ${minst.toFixed(2)} med slumpen): ${x.map(q => q.mat.toFixed(1)).join(', ')}`, mat >= minst],
+    ];
+  },
+};

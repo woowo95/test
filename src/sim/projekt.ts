@@ -37,7 +37,7 @@ import { varnaVikt, vana } from './seder';
 import { SKOG, harHinder, hinderAttTa, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
-import { redskapGer } from './mattimme';
+import { redskapGer, turUtsikt } from './mattimme';
 import { tileOf } from './mark';
 import { Recept, arbetsKrok, bynsDel, getable, saknatAv } from './behov';
 import { BUDGET, budgetAndel, budgetNu } from './budget';
@@ -966,7 +966,7 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, 
       continue;
     }
     const m = egen ? undefined : fattas(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
-    const va = v * (a?.u ? varnaVikt(s, p, a.u.act) : 1);
+    const va = v * (a?.u ? varnaVikt(s, p, a.u.act) : a?.sak ? turUtsikt(s, hamtas(a.sak)!.act) : 1); // skinnet och benet ur jakten väger hur jakten gått, som maten (turUtsikt, steg 16.3.640)
     if (!a || best && va <= best.varde) continue;
     const act = a.u?.act ?? hamtas(a.sak!)?.act;
     if (!plats || act && plats(act, a.u?.spot)) best = { k, varde: va, ...a, ...mest };
@@ -978,10 +978,12 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, 
   const ag = agareFor(p), del = egenDel(s, p);
   if (!egen && del > 0) for (const k of foretagVaror(s, ag)) {
     if (isFood(k) || SAKER[k]?.bransle || PROJEKT_LIST.some(j => projektGer(j).includes(k))) continue;
-    const v = foretagBrist(s, ag, [k]) * del;
-    if (best && v <= best.varde) continue;
+    const full = foretagBrist(s, ag, [k]) * del;
+    if (best && full <= best.varde) continue;
     const a = letas(k) ? { sak: k } : arv(s, p, k, f);
     if (!a) continue;
+    const v = full * (a.sak && hamtas(a.sak) ? turUtsikt(s, hamtas(a.sak)!.act) : 1);
+    if (best && v <= best.varde) continue;
     const act = ('u' in a ? a.u?.act : undefined) ?? hamtas(a.sak ?? k)?.act;
     if (!plats || act && plats(act, 'u' in a ? a.u?.spot : undefined)) best = { k, varde: v, ...a, salj: true };
   }

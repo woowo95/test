@@ -42,7 +42,7 @@ import { RELT, bredvidVikt, fritidKrok } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
-import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer } from './mattimme';
+import { matAv, matFangst, matKvot, matTur, perTimme, redskapGer, turUtsikt } from './mattimme';
 import { DELA, MAT, direktAtgang, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, kanStjalaMat, takeMaterial, vatskaMaterial, farHjalpaUr } from './behov';
 import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
@@ -2020,7 +2020,8 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // matens rader vägs efter vad en timme ger med gången (steg 15.1.212, mattimme.ts): det byn burit hem per timme i arbetet med
     // redskapet hen tar, mot samlandet med händerna; andra arbeten efter redskapets ger
     const rt = d.behov === 'mat' && d.resurs ? redskapFor(s, p, w, fara) : undefined;
-    const yieldR = !d.resurs ? 1 : clamp(har ?? tror[w]!, ingenMat ? VAL.prospektMin : 0, VAL.prospektMax) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara));
+    // och kan man komma hem tomhänt väger det hur ofta turerna nyss gett byte och hur många djur som redan väntar (turUtsikt, steg 16.3.640)
+    const yieldR = !d.resurs ? 1 : clamp(har ?? tror[w]!, ingenMat ? VAL.prospektMin : 0, VAL.prospektMax) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara)) * turUtsikt(s, w);
     const yieldF = tinder ? 1 : yieldR;
     // maten som har det p eller någon p pratat med saknar är mer värd att hämta, efter hur stor bristen är (onskan, steg 2.6.2, 16.3.403)
     // och efter all mat arbetet ger med redskapet hen tar (matFangst i mattimme.ts)

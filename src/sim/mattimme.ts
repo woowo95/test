@@ -7,10 +7,10 @@
 // att den som saknar något i kroppen väger arbetet efter all mat det ger (matFangst, onskan i naring.ts, steg 16.3.403)
 import { type Act, HOUR, MIN, SEC, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
-import { byId, living, paKartan } from './folk';
+import { byId, living, paKartan, vuxnaOf } from './folk';
 import { ACTS } from './handlingar';
 import { SAKER, isFood } from './saker';
-import { DJUR, type Djurart } from './redskap';
+import { DJUR, DJURARTER, type Djurart, djurKvar } from './redskap';
 import { FANGST } from './fynd';
 
 export const MATTIMME = balans('mattimme', {
@@ -20,6 +20,13 @@ export const MATTIMME = balans('mattimme', {
   tim: 6, // startvärdet väger som så här många timmars arbete
   glomd: 0.01, // färre portioner än så av ett matslag i medlet är glömt
   minns: 100, // det byn sett bleknar: hälften är kvar efter så här många arbetstimmar i arbetet (räknat över hela byn)
+});
+// bytet är osäkert (tomhant i ACTS): hur mycket turens värde ändras av hur det nyss gått och av djuren som redan väntar (turUtsikt)
+export const UTSIKT = balans('utsikt', {
+  traff: 0.5, // så stor del av tiden i turerna leder till ett byte i en trakt där det går bra: då är värdet helt
+  tim: 3, // det värdet utgår från innan byn sett något, i timmar ute (traff av dem med byte)
+  halv: 6, // efter så här många timmar väger det som hänt hälften, så att en by som slutat jaga prövar igen
+  vantar: 1, // väntar så här många djur per vuxen på att styckas är ett till värt hälften
 });
 // arbetet är en tur efter mat: ett arbete med matens behov och en plats, som inte letar sten, tändmaterial, frön eller material
 export const matTur = (tk: Task) => ACTS[tk.act]?.behov === 'mat' && !!ACTS[tk.act]?.resurs && !tk.sok && !tk.tandmat && !tk.fron && !tk.hamtar;
@@ -37,6 +44,7 @@ export const portioner = (k: string) => summa(matAv(k));
 const lagg = (till: Record<string, number>, av: Record<string, number>, ganger: number) => { for (const k in av) till[k] = (till[k] ?? 0) + av[k] * ganger; };
 // bördan t lämnas i förrådet (storeLoad i lager.ts): portionerna läggs till det arbetet burit hem sedan förra timmen
 export function matHem(s: State, t: Task, all: Record<string, number>) {
+  if (ACTS[t.act]?.tomhant) turGav(s, t, Object.keys(all).some(k => all[k] > 0 && summa(matAv(k)) > 0));
   if (!matTur(t)) return;
   const av: Record<string, number> = {}; for (const k in all) if (all[k] > 0) lagg(av, matAv(k), all[k]);
   if (summa(av) > 0) lagg((s.matHem ??= {})[nyckel(t.act, t.tool)] ??= {}, av, 1);
@@ -55,20 +63,50 @@ function laggTid(s: State, o: Tur) {
   const d = s.now - o.fran, h = (d > -MIN ? d : 0) / HOUR, till = s.turTid ??= { redskap: {}, arbete: {} };
   till.arbete[o.act] = (till.arbete[o.act] ?? 0) + h;
   if (o.mat !== undefined) till.redskap[o.mat] = (till.redskap[o.mat] ?? 0) + h;
+  if (ACTS[o.act].tomhant) o.tim = (o.tim ?? 0) + h; // hela tiden sedan starten eller sedan förra bytet (turGav)
   o.fran = s.now;
 }
+// ---------- hur ofta turen ger ett byte (steg 16.3.640) ----------
+// För arbetena där man kan komma hem tomhänt (tomhant i ACTS) minns byn hur stor del av tiden ute som nyligen ledde till ett byte.
+// En tur räknas när bytet lämnas hemma (matHem) eller när den slutar utan, vad den än var till för (maten eller skinnet), och
+// väger så många timmar den tog: ett avbrutet försök säger nästan inget. Det byn sett bleknar med klockan
+const blekna = (s: State, t: number) => Math.pow(0.5, Math.max(0, s.now - t) / HOUR / UTSIKT.halv);
+function raknaTur(s: State, o: Tur, gav: boolean) {
+  const h = o.tim ?? 0; delete o.tim;
+  if (!(h > 0)) return;
+  const m = (s.turUtfall ??= {})[o.act] ??= { byte: 0, h: 0, t: s.now }, kvar = blekna(s, m.t);
+  m.byte = m.byte * kvar + (gav ? h : 0); m.h = m.h * kvar + h; m.t = s.now;
+}
+// bördan lämnas hemma: turen dit räknas, och nästa börjar här
+function turGav(s: State, t: Task, gav: boolean) {
+  const p = gav ? living(s).find(q => q.task === t) : undefined, o = p && s.turer?.[p.id];
+  if (o && o.act === t.act) { laggTid(s, o); raknaTur(s, o, true); }
+}
+// hur stor del av tiden ute som nyligen gett ett byte, med startvärdet
+export function turTraff(s: State, act: Act) {
+  const m = s.turUtfall?.[act], kvar = m ? blekna(s, m.t) : 0;
+  return ((m?.byte ?? 0) * kvar + UTSIKT.traff * UTSIKT.tim) / ((m?.h ?? 0) * kvar + UTSIKT.tim);
+}
+// djuren som ligger och väntar på samma arbete som det turen ger (styckningen), per vuxen
+export function vantarPerVuxen(s: State, act: Act) {
+  const arb = DJURARTER.find(d => d.sak === ACTS[act].ger)?.act;
+  return arb ? DJURARTER.reduce((n, d) => n + (d.act === arb ? djurKvar(s, d) : 0), 0) / Math.max(1, vuxnaOf(s).length) : 0;
+}
+// faktorn i värdet av en tur till (bestWork i val.ts och projekten som hämtar sitt material så): 1 när turerna brukar ge byte och inget
+// väntar, mindre ju oftare de slutat tomhänt och ju fler djur som redan ligger. Aldrig noll: det är ett sämre värde, inget förbud
+export const turUtsikt = (s: State, act: Act) => ACTS[act]?.tomhant ? Math.min(1, turTraff(s, act) / UTSIKT.traff) / (1 + vantarPerVuxen(s, act) / UTSIKT.vantar) : 1;
 // vad p gör nu mot turen byn minns: en tur som slutat räknas, och en som börjat får sin starttid
 export function turTid(s: State, p: Person) {
   const o = s.turer?.[p.id], t = p.task && arTur(p.task) && paKartan(p) ? p.task : undefined;
   if (!o && !t) return;
   const mat = t && matTur(t) ? nyckel(t.act, t.tool) : undefined;
   if (o && t && o.act === t.act && o.mat === mat) return;
-  if (o) { laggTid(s, o); delete s.turer![p.id]; }
+  if (o) { laggTid(s, o); raknaTur(s, o, false); delete s.turer![p.id]; }
   if (t) (s.turer ??= {})[p.id] = { act: t.act, fran: s.now, ...(mat !== undefined ? { mat } : {}) };
 }
 // i slutet av slaget: turerna som slutade i det, också för den som dog eller lämnade byn
 export function turernaSlut(s: State) {
-  for (const id in s.turer) { const p = byId(s, +id); if (p) turTid(s, p); else { laggTid(s, s.turer[id as unknown as number]); delete s.turer[id as unknown as number]; } }
+  for (const id in s.turer) { const p = byId(s, +id); if (p) turTid(s, p); else { laggTid(s, s.turer[id as unknown as number]); raknaTur(s, s.turer[id as unknown as number], false); delete s.turer[id as unknown as number]; } }
 }
 // timmarna i turerna sedan raden frågade sist, med dem som pågår: per = redskap (turerna efter mat, per arbete och redskap) eller
 // arbete (alla turer, per arbete). En
