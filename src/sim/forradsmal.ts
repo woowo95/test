@@ -202,7 +202,7 @@ export const saljKrok = {
 };
 export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
 // det ägaren har av slaget k: högarna, tingen och det som är på väg (PA_VAG i tjanst.ts, steg 16.3.240)
-const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag && tingNas(s, t) ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
+export const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag && tingNas(s, t) ? 1 : 0), 0) + (paVagAt(s, ag)[k] ?? 0);
 // Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
 // TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag.
 // Redskapet varan inte går att göra utan (kravs på handlingen i ACTS, verktyg i TILLVERKA) behövs också när varken ägaren eller byn
@@ -228,6 +228,17 @@ function gorsAvAntal(s: State, ag: number, g: string, n: number, k: string, vag:
   const w = r.verktyg; // redskapet räcker till alla
   if (w && (w === k || gorsAv(w).has(k)) && !finnsLedigtAt(s, ag, w)) b += w === k ? 1 : gorsAvAntal(s, ag, w, 1 - agarensAv(s, ag, w), k, [...vag, g]);
   return b;
+}
+// det som väntar på k hos ägaren (steg 16.3.646): varan själv och varorna som görs av k, hur många var och en behöver, hur stor del av varans
+// mål som fattas och det som lämnas kvar till elden
+export function foretagKo(s: State, ag: number, k: string) {
+  const ut: { k: string; n: number; v: number; spar?: number }[] = [];
+  for (const g in saljKrok.salt(s, ag)) {
+    const mal = foretagMal(s, ag, g), fattas = mal - agarensAv(s, ag, g);
+    const n = fattas <= 0 ? 0 : g === k ? mal : gorsAv(g).has(k) ? gorsAvAntal(s, ag, g, fattas, k) : 0;
+    if (n > 0) ut.push({ k: g, n, v: Math.min(1, fattas / mal), spar: g === k ? 0 : eldReserv(s, k) });
+  }
+  return ut;
 }
 // så mycket ägaren vill ha av k: målet för varan, och materialet till de varor som fattas (med eldens del, som receptet lämnar kvar)
 function foretagBehov(s: State, ag: number, k: string) {

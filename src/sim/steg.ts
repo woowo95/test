@@ -71,7 +71,7 @@ import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flin
 import { genomIsenVid, halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { garTill } from './nabar';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, hemMedStenen, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -1579,6 +1579,7 @@ export const RUNDA = balans('runda', {
   morkTim: 2, // de sista så här många timmarna före mörkret drar det hemåt, mest när det är mörkt
   mork: 0.06,
   kyla: 0.05, // hemåt i kylan, och mer för den som fryser
+  vantar: 0.1, // hemåt för den som letar: gånger hur mycket mer det väger som väntar hemma på stenarna hen bär än det nästa sten räcker till (0–1, hemMedStenen, steg 16.3.646)
   svag: 0.5, // barn, gamla och skadade (hälsan under svagHalsa) dras så här mycket ut
   svagHalsa: 0.7,
   vargR: 12, // vargar och rövare så här nära en ruta skrämmer: vargRadsla vid dem, mindre längre bort och för den modige
@@ -1718,6 +1719,7 @@ function drag(s: State, p: Person, tk: Task) {
   // stenarna, och inte hemma (tandSaknar i eld.ts, steg 16.3.565). För alla andra, också den som letar sten till ett bygge, drar den hem
   const letar = tk.sok ? letarNu(s, tk) : undefined;
   if (!letar || !tandSaknar(s, letar)) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
+  if (letar) ut -= RUNDA.vantar * hemMedStenen(s, tk, letar);
   const mod = clamp(MINNE.radslaMax - stat(p, 'mod', now) / 20, MINNE.radslaMin, MINNE.radslaMax);
   const hot = [...(s.vargar ?? []), ...rovarFlockar(s)]; // alla rövarflockar (steg 8.7.18)
   const fara = (x: number, y: number) => {

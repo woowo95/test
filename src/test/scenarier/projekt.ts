@@ -389,16 +389,75 @@ function slaktVal(o: { kniv?: boolean; flinta?: number; eld?: boolean; ved?: num
   }
   return ut;
 }
+// steg 16.3.646: en vuxen letar flinta vid stenarna i slaktby och alla andra vilar. djur = fällda vilt i förrådet, flinta = så många hen redan bär,
+// och vem = vilken av de vuxna
+function flinttur(o: { djur: number; flinta?: number; vem?: number }) {
+  const { s } = slaktby(o.djur), p = vuxna(s)[(o.vem ?? 0) % vuxna(s).length]!; tandEld(s, 6);
+  setAmount(s, 'flinta', 0);
+  const fler = SIM.flintSpot(s, p)!;
+  for (const q of living(s)) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 9 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+  p.x = fler.x; p.y = fler.y;
+  const t = p.task = { act: 'samla', phase: 'do', sok: 'flinta', tx: fler.x, ty: fler.y, until: s.now + 2 * SIM.HOUR, dark: false, carry: 0, why: '', ...(o.flinta ? { items: { flinta: o.flinta } } : {}) } as SIM.Task;
+  timmen(s);
+  return { s, p, t };
+}
+SCENARIER.flintahem = {
+  lang: true,
+  text: 'Steg 16.3.646: en sten till på en letartur är värd det som ännu fattas till det som väntar på den (Förråden, i fliken Människan). Bär den som letar redan flintan till kniven, och ligger djuren hemma och väntar på den, drar det hem, och hen vänder tidigare än i samma by utan djur. Bär hen ingen drar djuren inte alls. Den som väljer vad hen ska göra går inte ut efter flintan till kniven när någon redan bär hem den, och den som arbetar åt ett företag vänder för varorna ägaren väntar på efter samma regel. (Att ingen i de fattiga byarna bär långt mer än det som fattas, och att kniven inte saknas oftare, prövas i slaktredskap)',
+  kor: () => {
+    const f3 = (x: readonly number[]) => x.map(v => v.toFixed(3)).join(', '), snitt = (x: readonly number[]) => x.reduce((a, b) => a + b, 0) / x.length;
+    // draget för varje vuxen med 0, 1 och 3 flintor: djuren gör skillnaden, och bara för den som bär det kniven behöver
+    const drag = (djur: number, flinta: number) => [0, 1, 2, 3].map(vem => { const { s, p, t } = flinttur({ djur, flinta, vem }); return { ut: SIM.rundDrag(s, p, t).ut, hem: SIM.hemMedStenen(s, t, 'flinta') }; });
+    const [d0, d1, d3] = [0, 1, 3].map(n => drag(40, n)) as [ReturnType<typeof drag>, ReturnType<typeof drag>, ReturnType<typeof drag>], [u0, u1] = [0, 1].map(n => drag(0, n)) as [ReturnType<typeof drag>, ReturnType<typeof drag>];
+    // turen som den blir: hur många minuter hen letar vidare efter den första flintan, och hur många hen vänder hem med
+    const tur = (djur: number, n: number) => {
+      const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n + 1, 0x2545f491)) | 0;
+      try {
+        const { s, p, t } = flinttur({ djur, vem: n }), t0 = s.now; let forst: number | undefined, max = 0;
+        while (p.task === t && t.phase === 'do' && s.now - t0 < 2 * SIM.HOUR) {
+          Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9, warm: 0.9, social: 0.9 });
+          SIM.step(s, SIM.nastaSteg(s)); max = Math.max(max, t.items?.flinta ?? 0); if (max) forst ??= s.now;
+        }
+        return { vidare: forst === undefined ? undefined : (s.now - forst) / SIM.MIN, max };
+      } finally { SIM.slumpSkift.n = n0; }
+    };
+    const N = Array.from({ length: 24 }, (_, i) => i), turer = (djur: number) => N.map(n => tur(djur, n)).filter(q => q.vidare !== undefined);
+    const med = turer(40), utan = turer(0), vid = (x: typeof med) => snitt(x.map(q => q.vidare!));
+    // valet: en annan bär redan hem flintan till kniven. bar = så många hen bär
+    const valt = (bar: number) => {
+      const { s } = slaktby(40), [q, ...andra] = vuxna(s) as [SIM.Person, ...SIM.Person[]]; tandEld(s, 6); setAmount(s, 'flinta', 0); let n = 0, av = 0;
+      const hem = () => { for (const r of living(s)) r.task = undefined; if (bar) q.task = { act: 'samla', phase: 'back', sok: 'flinta', tx: q.x + 30, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '', items: { flinta: bar } } as SIM.Task; };
+      hem(); timmen(s);
+      for (let i = 0; i < 30; i++) for (const r of andra) { hem(); SIM.chooseTask(s, r); av++; const t = r.task as SIM.Task | undefined; if (t?.act === 'samla' && t.sok === 'flinta') n++; SIM.tidyTools(s); }
+      return { n, av };
+    };
+    const ingen = valt(0), bars = valt(3);
+    // den anställda: ägaren säljer knivar och har inga. Hen bär flintan till dem, eller ingen
+    const anst = (salt: number, flinta: number) => {
+      const { s } = slaktby(0), [p, ag] = vuxna(s) as [SIM.Person, SIM.Person], salt0 = SIM.saljKrok.salt;
+      SIM.saljKrok.salt = (x, a) => x === s && a === ag.id ? { kniv: salt } : salt0(x, a);
+      try { const t = { act: 'samla', phase: 'do', sok: 'flinta', at: ag.id, tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '', items: { flinta } } as SIM.Task; p.task = t; return SIM.hemMedStenen(s, t, 'flinta'); } finally { SIM.saljKrok.salt = salt0; }
+    };
+    const a = { utan: anst(6, 0), med: anst(6, 40), inget: anst(0, 40) };
+    return [
+      [`med fyrtio fällda djur hemma drar det hem för den som bär en flinta (${f3(d1.map(q => q.ut))}) eller tre (${f3(d3.map(q => q.ut))}), och mer än utan djur (${f3(u1.map(q => q.ut))} med en)`, d1.every((q, i) => q.ut < 0 && q.ut < u1[i]!.ut) && d3.every(q => q.ut < 0)],
+      [`bär hen ingen drar djuren inte hem (${f3(d0.map(q => q.ut))} med djur, ${f3(u0.map(q => q.ut))} utan)`, d0.every((q, i) => q.hem === 0 && Math.abs(q.ut - u0[i]!.ut) < 1e-9)],
+      [`efter den första flintan letar hen vidare i ${vid(med).toFixed(1)} minuter när djuren väntar och ${vid(utan).toFixed(1)} utan djur, och bär hem ${snitt(med.map(q => q.max)).toFixed(1)} mot ${snitt(utan.map(q => q.max)).toFixed(1)} (${med.length} och ${utan.length} turer som gav flinta)`, med.length >= 8 && utan.length >= 8 && vid(med) < vid(utan) && snitt(med.map(q => q.max)) < snitt(utan.map(q => q.max))],
+      [`ingen går ut efter flinta när en annan bär hem det som behövs (${bars.n} av ${bars.av} val), men när ingen gör det (${ingen.n} av ${ingen.av})`, bars.n === 0 && ingen.n > 0],
+      [`den anställda dras hem med flintan till knivarna ägaren har för få av (${a.med.toFixed(2)}), inte utan flinta (${a.utan.toFixed(2)}) och inte när ägaren inte väntar på något (${a.inget.toFixed(2)})`, a.med > 0 && a.utan === 0 && a.inget === 0],
+    ];
+  },
+};
 // 24 fattiga byar (fattigBy, slumpföljderna 0 till 23: i nio väntade djuren för sällan för att ge något att mäta) och det de jämförs med: 24 följder före steget (7aa4c17d). Där saknades kniven i 39 av de 67 timmarna med
-// minst tio fällda djur i förrådet (del), och efter steget i 3 av 48. Maten var 5,36 dygn. Var femte by jagar aldrig hem något, och där finns inget att slakta
-const FATTIG_N = Array.from({ length: 24 }, (_, i) => i), FATTIG_FORE = { del: 39 / 67, mat: 5.36 };
+// minst tio fällda djur i förrådet (del), och efter steget i 3 av 48. Maten var 5,36 dygn. Före steg 16.3.646 saknades den i 13 % av timmarna (del646), och de som letade gick kvar med upp till elva flintor medan djuren väntade på kniven. Var femte by jagar aldrig hem något, och där finns inget att slakta
+const FATTIG_N = Array.from({ length: 24 }, (_, i) => i), FATTIG_FORE = { del: 39 / 67, del646: 0.13, mat: 5.36 };
 SCENARIER.slaktredskap = {
   lang: true,
-  text: 'Steg 16.3.604: den som ska slakta och saknar kniv gör den först, som en del av arbetet (Arbetsordningen, i fliken Människan). I samma by i samma stund slaktar folk när det finns en kniv, och gör den med samma skäl när den saknas, med poängen sänkt efter tiden det tar. Den som är ensam och gjort kniven slaktar sedan med den, och inte alla gör var sin. Byns enda flinta går till kniven när djuren blir dåliga innan elden behöver tändas, och sparas till elden när den är släckt eller snart slut. I 24 fattiga byar saknas kniven i högst en tredjedel så stor del av timmarna då djur väntar som före steget, och maten blir inte mindre',
+  text: 'Steg 16.3.604: den som ska slakta och saknar kniv gör den först, som en del av arbetet (Arbetsordningen, i fliken Människan). I samma by i samma stund slaktar folk när det finns en kniv, och gör den med samma skäl när den saknas, med poängen sänkt efter tiden det tar. Den som är ensam och gjort kniven slaktar sedan med den, och inte alla gör var sin. Byns enda flinta går till kniven när djuren blir dåliga innan elden behöver tändas, och sparas till elden när den är släckt eller snart slut. I 24 fattiga byar saknas kniven i högst en tredjedel så stor del av timmarna då djur väntar som före steget, och maten blir inte mindre. Steg 16.3.646: den som letar flinta bär inte långt mer än det som fattas medan djuren väntar på en kniv, och kniven saknas inte oftare än förut',
   env: { BALANS: 'bjornmote.hotNara=-1000' }, // som fulltlagermat
   kor: async () => {
     const { korJson, pool } = await import('../pool');
-    const x: { djur: number[]; utan: number[]; knivar: number[]; slaktade: number; mat: number }[] = [];
+    const x: { djur: number[]; utan: number[]; knivar: number[]; slaktade: number; mat: number; flinta: number; mer: number; mest: number }[] = [];
     await pool(FATTIG_N.map((n, i) => async () => { x[i] = await korJson('fattigby.ts', [String(n)], `den fattiga byn (slumpföljd ${n})`); }), 4);
     const sum = (a: readonly number[]) => a.reduce((b, c) => b + c, 0), tim = x.map(q => q.utan.filter(v => v >= 10).length), djur = x.map(q => q.djur.filter((v, h) => v >= 10 || q.utan[h]! >= 10).length), vantat = x.filter((_q, i) => djur[i]! >= 2), mat = sum(x.map(q => q.mat)) / x.length, sprid = 1.09;
     const med = slaktVal({ kniv: true }), utan = slaktVal({}), inga = slaktVal({ vilt: 0 });
@@ -426,7 +485,8 @@ SCENARIER.slaktredskap = {
     };
     const l = [0, 1, 2, 3, 4].map(n => lev(n)), e = Array.from({ length: 10 }, (_, n) => lev(n, true)), andel = (q: { slakt: number; gor: number; val: number }) => `${q.slakt} slaktar och ${q.gor} gör en kniv av ${q.val} val`;
     return [
-      [`i de ${x.length} fattiga byarna låg minst tio fällda djur i förrådet i ${djur.join(', ')} timmar av sex, och kniven saknades i ${tim.join(', ')} av dem: ${(100 * sum(tim) / Math.max(1, sum(djur))).toFixed(0)} % (före steget ${(100 * FATTIG_FORE.del).toFixed(0)} %)`, sum(djur) >= 6 && sum(tim) / sum(djur) <= FATTIG_FORE.del / 3],
+      [`i de ${x.length} fattiga byarna låg minst tio fällda djur i förrådet i ${djur.join(', ')} timmar av sex, och kniven saknades i ${tim.join(', ')} av dem: ${(100 * sum(tim) / Math.max(1, sum(djur))).toFixed(0)} % (före steg 16.3.604 ${(100 * FATTIG_FORE.del).toFixed(0)} %, och före 16.3.646 ${(100 * FATTIG_FORE.del646).toFixed(0)} %)`, sum(djur) >= 6 && sum(tim) / sum(djur) <= FATTIG_FORE.del646],
+      [`medan minst tio djur väntade på en kniv bar någon hem flinta i ${sum(x.map(q => q.flinta)).toFixed(0)} minuter, högst ${Math.max(...x.map(q => q.mest))} åt gången, och i ${sum(x.map(q => q.mer)).toFixed(0)} av dem mer än dubbelt så många som fattades`, x.every(q => q.mer === 0)],
       [`de ${vantat.length} byarna där djuren låg i minst två timmar slaktade ${vantat.map(q => q.slaktade.toFixed(0)).join(', ')} djur och stycken, och byarna hade till slut ${x.map(q => q.knivar.at(-1)).join(', ')} knivar`, vantat.length >= 2 && vantat.every(q => q.slaktade > 0) && x.every(q => q.knivar.every(k => k <= 3))],
       [`maten den sista timmen: ${x.map(q => q.mat.toFixed(2)).join(', ')} dygn, i snitt ${mat.toFixed(2)} (före ${FATTIG_FORE.mat}, minst ${(FATTIG_FORE.mat - 2 * sprid / Math.sqrt(x.length)).toFixed(2)} med slumpen)`, mat >= FATTIG_FORE.mat - 2 * sprid / Math.sqrt(x.length)],
       [`i samma stund: med en kniv ${andel(med)}; utan kniv ${andel(utan)}; utan djur ${andel(inga)}`, med.slakt > 0 && med.gor === 0 && utan.slakt === 0 && utan.gor > 0 && inga.gor === 0],

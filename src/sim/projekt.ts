@@ -3,7 +3,7 @@ import { PAB, pabudGanger } from './styre';
 import { arVapen } from './lagervapen';
 import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
-import { eldForst, letas, narmasteEld, woodDays } from './eld';
+import { barsHem, eldForst, letas, narmasteEld, woodDays } from './eld';
 import { STATIONSELD, eldKan, eldLockar } from './stationseld';
 import { brandEllerPaVag, formasAvLera, krukaBrannBrist, krukaBrannUppgift, krukaBrannaVal } from './kruka';
 import { LERA, leraBrist, leraPlats, leraTur } from './lera';
@@ -616,10 +616,13 @@ koKrok.vid = (s, k) => vantarMin(s, STATIONER[k].gor);
 // Byggenas del (bud) räknas för sig (steg 13.8.12): det husen saknar hämtas av bygget när det byggs och är ingen buffert i förrådet
 // v: den största vikten bland projekten som saknar materialet (steg 16.3.314). av: projekten som saknar det, med projektets id, hur
 // många det behöver och projektets värde för byn (projektVarde), till förlusten i materialForlust (steg 16.3.452); byggena och försöken har ingen rad
-export interface ProjektSaknar { beh: number; n: number; b: number; bud?: number; v?: number; av?: { k: string; n: number; v: number }[] }
+// ko: allt som väntar på ett material som letas bland stenarna (letas i eld.ts, steg 16.3.646), projekten med sitt id, byggena och försöken:
+// hur många det behöver, hur mycket det väger (vikten gånger bristen; försökens brist och byggenas 1) och det receptet lämnar kvar till elden (spar)
+export interface ProjektSaknar { beh: number; n: number; b: number; bud?: number; v?: number; av?: { k: string; n: number; v: number }[]; ko?: LetaKo[] }
+export interface LetaKo { k?: string; n: number; v: number; spar?: number }
 export function projektSaknarRakna(s: State) {
   const m: Record<string, ProjektSaknar> = {}, karl: Record<string, number> = {};
-  const lagg = (k: string, n: number, b: number, bud = false, v = 0, pr?: { k: string; v: number }) => { if (k === 'silver' || n < 1 || !grundvarde(k)) return; const x = m[k] ??= { beh: 0, n: 0, b: 0 }; if (bud) x.bud = (x.bud ?? 0) + n; else x.beh += n; x.b = Math.max(x.b, b); if (v > (x.v ?? 0)) x.v = v; if (pr) (x.av ??= []).push({ k: pr.k, n, v: pr.v }); };
+  const lagg = (k: string, n: number, b: number, bud = false, v = 0, pr?: { k: string; v: number }, spar = 0) => { if (k === 'silver' || n < 1 || !grundvarde(k)) return; const x = m[k] ??= { beh: 0, n: 0, b: 0 }; if (bud) x.bud = (x.bud ?? 0) + n; else x.beh += n; x.b = Math.max(x.b, b); if (v > (x.v ?? 0)) x.v = v; if (pr) (x.av ??= []).push({ k: pr.k, n, v: pr.v }); if (letas(k)) (x.ko ??= []).push({ k: pr?.k, n, v: pr ? v * b : b, ...(spar > 0 ? { spar } : {}) }); };
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), f = { kyla: false, gras: 0 };
   for (const k of PROJEKT_LIST) {
     const d = PROJEKT[k], b = d.recept || d.vantar || d.kar ? d.brist(s) : 0;
@@ -627,11 +630,12 @@ export function projektSaknarRakna(s: State) {
     // receptet för den första vuxna som kan göra det nu, och det de påbörjade väntar på (steg 16.3.92): det största av de två för
     // varje material, eftersom receptet för en påbörjad är det den väntar på
     const av: Record<string, number> = {};
-    if (d.recept) for (const p of vuxna) { const r = d.recept(s, p, f); if (r) { Object.assign(av, r.av); break; } }
+    let spar: Recept['spar'] | undefined;
+    if (d.recept) for (const p of vuxna) { const r = d.recept(s, p, f); if (r) { Object.assign(av, r.av); spar = r.spar; break; } }
     for (const [q, n] of Object.entries(d.vantar?.(s) ?? {})) av[q] = Math.max(av[q] ?? 0, n);
     const v = viktNu(s, d); // materialet ärver projektets vikt, som det ärver bristen (steg 16.3.314)
     const pr = { k, v: vardeMed(s, d, b) };
-    for (const [q, n] of Object.entries(av)) lagg(q, Math.ceil(n - 1e-9), b, false, v, pr);
+    for (const [q, n] of Object.entries(av)) lagg(q, Math.ceil(n - 1e-9), b, false, v, pr, letas(q) ? spar?.(q) : 0);
     const kar = d.kar?.(s)?.k; // behållaren som fattas (steg 16.3.209)
     if (kar) { lagg(kar, 1, b, false, v, pr); karl[kar] = (karl[kar] ?? 0) + 1; }
   }
@@ -912,6 +916,9 @@ export function hamtas(m: string): { act: Act; leta?: true } | undefined {
 // I arbetet åt ett företag (tjanst.ts) räknas de andra som gör det åt samma ägare, och ägarens djur (steg 16.3.239)
 const liggerAv = (s: State, p: Person, ur: string) => { const at = arbetarAt(p); return at === undefined ? amountOf(s, ur) : ownsId(s, at, ur); };
 export const paVagAv = (s: State, p: Person, act: Act, ur: string, m: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.act === act && (arbetarAt(p) === undefined || q.task.at === arbetarAt(p)) ? 1 : 0), 0) + Math.floor(liggerAv(s, p, ur) * slaktPerSak(s, ur, m) + 1e-9);
+// det projektet k saknar och som någon måste ut efter: bärs stenen till det redan hem (barsHem i eld.ts) väntar projektet på den, som på
+// skinnet som är på väg (KALLA i arv, steg 16.3.646). Den som arbetar åt ett företag räknar med ägarens (letarNu)
+const fattasUte = (s: State, p: Person, k: string, f: ProjektFara) => { const m = fattas(s, p, k, f); return m && letas(m) && arbetarAt(p) === undefined && barsHem(s, m, k) ? undefined : m; };
 // det som saknas ärver nivån och värdet (steg 6.2.19): ett redskap eller material som självt är ett projekt (yxan, kniven,
 // virket, repet) görs, och saknas något till det i sin tur går man ett steg till; ett material som hämtas blir sak
 export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): { u?: Uppgift; sak?: string } | undefined {
@@ -920,7 +927,7 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
   if (PROJEKT[m]) {
     const u = projektNu(s, p, m, f);
     if (u) return { u };
-    const n = djup < 2 ? fattas(s, p, m, f) : undefined;
+    const n = djup < 2 ? fattasUte(s, p, m, f) : undefined;
     return n ? arv(s, p, n, f, djup + 1) : undefined;
   }
   const ka = KALLA[m];
@@ -965,7 +972,7 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, 
       if (!plats || spot) best = { k, varde: vf, u: spot ? { ...u, spot } : u, ...mest };
       continue;
     }
-    const m = egen ? undefined : fattas(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
+    const m = egen ? undefined : fattasUte(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
     const va = v * (a?.u ? varnaVikt(s, p, a.u.act) : a?.sak ? turUtsikt(s, hamtas(a.sak)!.act) : 1); // skinnet och benet ur jakten väger hur jakten gått, som maten (turUtsikt, steg 16.3.640)
     if (!a || best && va <= best.varde) continue;
     const act = a.u?.act ?? hamtas(a.sak!)?.act;

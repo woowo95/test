@@ -13,7 +13,7 @@ import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { avFamiljen, addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
-import { type Materialslag, type TandRoll, foretagSaknar, materialBuffert, tandBuffert, tandRad, tandRoll, tandSlag } from './forradsmal';
+import { type Materialslag, type TandRoll, agarensAv, foretagKo, foretagSaknar, materialBuffert, tandBuffert, tandRad, tandRoll, tandSlag } from './forradsmal';
 import { utanforKretsen, Behov, getable, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
@@ -46,6 +46,7 @@ import { balans } from './balans';
 import { vedPerEld, BRASA, brasaStenMal, stenOver } from './brasor';
 import { iVattnetNu } from './sjo';
 import { byggVantar } from './bygg';
+import type { LetaKo } from './projekt';
 
 // ---------- balanstal (regel 8) ----------
 // Elden: hur stark den är, vad var och en vill ha på den, hur den tänds och fylls på, och hur tändmaterial, stenar och flinta
@@ -300,9 +301,10 @@ export const needStones = (s: State) => letaFattas(s, 'sten') > 0;
 export const ringenSaknas = (s: State, f?: Fire) => (f ? !f.ring : eldarOf(s).some(e => !e.ring)) && harEllerPavag(s, 'sten') < ELD.ring;
 // det tändningen av elden f behöver av det man letar vid stenarna, i den ordning det behövs: ringens stenar, och flintan när
 // inget annat tänder. Glöder någon eld finns värmen där och elden tänds ur den; bara den som ska tända elden f behöver då dess ring
-export const TANDSOK: Record<LetaSak, { fattas: (s: State, f?: Fire) => boolean; namn: string }> = {
-  sten: { fattas: (s, f) => (!!f || !nagonGlod(s)) && ringenSaknas(s, f), namn: 'stenar till ringen' },
-  flinta: { fattas: s => !nagonGlod(s) && !igniterOf(s), namn: 'flinta' },
+// vill: så många byn behöver ha innan någon eld går att tända (steg 16.3.646), också när någon redan bär hem dem
+export const TANDSOK: Record<LetaSak, { fattas: (s: State, f?: Fire) => boolean; vill: (s: State) => number; namn: string }> = {
+  sten: { fattas: (s, f) => (!!f || !nagonGlod(s)) && ringenSaknas(s, f), vill: s => !nagonGlod(s) && eldarOf(s).some(e => !e.ring) ? ELD.ring : 0, namn: 'stenar till ringen' },
+  flinta: { fattas: s => !nagonGlod(s) && !igniterOf(s), vill: s => !nagonGlod(s) && !igniterOf(s) ? 1 : 0, namn: 'flinta' },
 };
 // saknar tändningen k, och fattas det enligt samma fråga som den som letar ställer framme (letarNu)? Bär någon hem det, eller tänder med
 // det nu, är det inget att leta efter (steg 16.3.565)
@@ -319,6 +321,35 @@ export function letaMest(s: State, byggVikt = 1): { k: LetaSak; brist: number } 
 // det den som letar letar efter nu: det hen gick ut efter så länge det fattas, annars det andra om det fattas
 // (i arbetet åt ett företag så länge varan, eller materialet till varorna, fattas ägaren, med det hen redan bär, steg 16.3.239)
 export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== undefined ? (t.sok && t.sok !== true && foretagSaknar(s, t.at, t.sok) > (t.items?.[t.sok] ?? 0) ? t.sok : undefined) : t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
+// det som väntar på k hemma, det viktigaste först (steg 16.3.646): elden som inte går att tända utan det (TANDSOK), och projekten, byggena och
+// försöken (ko i s.projektSaknar), eller varorna ägaren at har för lite av (foretagKo). Var och en får sitt när byn har så många
+// som den och de före behöver, med det som lämnas kvar till elden: till är det antalet
+interface Vantar { k?: string; v: number; till: number }
+function vantarPa(s: State, k: LetaSak, at?: number): Vantar[] {
+  const eld = at === undefined ? TANDSOK[k].vill(s) : 0;
+  let n = 0, kvar = eld;
+  const ko: LetaKo[] = [...(at === undefined ? s.projektSaknar?.[k]?.ko ?? [] : foretagKo(s, at, k))].sort((a, b) => b.v - a.v);
+  return [...(eld ? [{ v: Infinity, till: eld }] : []), ...ko.map(q => { n += q.n; kvar = Math.max(kvar, q.spar ?? 0); return { k: q.k, v: q.v, till: n + kvar }; })];
+}
+const hemma = (s: State, k: LetaSak, at?: number) => at === undefined ? harEllerPavag(s, k) - pavag(s, k) : agarensAv(s, at, k);
+// hur mycket mer det väger som väntar hemma på det den som letar bär (av båda slagen), än det en till av k skulle räcka till (steg 16.3.646).
+// Det andra bär hem räknas i det som fattas. Räcker inget av hens till något som väntar är det 0, och elden som inte går att tända väger mest. Högst 1
+export function hemMedStenen(s: State, t: Task, k: LetaSak) {
+  let vantar = 0, nasta = 0;
+  for (const q of Object.keys(TANDSOK) as LetaSak[]) {
+    const bar = t.items?.[q] ?? 0;
+    if (bar <= 0 && q !== k) continue;
+    const ko = vantarPa(s, q, t.at), har = hemma(s, q, t.at), allt = har + (t.at === undefined ? pavag(s, q) : bar);
+    vantar = Math.max(vantar, ko.find(x => x.till > har && x.till <= har + bar)?.v ?? 0);
+    if (q === k) nasta = ko.find(x => x.till > allt)?.v ?? 0;
+  }
+  return vantar > nasta ? Math.min(1, vantar - nasta) : 0;
+}
+// stenen till projektet id fattas i förrådet, men någon bär hem den
+export function barsHem(s: State, k: LetaSak, id: string) {
+  const till = vantarPa(s, k).find(q => q.k === id)?.till, har = hemma(s, k);
+  return till !== undefined && till > har && till <= har + pavag(s, k);
+}
 // letas saken bland stenarna? Då har den ett mål i ACTS.samla.mal med ett skäl för den som letar
 export const letas = (k: string): k is LetaSak => !!(ACTS.samla.mal as Record<string, { skal?: string } | undefined>)[k]?.skal;
 // vad stenarna ska till
