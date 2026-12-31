@@ -1,5 +1,5 @@
 import { State, Person } from './typer';
-import { REL, alive, byId, getRel, isKin } from './folk';
+import { REL, alive, byId, getRel, isKin, sammaFamilj, utanForalder } from './folk';
 
 // ---------- ägande av det man samlar och gör ----------
 // Det någon samlar, fiskar, jagar, hugger och tillverkar är hens, också när det ligger i byns förråd. Det som redan var
@@ -7,7 +7,7 @@ import { REL, alive, byId, getRel, isKin } from './folk';
 // resten av stacken är byns. Hur mycket var och en äger i förrådet räknas fram ur stackarna. Redskapen har sina ägare på
 // tingen (agande.ts).
 // När något tas ur förrådet räknas det av från ägarna. Till sig själv (äta, tillverka) tar man sitt eget först, sedan
-// familjens (partnern och släkten) och byns (steg 15.1.228). Maten tar man av sitt eget, familjens och byns; det man äter av
+// familjens (arFamilj) och byns (steg 15.1.228). Maten tar man av sitt eget, familjens och byns; det man äter av
 // familjens är en gåva (takeFood i lager.ts), och andras mat får man som gåva eller stjäl (behov.ts). Till byns eld och hus
 // tas byns först, sedan sitt eget, familjens och andras.
 // Det som försvinner av sig självt (ruttnar, multnar, slits) minskar allas delar lika mycket, eftersom det försvinner ur
@@ -41,6 +41,13 @@ export function lends(s: State, owner: number, p: Person) {
   return o.partner === p.id || isKin(o, p) || getRel(s, o, p).op > REL.osams;
 }
 
+// är p i den ålder och ställning då ett barn försörjs (forsorjs i behov.ts, som sätter kroken)?
+export const forsorjKrok: { f: (s: State, p: Person) => boolean } = { f: () => false };
+// får p ta av q:s saker till sig själv utan att fråga, som familjens (Behovsstegen, steg 16.3.648)? De är samma familj (sammaFamilj i
+// folk.ts), eller så är p ett barn som ännu försörjs men saknar levande förälder, och q ett syskon. Annan släkt frågar man. Ordningen
+// man tar i (takeOrder), hur mycket (familjensDel i lager.ts) och vad som är stöld (stole i behov.ts) frågar alla här
+export const arFamilj = (s: State, q: Person, p: Person) => sammaFamilj(s, q, p) || isKin(q, p) && forsorjKrok.f(s, p) && utanForalder(s, p);
+
 // det p äter av en annans i familjen är en gåva från den (steg 15.1.228, takeFood i lager.ts; satt i behov.ts)
 export const gavaKrok: { f: (s: State, g: Person, p: Person, k: string, n: number) => void } = { f: () => {} };
 // n av ett slag ska tas av p ur andelarna shares (byns del under BYN). common = till byns eld eller hus.
@@ -49,7 +56,7 @@ export function takeOrder(s: State, p: Person | undefined, shares: Del, n: numbe
   const rank = (o: number) => {
     if (o === fran) return -1;
     const q = o === BYN ? undefined : byId(s, o);
-    const kin = !!p && !!q && (q.partner === p.id || isKin(q, p));
+    const kin = !!p && !!q && alive(q) && arFamilj(s, q, p);
     // till byns eld och hus: byns, eget, familjens, andras; till sig själv: eget, familjens, byns, andras (Eget i förrådet, steg 15.1.228)
     return common ? (o === BYN ? 0 : p && o === p.id ? 1 : kin ? 2 : 3) : (p && o === p.id ? 0 : kin ? 1 : o === BYN ? 2 : 3);
   };

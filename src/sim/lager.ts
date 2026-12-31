@@ -13,7 +13,7 @@ import { baraForvar, delarAv, forvarAt, framfor, isKlar, nastaAv, sittAt, statio
 import { eldDef } from './stationseld';
 import { faltAt } from './odling';
 import { ruttSmuts } from './smuts';
-import { ALDER, KROPP, alive, byId, count, isKin, isSick, living, stat, ageOf, log } from './folk';
+import { ALDER, KROPP, alive, byId, count, isSick, living, stat, ageOf, log } from './folk';
 import { bristVarde } from './naring';
 import { ATA, isFamily } from './behov';
 import { bedTile } from './byggnader';
@@ -24,7 +24,7 @@ import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
-import { BYN, Del, addDel, arKyrka, kyrkaId, gavaKrok, sumOf, takeOrder } from './egendom';
+import { BYN, Del, addDel, arFamilj, arKyrka, kyrkaId, gavaKrok, sumOf, takeOrder } from './egendom';
 import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag } from './saker';
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
@@ -1424,19 +1424,17 @@ export function ataKan(s: State, p: Person, k: string) {
   if (SAK_ART[k] && heligtFor(s, p, SAK_ART[k]) && !farorNu(s).svalt) return false;
   return !matAvstar(s, p, k);
 }
-// familjens del av slaget k som p får ta till sig själv (steg 15.1.228): partnerns och släktens, i samma krets som takeOrder
+// familjens del av slaget k som p får ta till sig själv (steg 15.1.228): deras som arFamilj (egendom.ts) säger, samma krets som i takeOrder
 export const familjens = (s: State, p: Person, k: string) => familjensDel(s, p, agOf(s, k));
-// q är partnern eller släkt: det man tar av hen är aldrig stöld (steg 16.3.543)
-export const arFamilj = (q: Person, p: Person) => q.partner === p.id || isKin(q, p);
 function familjensDel(s: State, p: Person, d: Del | undefined) {
   let n = 0;
-  if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && arFamilj(q, p)) n += d[o]; }
+  if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && arFamilj(s, q, p)) n += d[o]; }
   return n;
 }
 // den i familjen vars mat av slaget k p tar när varken hen själv eller byn har någon hel (måltiden vid bordet, HAMTAS.maltid): den som har mest
 export function familjensMat(s: State, p: Person, k: string): number | undefined {
   if (mayTake(s, p, k) >= 1) return undefined;
-  const d = agOf(s, k) ?? {}, av = Object.keys(d).map(Number).filter(o => d[o] >= 1 && o > BYN && o !== p.id).filter(o => { const q = byId(s, o); return !!q && alive(q) && arFamilj(q, p); });
+  const d = agOf(s, k) ?? {}, av = Object.keys(d).map(Number).filter(o => d[o] >= 1 && o > BYN && o !== p.id).filter(o => { const q = byId(s, o); return !!q && alive(q) && arFamilj(s, q, p); });
   return av.length ? av.reduce((a, o) => d[o] > d[a] ? o : a) : undefined;
 }
 // det p får ta utan att be om det (Behovsstegen): sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228). Det är maten p
@@ -1468,7 +1466,7 @@ export function forstaMat(s: State, p: Person) { const delar = matdelar(s, p); r
 // ... och matdelen den tas ur, när p varken själv, i familjen eller av byns har något av slaget (steg 16.3.579)
 export const forstaMatUr = (s: State, p: Person, k: string) => farTaSjalv(s, p, k) >= 1 ? undefined : matdelar(s, p).find(o => ownsId(s, o, k) >= 1);
 // det p tagit till sitt behov ur familjens del (ag: vems det var) är en gåva från den (Behovsstegen, steg 15.1.228 och 16.3.614)
-export function avFamiljen(s: State, p: Person, k: string, ag: Del) { for (const o in ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && ag[o] > 1e-9 && arFamilj(g, p)) gavaKrok.f(s, g, p, k, ag[o]); } }
+export function avFamiljen(s: State, p: Person, k: string, ag: Del) { for (const o in ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && ag[o] > 1e-9 && arFamilj(s, g, p)) gavaKrok.f(s, g, p, k, ag[o]); } }
 export function takeFood(s: State, n: number, p?: Person, fran?: number) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
   const tag = (k: string, v: number, poang?: (a: Stack) => number) => {

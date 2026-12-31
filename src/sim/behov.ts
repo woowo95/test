@@ -19,8 +19,8 @@ import { chance, clamp, pickViktat, rnd } from './slump';
 import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
-import { BYN, Del, addDel, arKyrka, sumOf } from './egendom';
-import { ataKan, farTaSjalv, tingNas, agarna, amountOf, arFamilj, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
+import { BYN, Del, addDel, arFamilj, arKyrka, sumOf } from './egendom';
+import { ataKan, farTaSjalv, tingNas, agarna, amountOf, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -30,7 +30,7 @@ import { kroppensMat, matPerDygn } from './ekonomi';
 import { FORRADSMAL, REDSKAPMAL, arMaterial, buffert, eldReserv, villHaAv } from './forradsmal';
 import { balans } from './balans';
 import { RELT, arBast, arRivaler, minnsGava } from './relationer';
-import { gavaKrok as egendomKrok } from './egendom';
+import { forsorjKrok, gavaKrok as egendomKrok } from './egendom';
 import { dampning, handelse, smakMat, RYKTE } from './rykten';
 import { VED, vedPerDygn } from './eld';
 import { BYTE, Part, Vara, vidLura, byteKlart, nyssBytt, flytta, gavaKlar, varorText, vardeOf, vardeAv, kartOf, gerVarde, gerEn, farFor, likaManga, mestFor, type StyckVarde } from './byte';
@@ -260,8 +260,8 @@ export function familjMatDygn(s: State, fam: readonly Person[]) {
 export function egnaMatDygn(s: State, p: Person) {
   return (hasFor(s, p, MAT) + utanforKretsen(s, p, q => ownFor(s, q, MAT))) / MAT.kvar(s, p);
 }
-// det de i familjen har som p inte får ta själv men får av dem (isFamily utan arFamilj): partnerns och släktens räknas redan i det p får ta
-export const utanforKretsen = (s: State, p: Person, har: (q: Person) => number) => living(s).reduce((n, q) => q !== p && isFamily(q, p) && !arFamilj(q, p) ? n + har(q) : n, 0);
+// det de i familjen har som p inte får ta själv men får av dem (isFamily utan arFamilj): den egna familjens räknas redan i det p får ta
+export const utanforKretsen = (s: State, p: Person, har: (q: Person) => number) => living(s).reduce((n, q) => q !== p && isFamily(q, p) && !arFamilj(s, q, p) ? n + har(q) : n, 0);
 
 // varje steg: den som behöver något tar av sitt eget och byns. Finns inget ber hen någon i närheten om det, och i
 // yttersta nöd stjäl hen
@@ -363,7 +363,9 @@ export const isFamily = (g: Person, m: Person) => isParent(g, m) || g.partner ==
 const narvarande = (g: Person, m: Person) => { const fam = isFamily(g, m); return (g.task?.act !== 'sova' || fam) && Math.hypot(g.x - m.x, g.y - m.y) <= (fam ? DELA.fragaFamilj : DELA.fragaR); };
 // föräldrarna försörjer barnen (steg 10.5.10, "Ägande", Familjen) tills de når åldern i skattelagen (forsorjAlder i skatt.ts);
 // den som har egen partner försörjs inte. Efter åldern är barnet släkt som annan släkt
-export const forsorjer = (s: State, g: Person, m: Person) => isParent(g, m) && !m.partner && ageOf(m, s.now) < forsorjAlder(s);
+const forsorjs = (s: State, m: Person) => !m.partner && ageOf(m, s.now) < forsorjAlder(s);
+export const forsorjer = (s: State, g: Person, m: Person) => isParent(g, m) && forsorjs(s, m);
+forsorjKrok.f = forsorjs; // ett föräldralöst barn i den åldern äter av syskonens (arFamilj i egendom.ts)
 // det g har över att ge m. En förälder delar med sitt barn som hen försörjer också det sista, partner och släkt behåller en portion
 // åt sig själva, andra så mycket de själva behöver (b.kvar). Bara det m använder räknas: maten m äter (steg 16.3.615)
 export const overOf = (s: State, g: Person, b: Behov, m: Person) =>
@@ -522,7 +524,7 @@ function eveningTrade(s: State, a: Person, b: Person) {
 const victimOf = (s: State, p: Person, b: Behov) => valjOffer(s, p, agareFor(s, p, b));
 // key = behovet (mat, ved) eller slaget (material). Det som tas av den egna familjen är ingen stöld
 export function stole(s: State, tjuv: Person, offer: Person, key: string, n: number) {
-  if (n <= 1e-9 || arFamilj(offer, tjuv)) return;
+  if (n <= 1e-9 || arFamilj(s, offer, tjuv)) return;
   const st = (offer.stulet ??= []), f = st.find(x => x.av === tjuv.id && x.k === key);
   if (f) f.n += n; else st.push({ av: tjuv.id, k: key, n });
   count(s, 'stold_' + key, n); // hur mycket som stals, inte hur många gånger: lika mycket hur ofta det tas (steg 10.2.15)

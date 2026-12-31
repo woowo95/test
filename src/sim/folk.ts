@@ -465,6 +465,22 @@ export function familjOf(s: State, ag?: number): Person[] {
   const pa = byId(s, o.partner), partner = pa && alive(pa) ? pa : undefined;
   return living(s).filter(q => q === o || q === partner || ((barnTill(q, o) || barnTill(q, partner)) && !q.partner));
 }
+// samma familj (steg 16.3.648): någon levandes familjOf har med både a och b. Paret prövas direkt, utan att listorna byggs: de är partner,
+// den ena är barn utan egen partner till den andra eller dennas partner, eller båda är barn utan egen partner i samma familj
+export function sammaFamilj(s: State, a: Person, b: Person) {
+  if (a === b || a.partner === b.id || b.partner === a.id) return true;
+  // c är barn utan egen partner i familjen o hör till
+  const barnI = (c: Person, o: Person) => {
+    if (c.partner) return false;
+    if (isParent(o, c)) return true;
+    const pa = byId(s, o.partner);
+    return !!pa && alive(pa) && isParent(pa, c);
+  };
+  if (barnI(a, b) || barnI(b, a)) return true;
+  return !a.partner && !b.partner && [a.mother, a.father].some(id => { const o = byId(s, id); return !!o && alive(o) && barnI(b, o); });
+}
+// har ingen levande förälder i byn
+export const utanForalder = (s: State, p: Person) => ![p.mother, p.father].some(id => { const o = byId(s, id); return !!o && alive(o); });
 export const childrenOf = (s: State, p: Person) => s.people.filter(c => isParent(p, c));
 // hushållen (steg 16.1.156): antalet olika familjer bland byns levande vuxna som inte är gäster, varje familj en gång med det
 // minsta id:t i familjen som nyckel. Det som ett företag saknar väger i byns brist som det ett hushåll saknar

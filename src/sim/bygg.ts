@@ -12,10 +12,10 @@ import { kunnighet, rivalFlit } from './ekonomi';
 import { eldReserv } from './forradsmal';
 import { ARSTID, iIstiden } from './tid';
 import { knows, tekStorlek } from './teknik';
-import { amountOf, arFamilj, garAttNa, changed, enPerRuta, ingetIElden, ownMove, ownsAmount, ownsId, put, use, zonesOf } from './lager';
+import { amountOf, garAttNa, changed, enPerRuta, ingetIElden, ownMove, ownsAmount, ownsId, put, use, zonesOf } from './lager';
 import { freeTools, nTools, tingOf } from './agande';
 import { getable, Recept, takeMaterial } from './behov';
-import { BYN, Del, kyrkaId, sumOf } from './egendom';
+import { BYN, Del, arFamilj, kyrkaId, sumOf } from './egendom';
 import { budgetAv, budgetFor, budgetId } from './budget';
 import { fellingTiles, kronaOver, stockarNas } from './skog';
 import { stubbeOn } from './stubbar';
@@ -83,7 +83,7 @@ export const avail = (s: State, k: string, p?: Person, hus?: number, b?: Bit) =>
 // trons hus (steg 10.3.19): byggs bara av det kyrkan äger
 const husTro = (s: State, hus?: number) => hus === undefined ? undefined : husById(s, hus)?.tro;
 const famHus = (s: State, hus?: number) => { const h = husById(s, hus); return h?.ag !== undefined ? h : undefined; };
-const famOwn = (s: State, p: Person, k: string, hus?: number) => { const h = famHus(s, hus); return h ? familjOf(s, h.ag).filter(q => q !== p && !arFamilj(q, p)).reduce((a, q) => a + ownsAmount(s, q, k), 0) : 0; };
+const famOwn = (s: State, p: Person, k: string, hus?: number) => { const h = famHus(s, hus); return h ? familjOf(s, h.ag).filter(q => q !== p && !arFamilj(s, q, p)).reduce((a, q) => a + ownsAmount(s, q, k), 0) : 0; };
 // p tar n av slaget k till ett hus. Till byns hus tas byns först; till ett familjehus familjens eget först (ägaren, partnern,
 // barnen), sedan efter behovsstegen som till ett eget arbete. Ger vems det var. Bara hela saker tas, som när annat material hämtas
 // (Uttag.hela, hamtat i hamtning.ts): ägarnas påbörjade delar ligger kvar
