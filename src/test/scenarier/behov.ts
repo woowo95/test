@@ -568,7 +568,7 @@ SCENARIER.torst = {
 
 SCENARIER.is = {
   lang: true,
-  text: 'Steg 2.11.3: sjön har en egen temperatur som följer luftens långsamt. Isen lägger sig när vattnet kyls under noll, växer i kylan och smälter på våren. Den som fiskar eller dricker hugger först upp ett hål: tunn is med händerna, tjockare med en sten, och yxan, spjutet och spaden tar sig genom all is (tills isborren kommer). Fisket genom hålet är pimpling, och genom ett hål som redan är öppet fiskar man direkt',
+  text: 'Steg 2.11.3: sjön har en egen temperatur som följer luftens långsamt. Isen lägger sig när vattnet kyls under noll, växer i kylan och smälter på våren. Den som fiskar eller dricker hugger först upp ett hål: tunn is med händerna, tjockare med en sten, och yxan, spjutet och spaden tar sig genom all is (tills isborren kommer). Fisket genom hålet är pimpling, och genom ett hål som redan är öppet fiskar man direkt, också när isen är för tjock för det man har',
   kor: () => {
     // 36 dygn (36 år i spelet, drygt fem veckor i verkligheten) från våren, timme för timme: isen i varje tidsålder
     const s = createState(5, START), t0 = s.now;
@@ -617,6 +617,37 @@ SCENARIER.is = {
       return f.task === tur && tur.until > o.now && tur.hal === 0;
     };
     const oppen = vidHal(14, true), tjockt = vidHal(60, true), inget = vidHal(60, false);
+    // steg 16.3.649: någon med isborr hugger upp ett hål i 60 cm is för att dricka, och borren försvinner. Ingen annan har något som tar
+    // sig genom isen, och förrådet är tomt: vad väljer de vuxna, var, varför och vad står i loggen när den första pimplar?
+    const tomBy = (hal: boolean, borrKvar = false) => {
+      const o = createState(6, START); o.kal = nyKalender(o.now, 0); klockan(o, 10); o.is = { vatten: 0, cm: 60 }; setFood(o, 0);
+      for (const k of ['yxa', 'fiskespjut', 'flintspjut', 'benspade', 'isborr']) setAmount(o, k, 0); tidyTools(o);
+      const vuxna = living(o).filter(q => ageOf(q, o.now) >= SIM.ALDER.vuxen), d = vuxna[0], matt = (q: Person) => Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 });
+      vuxna.forEach(matt);
+      if (hal || borrKvar) SIM.addTool(o, 'isborr', d);
+      if (hal) {
+        d.torst = 0.2; const v = drickVal(o, d)!; d.x = v.spot.x; d.y = v.spot.y;
+        d.task = { act: v.act, phase: 'go', tx: v.spot.x, ty: v.spot.y, until: o.now + HOUR, carry: 0, why: v.why, dark: !isLight(o.now) } as SIM.Task;
+        for (let i = 0; i < 1200 && d.torst < 0.9; i++) step(o, 1);
+        o.ting = SIM.tingOf(o).filter(x => x.k !== 'isborr'); tidyTools(o); SIM.touch(o); vuxna.forEach(matt);
+      }
+      const oppna = () => { for (const v of o.is!.vakar ?? []) v.cm = 0; }, vakar = o.is.vakar?.length ?? 0;
+      let n = 0, vid = 0, forst: Person | undefined;
+      const skal = new Set<string>();
+      for (let i = 0; i < 25; i++) for (const q of vuxna) {
+        oppna(); valjIProvet(o, q);
+        if (q.task!.act !== 'fiske') continue;
+        n++; forst = q; skal.add(/Hugger upp ett hål/.test(q.task!.why!) ? 'hugger' : /öppet hål/.test(q.task!.why!) ? 'öppet' : 'inget');
+        if (SIM.isCmVid(o, q.task!.tx, q.task!.ty) <= 0) vid++;
+      }
+      let rad = '';
+      if (forst) {
+        for (let i = 0; i < 50 && forst.task?.act !== 'fiske'; i++) valjIProvet(o, forst);
+        for (let i = 0; i < 1800 && !rad; i++) { oppna(); step(o, 1); rad = o.log.find(l => /byns första fiske genom isen/.test(l.text))?.text ?? ''; }
+      }
+      return { vakar, n, vid, skal: [...skal].join(', '), rad };
+    };
+    const oppetHal = tomBy(true), utanHal = tomBy(false), medBorr = tomBy(false, true);
     return [
       [`isen lägger sig i slutet av hösten (tidsålder ${forstIs}) och är ${cmIstid.toFixed(0)} cm när istiden börjar`, forstIs === 3 && cmIstid > 5 && cmIstid < 25],
       [`isen blir som tjockast ${maxCm.toFixed(0)} cm`, maxCm > 25 && maxCm < 60],
@@ -627,6 +658,9 @@ SCENARIER.is = {
       [`spjutet tar sig inte genom 40 cm, bara isborren gör det (${spjut}; steg 12.2.11)`, spjut === 'inget'],
       [`på två dygn i istiden i sex byar högg man upp hål i isen och pimplade (${pimplade} gånger; sex byar, eftersom tre bara gav ett par gånger och slumpen avgjorde)`, pimplade >= 4],
       [`den som kommer till ett öppet hål fiskar genom det, hur tjock isen än är runt omkring (14 cm: ${oppen}, 60 cm: ${tjockt}), men inte genom 60 cm utan hål och redskap (${inget})`, oppen && tjockt && !inget],
+      [`utan redskap i 60 cm is väljs fisket när någon huggit upp ett hål för att dricka (${oppetHal.n} val, ${oppetHal.vid} av dem vid hålet, ${oppetHal.vakar} vak), och aldrig utan hål (${utanHal.n})`, oppetHal.vakar === 1 && oppetHal.n > 0 && oppetHal.vid === oppetHal.n && utanHal.n === 0],
+      [`skälet säger att man hugger bara när man hugger (vid hålet: ${oppetHal.skal}; med isborr utan hål: ${medBorr.skal}, ${medBorr.n} val)`, oppetHal.skal === 'öppet' && medBorr.skal === 'hugger'],
+      [`byns första fiske genom isen står i loggen också när hålet höggs för att dricka (${oppetHal.rad})`, /pimplade genom ett öppet hål/.test(oppetHal.rad)],
     ];
   },
 };

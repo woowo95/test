@@ -13,7 +13,7 @@ import { KUNSKAPER, kn, learnK } from './kunskap';
 import { clamp, clampI, pickViktat, rnd } from './slump';
 import { ageIndex, lightLevel } from './tid';
 import { DAY, H, HOUR, HOUR_S, Lardom, Person, Rel, State, T, Task, W, egen, tvaDelar, visning } from './typer';
-import { IS, isTunnhet, islagt } from './is';
+import { IS, baraVidVak, isTunnhet, islagt } from './is';
 import { FOREST } from './vag';
 import { balans } from './balans';
 import type { SamtalDef } from './samtal';
@@ -488,7 +488,7 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
   // växer inget
   const x0 = Math.max(0, best.x - MINNE.sokR), y0 = Math.max(0, best.y - MINNE.sokR);
   const tiles = vattenNu(s), shore = strandNu(s); // vattnet som det är nu (torkan, steg 3.8.2)
-  const paIsen = k === 'fiske' && islagt(s), isRisk = paIsen ? IS.tunnRadsla * isTunnhet(s) : 0; // ute på isen (steg 12.1.209)
+  const paIsen = k === 'fiske' && islagt(s), isRisk = paIsen ? IS.tunnRadsla * isTunnhet(s) : 0, vak = paIsen ? baraVidVak(s, p) : undefined; // ute på isen (steg 12.1.209), vid vakarna när isen är för tjock (steg 16.3.649)
   const smuts = (x: number, y: number) => k === 'samla' ? smutsAvdrag(s, x, y) : 0; // toa-smutsen som en längre väg (steg 10.11.14)
   // det som växer syns på håll, men hur mycket andra tagit ur ett snår vet hen bara om hen ser det härifrån eller har varit där eller
   // hört om det (steg 16.3.539)
@@ -498,7 +498,7 @@ export function pickSpot(s: State, p: Person, k: Kind, cands: { x: number; y: nu
   for (let y = y0; y < Math.min(H, best.y + MINNE.sokR + 1); y++) for (let x = x0; x < Math.min(W, best.x + MINNE.sokR + 1); x++) {
     const i = y * W + x; // bara land, och för fiske bara stranden
     const is = paIsen && tiles[i] === T.Vatten;
-    if (tiles[i] === T.Vatten && !is || (k === 'fiske' && !shore[i] && !is) || bitAt(s, x, y)) continue;
+    if (tiles[i] === T.Vatten && !is || (k === 'fiske' && !shore[i] && !is) || bitAt(s, x, y) || vak && !vak(x, y)) continue;
     const v = ger(x, y) / del(x, y) - (Math.hypot(x - best.x, y - best.y) + smuts(x, y)) * MINNE.sokPris - (is ? isRisk : 0);
     if (v > rs) { rs = v; r = { x, y, d: utanforByn(s, x, y) }; }
   }

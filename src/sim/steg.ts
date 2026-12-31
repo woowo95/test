@@ -68,7 +68,7 @@ import { GOR_ACTS, START, finishHalf, startWork, stepPaborjat, workHalf } from '
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, teknikBruken, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, rivalFlit, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, sakerFor, takeFrom, helaSaker } from './fynd';
-import { genomIsenVid, halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
+import { genomIsenVid, pimpelSkal, halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { garTill } from './nabar';
 import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, hemMedStenen, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
@@ -1421,9 +1421,10 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
     if (tk.hal === undefined && islagt(s)) {
       if (!genomIsenVid(s, p, tk.tx, tk.ty)) { tk.until = s.now; return; }
       const h = halVal(s, p, tk.tx, tk.ty); // undefined: en öppen vak, där inget behöver huggas
+      tk.why = pimpelSkal(s, p, tk.why ?? '', tk.tx, tk.ty); // hålet kan ha frusit eller öppnats medan hen gick
       tk.hal = halMin(s, p, tk.tx, tk.ty) * 60;
       halGjort(s, p, tk.tx, tk.ty); // isborren slits (steg 12.2.11)
-      if (h && forstaGang(s, 'pimplade')) log(s, `${p.name} högg upp ett hål i isen med ${h.namn} och pimplade, byns första fiske genom isen.`, 'world', [p.id]);
+      if (forstaGang(s, 'pimplade')) log(s, `${p.name} ${h ? `högg upp ett hål i isen med ${h.namn} och pimplade` : 'pimplade genom ett öppet hål i isen'}, byns första fiske genom isen.`, 'world', [p.id]);
     }
     if (tk.hal) { const d = Math.min(tk.hal, tk.prog); tk.hal -= d; tk.prog -= d; if (tk.hal > 0) return; }
     const ageF = arbetsformaga(p, a, s.now) * rivalFlit(p, tk.act);
@@ -1447,7 +1448,7 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
     if (tk.koll >= BIT - 1e-6 && (tk.koll = 0, true) && tomtFor(s, p, 'fiske', richness(s, 'fiske', tk.tx, tk.ty))) { // också den som bär fisk (steg 15.1.132)
       lookAround(s, p, tk.tx, tk.ty);
       const sp0 = spotFor(s, 'fiske', p), sp = freeNear(s, sp0.x, sp0.y); // aldrig i en husvägg
-      if (Math.hypot(sp.x - tk.tx, sp.y - tk.ty) > 1.5) { tk.tx = sp.x; tk.ty = sp.y; tk.phase = 'go'; tk.hal = undefined; count(s, 'fiskeByter'); }
+      if (Math.hypot(sp.x - tk.tx, sp.y - tk.ty) > 1.5) { tk.tx = sp.x; tk.ty = sp.y; tk.phase = 'go'; tk.hal = undefined; tk.why = pimpelSkal(s, p, tk.why ?? '', sp.x, sp.y); count(s, 'fiskeByter'); }
       else tk.until = s.now;
     }
   },

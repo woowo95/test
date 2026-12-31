@@ -22,6 +22,8 @@ import { count, forstaGang, living, log } from './folk';
 import { wearTool } from './agande';
 import { rnd } from './slump';
 import { getMap } from './karta';
+import { bynsMitt } from './omrade';
+import { PLATS } from './plats';
 import { T, W } from './typer';
 import { iVattnetNu, narmasteLand } from './sjo';
 
@@ -130,13 +132,27 @@ export function halGjort(s: State, p: Person, x: number, y: number) {
   if (!wearTool(s, p, 'isborr', 1 / IS.borrHal)) return;
   if (forstaGang(s, 'isborrTrasig')) log(s, `${gen(p.name)} isborr var utsliten.`, 'world', [p.id]); // forstaGang räknar varje gång
 }
-// två frågor (steg 12.1.237): når p sjön (isen ligger inte, eller hen kan hugga upp ett hål), och når p vattnet alls (sjön,
-// eller brunnen, vars vatten inte fryser, steg 12.4.8). Fisket frågar sjön, att dricka och hämta vatten frågar vattnet
-export const naSjon = (s: State, p: Person) => !islagt(s) || !!halVal(s, p);
 // vakarna (steg 13.1.15): genom en vak som p kan hugga upp når hen vattnet där, också när sjöns is är för tjock
 // når p vattnet genom isen vid (x, y): öppet där (en vak som just huggits upp) eller ett hål hen kan hugga
 export const genomIsenVid = (s: State, p: Person, x: number, y: number) => isCmVid(s, x, y) <= 0 || !!halVal(s, p, x, y);
 export const vakNabar = (s: State, p: Person) => !!s.is?.vakar?.some(v => genomIsenVid(s, p, v.x, v.y));
+// två frågor (steg 12.1.237): når p sjön från byn (isen ligger inte, hen kan hugga upp ett hål eller ett öppet hål finns inom en halv
+// dags gång, där fiskeplatserna söks, steg 16.3.649), och når p vattnet alls (sjön, en vak längre bort, eller brunnen, vars vatten inte
+// fryser, steg 12.4.8). Fisket frågar sjön, att dricka och hämta vatten frågar vattnet
+export const naSjon = (s: State, p: Person) => {
+  if (!islagt(s) || halVal(s, p)) return true;
+  if (!s.is?.vakar?.length) return false;
+  const mid = bynsMitt(s);
+  return s.is.vakar.some(v => Math.abs(v.x - mid.x) <= PLATS.dagX && Math.abs(v.y - mid.y) <= PLATS.dagY && genomIsenVid(s, p, v.x, v.y));
+};
+// platserna där p kan fiska när isen är för tjock för det hen har (steg 16.3.649): bara vid vakarna. undefined = var som helst vid sjön
+export const baraVidVak = (s: State, p: Person) => !islagt(s) || halVal(s, p) ? undefined : (x: number, y: number) => genomIsenVid(s, p, x + 0.5, y + 0.5);
+// skälet för fisket när isen ligger (steg 16.3.649): hen hugger bara där det finns is att hugga, annars pimplar hen genom det öppna hålet
+const PIMPLAR = { hugger: ' Hugger upp ett hål i isen och pimplar.', oppet: ' Pimplar genom ett öppet hål i isen.' };
+export function pimpelSkal(s: State, p: Person, why: string, x: number, y: number) {
+  const utan = why.replace(PIMPLAR.hugger, '').replace(PIMPLAR.oppet, '');
+  return islagt(s) ? utan + (halVal(s, p, x, y) ? PIMPLAR.hugger : PIMPLAR.oppet) : utan;
+}
 export const naVattnet = (s: State, p: Person) => naSjon(s, p) || brunnFinns(s) || vakNabar(s, p);
 // står (x, y) vid en brunn (vidBrunn i torst.ts, som läses efter den här filen)
 export const brunnKrok = { vid: (_s: State, _x: number, _y: number) => false };

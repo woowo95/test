@@ -116,7 +116,7 @@ import { kanGaTill, nabarNara } from './nabar';
 import { TRANGSEL, glesPlats } from './trangsel';
 export { TRANGSEL, glesPlats } from './trangsel';
 import { SvalkaGor, VarmeGor, svalkaKrok, svalkaSatt, varmeSatt } from './varme';
-import { islagt, naSjon } from './is';
+import { baraVidVak, islagt, naSjon, pimpelSkal } from './is';
 import { seleVal } from './barsele';
 import { sarForst } from './dodtid';
 import { TORST, drickVal, narDoden, tarPa, torstig, tortarFarligt, vardarHamtar, vattenVal } from './torst';
@@ -418,10 +418,10 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   if (plats === 'lek') return platsIByn(s, p, 'val'); // barnen leker var som helst i byn (omrade.ts); byn har ingen lekplats
   // ute på marken: vid stranden, på ängen och i skogen, eller avsides (toa)
   const strand = plats === 'strand' ? strandNu(s) : undefined; // under en torka flyttar stranden ut (steg 3.8.2)
-  const paIsen = d.resurs === 'fiske' && islagt(s), vt = paIsen ? vattenNu(s) : undefined; // fiskaren pimplar också ute på isen (steg 12.1.209)
+  const paIsen = d.resurs === 'fiske' && islagt(s), vt = paIsen ? vattenNu(s) : undefined, vak = paIsen ? baraVidVak(s, p) : undefined; // fiskaren pimplar också ute på isen (steg 12.1.209), och bara vid vakarna när isen är för tjock (steg 16.3.649)
   const want = (t: number, x: number, y: number) => {
     if (bitAt(s, x, y)) return false; // inte i husen
-    if (strand) return strand[y * W + x] === 1 || !!vt && vt[y * W + x] === T.Vatten;
+    if (strand) return (strand[y * W + x] === 1 || !!vt && vt[y * W + x] === T.Vatten) && (!vak || vak(x, y));
     if (plats === 'ang') return t === T.Gras || t === T.Skog;
     if (plats === 'avsides') return (t === T.Gras || t === T.Skog || t === T.Sand) && !vidBanken(s, x, y); // aldrig bredvid ett bord eller en bänk (steg 3.10.3)
     return isForest(s, y * W + x); // grenar och vilt finns i skogen
@@ -1465,6 +1465,7 @@ function valjTask(s: State, p: Person) {
   // texten säger "vid elden" bara när en eld brinner nära platsen (steg 15.1.5); slocknar den byts texten (taskStep i steg.ts)
   const vidE = v.why.includes(' vid elden');
   if (vidE) v.why = eldOrd(s, v.why, sp.x, sp.y);
+  if (ACTS[v.act].resurs === 'fiske') v.why = pimpelSkal(s, p, v.why, sp.x, sp.y); // hugger hen upp ett hål där, eller är det öppet (steg 16.3.649)
   const tid = v.arbete ? v.dur / rivalFlit(p, v.act) : v.dur; // arbetets tid för den flitige (steg 16.3.320)
   const ruta = annanRuta(v.act, sp0, sp); // trädet står där man inte kan stå: arbetet gäller det, från rutan bredvid (steg 16.3.550)
   p.task = { act: v.act, phase: 'go', tx: sp.x, ty: sp.y, ...(ruta !== undefined ? { ruta } : {}), until: s.now + tid + (startsOnArrival(v.act) ? GA_TID : 0), nod: farligaBehov(p), poang, valt: s.now, ...(rad && rad.niva < NIVA_TILLFALLE ? { fore: 1 as const } : {}), ...(rad && NIVA_FAST[rad.niva] ? { genast: 1 as const } : {}), ...(rad && NIVA_BEHOV[rad.niva] ? { behov: 1 as const } : {}), ...(vidE ? { eldText: true as const } : {}), ...(ACTS[v.act].framme ? { arbTid: tid } : {}), carry: 0, why: v.why, ...(v.paus && v.act === 'vila' ? { paus: true as const } : {}), dark: !light, ref: v.ref, tool: v.tool, site: v.site, sok: v.sok, tandmat: v.tandmat, fron: v.fron, hot: v.hot, falt: v.falt, sno: v.sno, ho: v.ho, gava: v.gava, skal: v.skal, hamtar: v.hamtar, fyller: v.fyller && raknarMed(s, p, v), lon: v.lon, at: v.at, brand: v.brand, kalla: v.kalla, stanna: v.stanna, hallsStill: v.hallsStill, eldFor: v.eldFor, pass: v.pass !== undefined ? s.now + v.pass : undefined };
@@ -1577,7 +1578,6 @@ function arbeta(c: Ctx, act0: Act, what: string, o: { tandmat?: boolean; hamtar?
   v.fyller = o.fyller; // turen fyller förrådet och slutar när det är fullt (turenFyllt, steg 16.3.480)
   if ((v.act === 'samla' || v.act === 'jakt') && !o.leta) v.hamtar = o.hamtar; // det jägaren hämtar (skinnet) syns för de andra (arv i projekt.ts)
   withTools(s, p, v, act, what, faror(c), o.leta && fl ? { k: o.leta, ...fl } : undefined, o.hamtar);
-  if (v.act === 'fiske' && islagt(s)) v.why = `${v.why} Hugger upp ett hål i isen och pimplar.`;
   if (o.job && v.act === 'falla') { v.ref = o.job.bit.hus; v.why = `${v.why} Stocken ska bli en vägg.`; } // trädet fälls för bygget
   return true;
 }
