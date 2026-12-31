@@ -22739,6 +22739,7 @@ SCENARIER.fyllminne = {
     const rader: [string, boolean][] = [];
     const FK = SIM.FYLLKOLL, K = SIM.SYNKOLL, F = SIM.FRAGEKOLL, spara = [{ ...FK }, { ...K }, { ...F }];
     try {
+    FK.pa = K.pa = true;
     // samlaren: samma tur, och en fråga för varje ruta hen prövar
     const b = lagerBy(20, 12, 0, false), s = b.s, [p, q] = vuxna(s) as [SIM.Person, SIM.Person]; b.matTill(0.3 * SIM.lyxtak(s, 'mat'));
     const uppgift = (items?: Record<string, number>) => ({ act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, items, fyller: {}, why: '', dark: false }) as SIM.Task;

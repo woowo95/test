@@ -184,7 +184,7 @@ const jagas = (s: State, id: number) => kartStrider(s).some(g => g.djur?.some(d 
 // inget djur dött, flytt eller kastats på, inget bygge eller fällt träd ändrat marken och beståndet är detsamma
 interface JaktSyn { nr: string; ref: unknown[]; pl: number[]; dj: Djur[] }
 const jaktSyner = new WeakMap<State, { t: number; syner: JaktSyn[] }>();
-export const SYNKOLL = { fragor: 0, raknade: 0 }; // hur många frågor och hur många som räknades (scenariot fyllminne)
+export const SYNKOLL = { pa: false, fragor: 0, raknade: 0 }; // hur många frågor och hur många som räknades när pa är på (scenariot fyllminne)
 const likaRad = (a: readonly unknown[], b: readonly unknown[]) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 export function djurenHar(s: State, p: Person, R: number, kast: boolean): Djur[] {
   const alla = skrammande(s), pl: number[] = [];
@@ -200,10 +200,10 @@ export function djurenHar(s: State, p: Person, R: number, kast: boolean): Djur[]
     if (kast) for (const f of Object.values(FLOCKARTER)) dj.push(...flockOf(s, f, s.now, folk, inom(flockUt(f))));
     return dj.filter(d => avst(d, p) < R);
   };
-  SYNKOLL.fragor++;
+  if (SYNKOLL.pa) SYNKOLL.fragor++;
   const har = m.syner.find(c => c.nr === nr && likaRad(c.ref, ref) && likaRad(c.pl, pl));
   if (har) return fragaKoll('jägarens syn', har.dj, rakna, true);
-  SYNKOLL.raknade++;
+  if (SYNKOLL.pa) SYNKOLL.raknade++;
   const dj = rakna();
   m.syner.push({ nr, ref, pl, dj });
   return dj;
