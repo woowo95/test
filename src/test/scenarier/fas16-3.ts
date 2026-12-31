@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -22827,7 +22827,7 @@ SCENARIER.vattenvideld = {
     const start = () => { const s = SIM.createState(1, START); while (!SIM.isLight(s.now)) s.now += HOUR; return s; };
     // kartans mått (W, H) läses efter createState: de följer byns värld
     const T = SIM.T, ut: [string, boolean][] = [], s0 = start(), { W, H } = SIM, rutaAv = (q: { x: number; y: number }) => Math.floor(q.y) * W + Math.floor(q.x), avst = (i: number, q: { x: number; y: number }) => Math.hypot(i % W + 0.5 - q.x, Math.floor(i / W) + 0.5 - q.y);
-    const brand = (s: SIM.State, rutor: number[]) => { s.brand = { t: s.now, x: rutor[0]! % W, y: Math.floor(rutor[0]! / W), kalla: 'gnista', r: rutor.map(i => [i, 0, 2, 0]), ut: [], n: rutor.length, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0 } as SIM.State['brand']; SIM.touch(s); };
+    const brand = (s: SIM.State, rutor: number[]) => { s.brand = { t: s.now, x: rutor[0]! % W, y: Math.floor(rutor[0]! / W), kalla: 'gnista', r: rutor.map(i => [i, 0, 2, 0]), ut: [], n: rutor.length, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0 } as SIM.State['brand']; SIM.touch(s); SIM.brandSteg(s, 0); }; // brandens steg ger vägsökningen rutorna som brinner
     const intill = (s: SIM.State, q: { x: number; y: number }) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (SIM.brinner(s, rutaAv({ x: q.x + dx, y: q.y + dy }))) return true; return false; };
     // ett ställe vid sjön: p på land, och det närmaste vattnet a med en ruta jord intill som inte är intill p (där brinner det)
     const tiles = SIM.vattenNu(s0), p0 = vuxna(s0)[0]!;
@@ -22844,10 +22844,9 @@ SCENARIER.vattenvideld = {
       const v = vatten(s1, p1); if (v.skal !== 'vatten') continue;
       const ai = rutaAv(v.spot), eld = runt.map(d => ai + d).find(j => fri(j) && avst(j, p1) > 1.9);
       if (eld === undefined) continue;
-      brand(s1, [eld]);
       // det finns ett annat vatten nära, räknat här och inte av koden: en strandruta som är fri från eld, med vattnet bredvid
-      let annat = false; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const j = i + dy * W + dx, q = { x: j % W + 0.5, y: Math.floor(j / W) + 0.5 }; if (avst(j, p1) <= 3.5 && fri(j) && [-1, 1, -W, W].some(d => tiles[j + d] === T.Vatten) && !intill(s1, q)) annat = true; }
-      if (annat) lage = { i, a: v.spot, eld };
+      const annat = (eldar: number[]) => { brand(s1, eldar); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const j = i + dy * W + dx, q = { x: j % W + 0.5, y: Math.floor(j / W) + 0.5 }; if (avst(j, p1) <= 3.5 && fri(j) && [-1, 1, -W, W].some(d => tiles[j + d] === T.Vatten) && !intill(s1, q)) return true; } return false; };
+      if (annat([eld]) && annat([ai])) lage = { i, a: v.spot, eld };
     }
     if (!lage) return [['ett ställe vid sjön med två strandrutor nära', false]];
     const { i, a, eld } = lage, vid = (rutor: number[]) => { const s = SIM.cloneState(s0), p = living(s).find(q => q.id === p0.id)!; s.people = s.people.filter(q => q === p); p.x = i % W + 0.5; p.y = Math.floor(i / W) + 0.5; if (rutor.length) brand(s, rutor); return { s, p }; };
@@ -22881,7 +22880,7 @@ SCENARIER.vattenvideld = {
       return { v, act, mal, iEld, sek, m, hjalpt: s.stat?.['brinner slackt hjälp'] ?? 0, eldPaMal: !!mal && !!rutor.length && rutor.includes(rutaAv(mal)) };
     };
     const kant = hjalp([mitt, mitt - 1, mitt - 2]), ingen = hjalp([]), inne = hjalp([mitt, ...runt.map(d => mitt + d)]), ring = hjalp(runt.map(d => mitt + d));
-    ut.push([`den som brinner står på en brinnande ruta: hjälparen (${kant.act}) släcker från en fri ruta ${kant.mal ? Math.hypot(kant.mal.x - kant.m.x, kant.mal.y - kant.m.y).toFixed(1) : '-'} rutor bort efter ${kant.sek} s, ${kant.iEld} s i elden`, kant.act === 'hjalpaBrinnande' && !kant.eldPaMal && kant.hjalpt === 1 && kant.iEld === 0]);
+    ut.push([`den som brinner står på en brinnande ruta: hjälparen (${kant.act}) släcker från en fri ruta ${kant.mal ? avst(mitt, kant.mal).toFixed(1) : '-'} rutor bort efter ${kant.sek} s, ${kant.iEld} s i elden`, kant.act === 'hjalpaBrinnande' && !kant.eldPaMal && kant.hjalpt === 1 && kant.iEld === 0]);
     ut.push([`utan brand går hjälparen fram till hen (${ingen.act}, släckt efter ${ingen.sek} s)`, ingen.act === 'hjalpaBrinnande' && ingen.hjalpt === 1]);
     ut.push([`är hen mitt i elden eller omringad av den går hjälparen inte in (${inne.act}, ${ring.act}; ${inne.iEld} och ${ring.iEld} s i elden)`, !inne.v && !ring.v && inne.act !== 'hjalpaBrinnande' && ring.act !== 'hjalpaBrinnande' && inne.iEld === 0 && ring.iEld === 0]);
     return ut;
