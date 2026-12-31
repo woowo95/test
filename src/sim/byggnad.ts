@@ -150,6 +150,7 @@ export const touch = (s: State) => { s.byggV = (s.byggV ?? 0) + 1; fragaAndrad(s
 export interface Rum { id: number; tiles: number[]; walls: number[]; open: number; hus?: number; golv?: number[] } // tiles = de färdiga golvrutorna (under tak); golv = alla golvrutor i rummet, också de som läggs om (rummets nyckel, rumNyckel, steg 16.3.29)
 interface Grid { v: number; at: Map<number, Bit>; solid: Uint8Array; tak: Int32Array; rooms: Rum[]; brygga: Uint8Array }
 const grids = new WeakMap<State, Grid>();
+let uteKo = new Int32Array(0); // arbetsytan för rutorna utomhus i gridOf
 export function gridOf(s: State): Grid {
   const v = s.byggV ?? 0;
   let g = grids.get(s);
@@ -161,15 +162,16 @@ export function gridOf(s: State): Grid {
     if (b.k === 'vagg' && b.b >= 1) solid[i] = 1;
   }
   // allt som nås från kartans kant utan att gå genom en vägg eller öppning är utomhus
-  const out = new Uint8Array(W * H), q: number[] = [];
-  for (let x = 0; x < W; x++) for (const y of [0, H - 1]) q.push(y * W + x);
-  for (let y = 0; y < H; y++) for (const x of [0, W - 1]) q.push(y * W + x);
-  while (q.length) {
-    const i = q.pop()!;
-    if (out[i] || wall[i]) continue;
-    out[i] = 1;
-    const x = i % W, y = (i - x) / W;
-    if (x > 0) q.push(i - 1); if (x < W - 1) q.push(i + 1); if (y > 0) q.push(i - W); if (y < H - 1) q.push(i + W);
+  // (rutan märks när den läggs i kön, så att varje ruta ligger där en gång: rutnätet görs om för varje bit som byggs, steg 16.3.652)
+  if (uteKo.length !== W * H) uteKo = new Int32Array(W * H); // kartan kan ha vuxit
+  const out = new Uint8Array(W * H), q = uteKo;
+  let n = 0;
+  const lagg = (i: number) => { if (!out[i] && !wall[i]) { out[i] = 1; q[n++] = i; } };
+  for (let x = 0; x < W; x++) { lagg(x); lagg((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { lagg(y * W); lagg(y * W + W - 1); }
+  while (n) {
+    const i = q[--n], x = i % W;
+    if (x > 0) lagg(i - 1); if (x < W - 1) lagg(i + 1); if (i >= W) lagg(i - W); if (i < W * H - W) lagg(i + W);
   }
   // det inneslutna delas upp i rum; golvrutorna i ett rum är under tak
   const tak = new Int32Array(W * H).fill(-1), seen = new Uint8Array(W * H), rooms: Rum[] = [];

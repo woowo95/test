@@ -424,6 +424,7 @@ export const VILT = balans('vilt', {
 }); // hur fort beståndet växer är en kolumn per art: vaxer och invandrar i KANINER, i FAGEL och i flockartens tal (steg 16.2.5)
 const viltAv = (s: State, art: VildArt) => (s.vilt ??= {})[art] ??= { b: 1 };
 export const viltBestand = (s: State, art: string) => s.vilt?.[art]?.b ?? 1;
+export const bestandNu = (s: State): unknown[] => VILD_LIST.flatMap(a => [s.vilt?.[a]?.b, s.vilt?.[a]?.n]); // det som bestämmer gruppernas storlek, för den som minns ett svar om djuren (jakt.ts, steg 16.3.652)
 // artens djur på kartan när beståndet är som när byn grundades: grupperna gånger den mittersta storleken
 const mittStorlek = (storlek: readonly number[]) => (storlek[0] + storlek[1]) / 2;
 // gruppens storlek ur n0 gånger beståndet, avrundad uppåt med chansen som är decimaldelen (en slump ur gruppens id), så att beståndet

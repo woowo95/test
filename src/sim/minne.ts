@@ -196,24 +196,35 @@ function areaCalc(s: State, k: LKind, a: number, mode: Mode) {
 // (steg 16.3.539): området och de åtta runt det, för i ett enda område ligger ofta ingen sak alls, och bara rutorna man ser från (x, y),
 // sikt rutor bort: snår hen inte ser vet hen inget om. Undefined när ingen sak låg där i dag: då säger trakten inget om vad som är kvar,
 // och platsen är värd sin rikedom. Djuren och fisken har sitt bestånd i rikedomen
-function sakerSedda(s: State, k: Kind, x: number, y: number, sikt: number): (a: number) => number | undefined {
-  const per = new Map<number, { nu: number; o: number }>(), nu = sakerFor(s, k, lagren(k)), ororda = sakerFor(s, k, lagren(k), true);
-  for (let ty = Math.max(0, Math.floor(y - sikt)); ty <= Math.min(H - 1, y + sikt); ty++) for (let tx = Math.max(0, Math.floor(x - sikt)); tx <= Math.min(W - 1, x + sikt); tx++) {
-    const i = ty * W + tx, o = Math.hypot(tx + 0.5 - x, ty + 0.5 - y) <= sikt ? ororda(i) : 0;
+// bara: området det frågas om, när det är ett enda: då räknas bara det och de åtta runt det (steg 16.3.652)
+function sakerSedda(s: State, k: Kind, x: number, y: number, sikt: number, bara?: number): (a: number) => number | undefined {
+  const js = lagren(k), nu = sakerFor(s, k, js), ororda = sakerFor(s, k, js, true), bredd = aw(), r2 = sikt * sikt;
+  const omr: number[] = [], nus: number[] = [], ors: number[] = []; // områdena i den ordning de syns, och sakerna i vart och ett
+  let x0 = Math.max(0, Math.floor(x - sikt)), x1 = Math.min(W - 1, x + sikt), y0 = Math.max(0, Math.floor(y - sikt)), y1 = Math.min(H - 1, y + sikt);
+  if (bara !== undefined) {
+    const ax = bara % bredd, ay = Math.floor(bara / bredd);
+    x0 = Math.max(x0, (ax - 1) * AREA); x1 = Math.min(x1, (ax + 2) * AREA - 1); y0 = Math.max(y0, (ay - 1) * AREA); y1 = Math.min(y1, (ay + 2) * AREA - 1);
+  }
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const dx = tx + 0.5 - x, dy = ty + 0.5 - y, d2 = dx * dx + dy * dy;
+    if (d2 > r2 * (1 + 1e-9) || (d2 > r2 * (1 - 1e-9) && Math.hypot(dx, dy) > sikt)) continue; // roten räknas bara på gränsen
+    const i = ty * W + tx, o = ororda(i);
     if (!(o > 0)) continue;
-    const a = areaOf(tx, ty), q = per.get(a) ?? { nu: 0, o: 0 };
-    q.o += o; q.nu += nu(i); per.set(a, q);
+    const a = Math.floor(ty / AREA) * bredd + Math.floor(tx / AREA);
+    let q = omr.indexOf(a);
+    if (q < 0) { q = omr.length; omr.push(a); nus.push(0); ors.push(0); }
+    ors[q] += o; nus[q] += nu(i);
   }
   return a => {
-    const ax = a % aw(), ay = Math.floor(a / aw());
+    const ax = a % bredd, ay = Math.floor(a / bredd);
     let n = 0, o = 0;
-    for (const [b, q] of per) if (Math.abs(b % aw() - ax) <= 1 && Math.abs(Math.floor(b / aw()) - ay) <= 1) { n += q.nu; o += q.o; }
+    for (let q = 0; q < omr.length; q++) if (Math.abs(omr[q] % bredd - ax) <= 1 && Math.abs(Math.floor(omr[q] / bredd) - ay) <= 1) { n += nus[q]; o += ors[q]; }
     return kvarDel(n, o);
   };
 }
 // vad området är värt som det är nu för den som står på (x, y)
 function areaNu(s: State, k: LKind, a: number, x: number, y: number) {
-  const kvar = arFynd(k) && somSaker(k) ? sakerSedda(s, k, x, y, siktVid(s, x, y))(a) : undefined;
+  const kvar = arFynd(k) && somSaker(k) ? sakerSedda(s, k, x, y, siktVid(s, x, y), a)(a) : undefined;
   return kvar === undefined ? areaValue(s, k, a) : areaValue(s, k, a, 'vaxer') * kvar;
 }
 // vad en ruta p ser är värd som den är nu, för den som frågar om många rutor utan att något ändras emellan

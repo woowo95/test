@@ -1460,17 +1460,28 @@ function naddaNu(s: State, extra: number, utan: number) {
 // stänger ett hus med yttermåtten w×h på platsen (x, y) in något som nåddes från elden? En vägg vid stranden kan lämna en
 // remsa mellan sig och vattnet som ingen kommer ut från: den som fiskade där när väggen blev klar gick rakt över sjön (v135).
 // Allt som nåddes utanför huset ska hänga ihop runt det
+let stangKvar = new Uint8Array(0), stangKo = new Int32Array(0); // arbetsytan, en och samma för alla frågor
 // reks = husets rektanglar (steg 16.3.7): en vägg i ett L stänger aldrig in mark tillsammans med en annan
 export function stangerIn(s: State, x: number, y: number, w: number, h: number, reks?: { x: number; y: number; w: number; h: number }[]) {
-  const fore = nadda(s), sedd = new Uint8Array(W * H), ko: number[] = [], rs = reks ?? [{ x, y, w, h }];
-  const kvar = (i: number) => { const xx = i % W, yy = (i - xx) / W; return fore.sedd[i] === 1 && !rs.some(r => xx >= r.x && xx < r.x + r.w && yy >= r.y && yy < r.y + r.h); };
-  let mal = 0;
-  for (let i = 0; i < W * H; i++) if (kvar(i)) { if (!mal) { sedd[i] = 1; ko.push(i); } mal++; }
-  for (let k = 0; k < ko.length; k++) {
-    const xx = ko[k] % W, yy = (ko[k] - xx) / W;
-    for (const [dx, dy] of GRANNAR4) { const nx = xx + dx, ny = yy + dy, i = ny * W + nx; if (inMap(nx, ny) && !sedd[i] && kvar(i)) { sedd[i] = 1; ko.push(i); } }
+  // frågas för varje plats som prövas: husets rutor stryks ur en kopia av de nådda rutorna, och de som hänger ihop med den första
+  // räknas av tills det visar sig om någon blev kvar (steg 16.3.652)
+  if (stangKo.length !== W * H) { stangKvar = new Uint8Array(W * H); stangKo = new Int32Array(W * H); } // kartan kan ha vuxit
+  const fore = nadda(s), kvar = stangKvar, ko = stangKo;
+  kvar.set(fore.sedd);
+  let mal = fore.n;
+  for (const r of reks ?? [{ x, y, w, h }]) for (let yy = Math.max(0, Math.ceil(r.y)); yy < Math.min(H, r.y + r.h); yy++) for (let xx = Math.max(0, Math.ceil(r.x)); xx < Math.min(W, r.x + r.w); xx++) { const i = yy * W + xx; mal -= kvar[i]; kvar[i] = 0; }
+  if (!mal) return false;
+  let n = 0;
+  const lagg = (i: number) => { kvar[i] = 0; ko[n++] = i; };
+  lagg(kvar.indexOf(1));
+  for (let k = 0; k < n && n < mal; k++) {
+    const i = ko[k], xx = i % W;
+    if (xx > 0 && kvar[i - 1]) lagg(i - 1);
+    if (xx < W - 1 && kvar[i + 1]) lagg(i + 1);
+    if (i >= W && kvar[i - W]) lagg(i - W);
+    if (i < W * H - W && kvar[i + W]) lagg(i + W);
   }
-  return ko.length < mal;
+  return n < mal;
 }
 // går det att ställa ett hinder på rutan extra i lagerplatsen z? Inget som nåddes från elden får stängas in (inte heller ett
 // hus vars öppning leder ut i lagret), alla rutor i lagerplatsen nås, och varje hinder i den (möblerna) har en nådd ruta rakt

@@ -8,7 +8,7 @@ import { utanforByn } from './omrade';
 import { balans } from './balans';
 import { blodas } from './blod';
 import { blocked, freeNear } from './byggnad';
-import { Djur, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, kroppAv, satDjurHalsa, skrammande } from './djur';
+import { Djur, bestandNu, FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, faglarFlygerBort, faglarOf, djurOf, dragOf, flockArtAv, flockOf, flockUt, gruppFlyr, halsaOf, kroppAv, satDjurHalsa, skrammande } from './djur';
 import { lamnaFallt, rymsDjuret, styckaFallt } from './styckning';
 import { KartStrid, djurSpel, kartStridBorja, kartStrider, stridRaknas } from './kartstrid';
 import { tingNas, garAttNa, carryKind, changed, minska, stacksOf } from './lager';
@@ -16,6 +16,7 @@ import { EFTER, Efter, STRIDSLAG } from './efterstrid';
 import { alive, byId, count, forstaGang, gjort, log, ova, stat } from './folk';
 import { skada } from './halsa';
 import { groundOf, markslag, tileOf } from './mark';
+import { vattenNu } from './sjo';
 import { DJUR } from './redskap';
 import { avst, clamp, rnd } from './slump';
 import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, StridRad, Uppstallning, ammoHar, bastaBurna, harUtbyte, chansMot, djurKampe, efterKampen, nyStrid, personKampe, vadretIStriden, vapnetsAmmo } from './strid';
@@ -26,6 +27,7 @@ import { KAMPAR, type KampeSortId } from './kampar';
 import { lookAround, plockad, trorOm } from './minne';
 import { kroppFart } from './gang';
 import { snoPaMarken, vaderNu } from './vader';
+import { fragaKoll } from './fraga';
 import { tingOf, toolsOf, wearTool } from './agande';
 import { tecken } from './religion';
 import { kn, learnK, useK } from './kunskap';
@@ -141,6 +143,7 @@ function letaPlats(s: State, p: Person) {
     if (!inMap(x, y) || tiles[y * W + x] === T.Vatten) continue;
     const v = tror(x, y);
     if (!(v > 0)) continue;
+    if (v / (d / fart + JAKT.smygSek) <= bv) continue; // slumpen och vägen hem gör bara rutan sämre: den kan inte bli den bästa (steg 16.3.652)
     const sc = v * (1 - JAKT.letaSlump * hash(salt, x, y)) / ((d + utanforByn(s, x, y)) / fart + JAKT.smygSek);
     if (sc > bv && !blocked(s, x + 0.5, y + 0.5)) { bv = sc; b = { x: x + 0.5, y: y + 0.5 }; }
   }
@@ -175,13 +178,41 @@ const jaktROf = (d: Djur) => FLOCKARTER[d.art]?.tal.jaktR ?? kaninR; // ... och 
 // djuren inom R rutor som går att jaga, där de är när jägaren inte skrämmer dem. Rådjuren (steg 6.6.2) och vildsvinen fälls bara
 // med kastvapnet och syns på längre håll. Bara de grupper som kan ha ett djur inom räckhåll räknas fram (kodgenomgången 3.10.25)
 const jagas = (s: State, id: number) => kartStrider(s).some(g => g.djur?.some(d => d.id === id)); // någon annan är redan framme vid djuret
+// Jägarens syn på djuren (steg 16.3.652): de djur som syns från en plats räknas en gång per slag och delas av dem som frågar därifrån.
+// Djuren viker undan för dem som skrämmer dem, utom för den som frågar: svaret gäller därför så länge klockan, platsen och räckvidden
+// är desamma, alla som skrämmer djuren står där de stod, och lika många av dem är den som frågar. Det gäller också bara så länge
+// inget djur dött, flytt eller kastats på, inget bygge eller fällt träd ändrat marken och beståndet är detsamma
+interface JaktSyn { nr: string; ref: unknown[]; pl: number[]; dj: Djur[] }
+const jaktSyner = new WeakMap<State, { t: number; syner: JaktSyn[] }>();
+export const SYNKOLL = { fragor: 0, raknade: 0 }; // hur många frågor och hur många som räknades (scenariot jaktsyn)
+const likaRad = (a: readonly unknown[], b: readonly unknown[]) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+function djurenHar(s: State, p: Person, R: number, kast: boolean): Djur[] {
+  const alla = skrammande(s), pl: number[] = [];
+  let egen = 0;
+  for (const q of alla) { if (q === p) egen = 1; pl.push(q.x, q.y); }
+  const nr = `${p.x},${p.y},${R},${kast ? 1 : 0},${egen},${s.byggV ?? 0},${s.fallda ?? 0}`;
+  const ref = [s.djurDoda, s.djurDoda?.length, s.djurFlykt, s.djurFlykt?.length, s.djurKast, s.djurKast?.length, s.faglarBorta, vattenNu(s), ...bestandNu(s)];
+  let m = jaktSyner.get(s);
+  if (!m || m.t !== s.now) jaktSyner.set(s, m = { t: s.now, syner: [] });
+  const rakna = () => {
+    const folk = egen ? alla.filter(q => q !== p) : alla, inom = (ut: number) => (gx: number, gy: number) => Math.hypot(gx - p.x, gy - p.y) < R + ut;
+    const dj = [...djurOf(s, s.now, folk, inom(KANIN_UT)), ...faglarOf(s, s.now, folk, inom(FAGEL_UT)).filter(d => avst(d, p) < kaninR)];
+    if (kast) for (const f of Object.values(FLOCKARTER)) dj.push(...flockOf(s, f, s.now, folk, inom(flockUt(f))));
+    return dj.filter(d => avst(d, p) < R);
+  };
+  SYNKOLL.fragor++;
+  const har = m.syner.find(c => c.nr === nr && likaRad(c.ref, ref) && likaRad(c.pl, pl));
+  if (har) return fragaKoll('jägarens syn', har.dj, rakna, true);
+  SYNKOLL.raknade++;
+  const dj = rakna();
+  m.syner.push({ nr, ref, pl, dj });
+  return dj;
+}
 function villebrad(s: State, p: Person, tk: Task, R: number): Djur[] {
-  const folk = skrammande(s).filter(q => q !== p), inom = (ut: number) => (gx: number, gy: number) => Math.hypot(gx - p.x, gy - p.y) < R + ut;
-  const dj = [...djurOf(s, s.now, folk, inom(KANIN_UT)), ...faglarOf(s, s.now, folk, inom(FAGEL_UT)).filter(d => avst(d, p) < kaninR)];
-  if (harKastvapen(p, tk)) for (const f of Object.values(FLOCKARTER)) dj.push(...flockOf(s, f, s.now, folk, inom(flockUt(f))));
+  const dj = djurenHar(s, p, R, harKastvapen(p, tk));
   const ryms = new Map<string, boolean>(); // bara det hen har plats för bredvid det hen redan bär (steg 16.3.432)
   const plats = (art: string) => { let r = ryms.get(art); if (r === undefined) { const rad = djurRad(art); ryms.set(art, r = rymsDjuret(s, p, tk, rad.sak, rad.mat)); } return r; };
-  return dj.filter(d => avst(d, p) < R && plats(d.art) && !jagas(s, d.id));
+  return dj.filter(d => plats(d.art) && !jagas(s, d.id));
 }
 // jägaren väljer bytet med högst värde (steg 10.2.37): det fällda djurets grundvärde, mindre ju längre bort det är, av dem inom R
 // rutor (och artens jaktR) som det finns en väg till. Det heliga djuret jagas inte, utom i svält (steg 10.3.15). Samma fråga
