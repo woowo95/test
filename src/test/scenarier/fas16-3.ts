@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { korBy, BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { valVakt } from '../../sim/val';
+import { turKrok } from '../../sim/minne';
 import { valRaknare } from '../valvakt';
 import { jaktPlatsVid } from '../../sim/rovdjursjakt';
 import { START as VID_START } from '../../sim/paborjat';
@@ -22975,6 +22976,62 @@ SCENARIER.varanArvs = {
     for (const var_ of PLATSER) {
       const r = prov(var_, 'dod', 'ingen'), k = prov(var_, 'kvar', 'partner');
       ut.push([`utan arvingar blir den byns, på ${var_} (${text(r)}), och lever ägaren är den kvar hens (${text(k)})`, r.lagt && r.fick[0].join() === '0,0,0,3' && !r.borta && k.lagt && k.fick[0].join() === '3,0,0,0']);
+    }
+    return ut;
+  },
+};
+
+// den som samlar frågar om turen går att göra nu (steg 16.3.657): en vuxen som mår bra i en by som kan facklan men inte har någon, där det act
+// ger är plockat inom 25 rutor och fattas i förrådet (har), medan de andra sover. Under en timme från klockan h räknas valen av act. En
+// tur efter grenar till en fackla (hamtar) räknas till ved, men att leta sten eller hämta tändmaterial räknas inte till bären: valt = alla, omojliga = de där turen inte gick att göra när hen valde den, vande = de som
+// slutade inom en minut utan att hen gått runt eller plockat något på platsen, och annat = det hen valde i stället
+function samlarval(act: SIM.Act, h: number, fro: number, har: Record<string, number>) {
+  const s = SIM.createState(fro, START); klockan(s, Math.floor(h)); s.now += (h % 1) * HOUR; tandEld(s); medHus(s); setMat(s, {});
+  for (const [k, n] of Object.entries(har)) SIM.setAmount(s, k, n);
+  s.ting = (s.ting ?? []).filter(t => t.k !== 'fackla');
+  for (const q of living(s)) (q.tek ??= {}).fackla = 1;
+  const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, z = SIM.zoneOf(s), slag = SIM.ACTS[act].resurs ?? 'gren';
+  for (let i = 0; i < SIM.W * SIM.H; i++) if (Math.hypot(i % SIM.W - z.x, Math.floor(i / SIM.W) - z.y) < 25) (s.plockat ??= {})[`${slag}:${i}`] = { n: 9, t: s.now };
+  const plock = () => s.stat?.[`runda_plock_${act}`] ?? 0, gjort = () => plock() + (s.stat?.[`runda_gang_${act}`] ?? 0), lyss = valVakt.lyss, annat = new Set<string>();
+  let valt = 0, omojliga = 0, vande = 0, nu: { t: number; gjort: number } | undefined;
+  valVakt.lyss = (b, q, fore) => {
+    lyss?.(b, q, fore);
+    const tk = q.task;
+    if (b !== s || q !== p || !tk) return;
+    if (nu && gjort() === nu.gjort && b.now - nu.t < SIM.MIN) vande++;
+    nu = undefined;
+    const mal = tk.sok || SIM.rundMal(tk);
+    if (tk.act !== act ? !(act === 'ved' && tk.hamtar === 'grenar') : act === 'samla' && mal) { annat.add(tk.act); return; }
+    valt++; nu = { t: b.now, gjort: gjort() };
+    if (!mal && !turKrok.gar(b, q, tk, { x: tk.tx, y: tk.ty })) omojliga++;
+  };
+  const lage = () => { for (const q of living(s)) {
+    if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 5 * HOUR, carry: 0, why: '' } as SIM.Task;
+    Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 });
+  } };
+  lage();
+  try { kor(s, 1, lage); } finally { valVakt.lyss = lyss; }
+  return { valt, omojliga, vande, annat: [...annat], plockat: plock(), nej: s.stat?.turenGarInte ?? 0 };
+}
+SCENARIER.turgar = {
+  lang: true,
+  text: 'Steg 16.3.657: den som väljer att samla grenar, eller bär och rötter, frågar först om turen går att göra nu. I skymningen utan något nära byn väljs nästa rad i stället för samma tur om och om igen, och på förmiddagen går hen',
+  kor: () => {
+    const ut: Koll[] = [];
+    for (const [namn, act, har, fron] of [
+      ['grenarna', 'ved', { ved: 0, grenar: 0, naver: 5, bar: 300 }, [6, 7, 8, 9]],
+      ['bären och rötterna', 'samla', { ved: 200, grenar: 100, bar: 1 }, [6, 7, 8, 9]],
+    ] as [string, SIM.Act, Record<string, number>, number[]][]) {
+      const kvall = fron.flatMap(f => [18, 18.5].map(h => samlarval(act, h, f, har))), dag = fron.map(f => samlarval(act, 10, f, har));
+      const rad = (r: typeof dag, k: 'valt' | 'omojliga' | 'vande' | 'plockat' | 'nej') => r.map(x => Math.round(x[k])).join(', ');
+      ut.push(
+        [`${namn} i skymningen: turen som inte går att göra blir ett nej i valet (${rad(kvall, 'nej')})`, kvall.reduce((a, r) => a + r.nej, 0) > 0],
+        [`${namn} i skymningen: ingen väljer en tur som inte går att göra (${rad(kvall, 'omojliga')} av ${rad(kvall, 'valt')} val)`, kvall.every(r => r.omojliga === 0)],
+        [`${namn} i skymningen: hen väljer inte turen om och om igen utan att göra något där (vände genast ${rad(kvall, 'vande')} gånger på en timme)`, kvall.every(r => r.vande < 5)],
+        [`${namn} i skymningen: hen gör något annat i stället (${[...new Set(kvall.flatMap(r => r.annat))].join(', ')})`, kvall.every(r => r.annat.length > 0)],
+        [`${namn} på förmiddagen: hen väljer turen (${rad(dag, 'valt')}), går och plockar i minst tre av fyra byar, och överallt där hen valde den (${rad(dag, 'plockat')})`,
+          dag.filter(r => r.valt > 0).length >= 3 && dag.every(r => !r.valt || r.plockat > 0)],
+      );
     }
     return ut;
   },

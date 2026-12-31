@@ -1356,6 +1356,12 @@ function omvagVikt({ s, p, v }: { s: State; p: Person; v: Val }) {
 const nattPlats = (s: State, p: Person, at: { x: number; y: number }) => iByn(s, at.x, at.y) && (ljusAt(s, at.x, at.y) > 0 || kanLysa(s, p) && !roomAt(s, at.x, at.y));
 // varför det raden valde inte går att göra nu (räknarens namn), eller undefined: samma frågor till varje rad
 function gorsInte({ s, p, v, light }: Ctx, r: Arbete, tj?: Tjanst) {
+  // blir det något av rundan (ACTS.runda) från platsen (steg 16.3.657)? Drar det hem genast och ligger inget där väljs nästa rad. Den som
+  // letar har redan frågat det (letaPlats), och turen med ett mål går dit målet finns (rundMal, malStalle)
+  if (ACTS[v.act].runda && !v.sok && !rundMal(v)) {
+    v.spot ??= spotFor(s, v.act, p);
+    if (!turKrok.gar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) return 'turenGarInte';
+  }
   // finns ingen väg till platsen raden valde är valet ogjort (steg 16.3.494): gången hade avbrutit det genast (gangKrok i gang.ts)
   if (v.spot && !gangKrok.nar(s, p, v, freeNear(s, v.spot.x, v.spot.y))) return 'ingenVagDit';
   // och får hen ta det arbetet ska hämta (steg 16.3.571)? Vilken handling det än är; åt ett företag är det ägarens
