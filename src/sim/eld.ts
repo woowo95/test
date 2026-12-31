@@ -347,7 +347,9 @@ function vantarPa(s: State, k: LetaSak, at?: number): Vantar[] {
 const hemma = (s: State, k: LetaSak, at?: number) => at === undefined ? harEllerPavag(s, k) - pavag(s, k) : agarensAv(s, at, k);
 // hur mycket mer det väger som väntar hemma på det den som letar bär (av båda slagen), än det en till av k skulle räcka till (steg 16.3.646).
 // Det andra bär hem räknas i det som fattas, och det som väntar fast stenen redan ligger hemma väntar också på hen. Bär hen inget är det 0. Högst 1
-export function hemMedStenen(s: State, t: Task, k: LetaSak) {
+// resa: vägen hem och hit igen mätt i sträckor. Letar hen vidare väntar det hemma en sträcka till, och vänder hen väntar nästa sten hela resan,
+// så långt bort väger nästa sten mer än nära byn
+export function hemMedStenen(s: State, t: Task, k: LetaSak, resa = 1) {
   let vantar = 0, nasta = 0;
   for (const q of Object.keys(TANDSOK) as LetaSak[]) {
     const bar = t.items?.[q] ?? 0;
@@ -356,7 +358,7 @@ export function hemMedStenen(s: State, t: Task, k: LetaSak) {
     if (bar > 0) vantar = Math.max(vantar, ko.find(x => x.till <= har + bar)?.v ?? 0);
     if (q === k) nasta = ko.find(x => x.till > allt)?.v ?? 0;
   }
-  return vantar > nasta ? Math.min(1, vantar - nasta) : 0;
+  return vantar > nasta * resa ? Math.min(1, vantar - nasta * resa) : 0;
 }
 // stenen till projektet id fattas i förrådet, men någon bär hem den
 export function barsHem(s: State, k: LetaSak, id: string) {

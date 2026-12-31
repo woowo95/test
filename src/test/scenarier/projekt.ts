@@ -439,7 +439,7 @@ function flinttur(o: { djur: number; flinta?: number; vem?: number }) {
 }
 SCENARIER.flintahem = {
   lang: true,
-  text: 'Steg 16.3.646: en sten till på en letartur är värd det som ännu fattas till det som väntar på den (Förråden, i fliken Människan). Bär den som letar redan flintan till kniven, och ligger djuren hemma och väntar på den, drar det hem, och hen vänder tidigare än i samma by utan djur. Bär hen ingen drar djuren inte alls. Den som väljer vad hen ska göra går inte ut efter flintan till kniven när någon redan bär hem den, och den som arbetar åt ett företag vänder för varorna ägaren väntar på efter samma regel. (Att ingen i de fattiga byarna bär långt mer än det som fattas, och att kniven inte saknas oftare, prövas i slaktredskap)',
+  text: 'Steg 16.3.646: en sten till på en letartur är värd det som ännu fattas till det som väntar på den (Förråden, i fliken Människan). Bär den som letar redan flintan till kniven, och ligger djuren hemma och väntar på den, drar det hem, och hen vänder tidigare än i samma by utan djur. Bär hen ingen drar djuren inte alls. Väntar något mer på nästa sten letar hen vidare när vägen hem och tillbaka tar längre tid än att söka lite till. Den som väljer vad hen ska göra går inte ut efter flintan till kniven när någon redan bär hem den, och den som arbetar åt ett företag vänder för varorna ägaren väntar på efter samma regel. (Att ingen i de fattiga byarna bär långt mer än det som fattas, och att kniven inte saknas oftare, prövas i slaktredskap)',
   kor: () => {
     const f3 = (x: readonly number[]) => x.map(v => v.toFixed(3)).join(', '), snitt = (x: readonly number[]) => x.reduce((a, b) => a + b, 0) / x.length;
     // draget för varje vuxen med 0, 1 och 3 flintor: djuren gör skillnaden, och bara för den som bär det kniven behöver
@@ -459,6 +459,14 @@ SCENARIER.flintahem = {
     };
     const N = Array.from({ length: 24 }, (_, i) => i), turer = (djur: number) => N.map(n => tur(djur, n)).filter(q => q.vidare !== undefined);
     const med = turer(40), utan = turer(0), vid = (x: typeof med) => snitt(x.map(q => q.vidare!));
+    // yxan väntar också på flinta: den som bär bara knivens sten, fyrtio rutor bort och vid byn. fler = nästa sten väntar någon på
+    const yxan = (bort: boolean, fler: boolean) => {
+      const { s, p, t } = flinttur({ djur: 40, flinta: 1 }), L = s.projektSaknar!.flinta!, kniv = L.ko!.find(q => q.k === 'kniv')!, m = SIM.bynsMitt(s);
+      L.ko = [kniv, ...(fler ? [{ k: 'yxa', n: 1, v: kniv.v / 4 }] : [])];
+      t.tx = m.x + (bort ? 40 : 2); t.ty = m.y;
+      return { ut: SIM.rundDrag(s, p, t).ut, avst: Math.hypot(t.tx - m.x, t.ty - m.y) };
+    };
+    const yb = yxan(true, true), yn = yxan(false, true), yi = yxan(true, false);
     // valet: en annan bär redan hem flintan till kniven. bar = så många hen bär
     const valt = (bar: number) => {
       const { s } = slaktby(40), [q, ...andra] = vuxna(s) as [SIM.Person, ...SIM.Person[]]; tandEld(s, 6); setAmount(s, 'flinta', 0); let n = 0, av = 0;
@@ -479,6 +487,7 @@ SCENARIER.flintahem = {
       [`med fyrtio fällda djur hemma drar det hem för den som bär en flinta (${f3(d1.map(q => q.ut))}) eller tre (${f3(d3.map(q => q.ut))}), och mer än utan djur (${f3(u1.map(q => q.ut))} med en)`, d1.every((q, i) => q.ut < 0 && q.ut < u1[i]!.ut) && d3.every(q => q.ut < 0)],
       [`bär hen ingen drar djuren inte hem (${f3(d0.map(q => q.ut))} med djur, ${f3(u0.map(q => q.ut))} utan)`, d0.every((q, i) => q.hem === 0 && Math.abs(q.ut - u0[i]!.ut) < 1e-9)],
       [`efter den första flintan letar hen vidare i ${vid(med).toFixed(1)} minuter när djuren väntar och ${vid(utan).toFixed(1)} utan djur, och bär hem ${snitt(med.map(q => q.max)).toFixed(1)} mot ${snitt(utan.map(q => q.max)).toFixed(1)} (${med.length} och ${utan.length} turer som gav flinta)`, med.length >= 8 && utan.length >= 8 && vid(med) < vid(utan) && snitt(med.map(q => q.max)) < snitt(utan.map(q => q.max))],
+      [`väntar yxan också, vänder den som bär knivens sten vid byn (${yn.ut.toFixed(3)}) men letar vidare ${yb.avst.toFixed(0)} rutor bort (${yb.ut.toFixed(3)}), där resan hem och tillbaka kostar mer än en sten till; väntar ingen på nästa sten vänder hen där också (${yi.ut.toFixed(3)})`, yn.ut < -SIM.RUNDA.hem && yb.ut > -SIM.RUNDA.hem && yi.ut < -SIM.RUNDA.hem],
       [`ingen går ut efter flinta när en annan bär hem det som behövs (${bars.n} av ${bars.av} val), men när ingen gör det (${ingen.n} av ${ingen.av})`, bars.n === 0 && ingen.n > 0],
       [`den anställda dras hem med flintan till knivarna ägaren har för få av (${a.med.toFixed(2)}), inte utan flinta (${a.utan.toFixed(2)}) och inte när ägaren inte väntar på något (${a.inget.toFixed(2)})`, a.med > 0 && a.utan === 0 && a.inget === 0],
     ];

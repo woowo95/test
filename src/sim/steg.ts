@@ -1722,7 +1722,8 @@ function drag(s: State, p: Person, tk: Task) {
   // stenarna, och inte hemma (tandSaknar i eld.ts, steg 16.3.565). För alla andra, också den som letar sten till ett bygge, drar den hem
   const letar = tk.sok ? letarNu(s, tk) : undefined;
   if (!letar || !tandSaknar(s, letar)) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
-  if (letar) ut -= RUNDA.vantar * hemMedStenen(s, tk, letar);
+  // letar hen vidare väntar det hemma en sträcka till; vänder hen väntar nästa sten vägen hem och hit igen (steg 16.3.646)
+  if (letar) { const h = bynsMitt(s); ut -= RUNDA.vantar * hemMedStenen(s, tk, letar, 2 * Math.hypot(tk.tx - h.x, tk.ty - h.y) / RUNDA.stracka); }
   const mod = clamp(MINNE.radslaMax - stat(p, 'mod', now) / 20, MINNE.radslaMin, MINNE.radslaMax);
   const hot = [...(s.vargar ?? []), ...rovarFlockar(s)]; // alla rövarflockar (steg 8.7.18)
   const fara = (x: number, y: number) => {
