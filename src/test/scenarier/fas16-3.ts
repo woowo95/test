@@ -22603,7 +22603,7 @@ SCENARIER.egenfamiljmat = {
       // syskonet vill ha barnets mat
       omvant: (s, a, b) => { const l = BAND.syskon(s, a, b); return { s, q: l.p, p: l.q }; },
     } satisfies Record<string, (s: SIM.State, a: SIM.Person, b: SIM.Person) => Lage> as Record<string, (s: SIM.State, a: SIM.Person, b: SIM.Person) => Lage>;
-    // p och q står vid förrådet och q äger den enda maten (n bär). De andra vilar långt bort. p är hungrig och går behovsstegen i en kvart
+    // p och q står vid förrådet och q äger den enda maten (n bär). De andra vilar långt bort. p är hungrig och går behovsstegen i tre timmar (frågan om en gåva ställs ungefär var trettionde minut)
     const by = (nr: number, band: string, n = 30, andra: (l: Lage) => void = () => {}) => {
       const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(nr, 0x2545f491)) | 0;
       try {
@@ -22614,7 +22614,7 @@ SCENARIER.egenfamiljmat = {
         for (const o of [p, q]) { o.x = z.x + 0.5; o.y = z.y + 0.5; }
         s.stackar!.push({ k: 'bar', n, c: 1, x: z.x, y: z.y, ag: { [q.id]: n } }); p.hunger = 0.1; andra(l); SIM.changed(s); s.stat = {};
         const fri = SIM.iHelaForradet(() => SIM.farTaSjalv(s, p, 'bar')), h0 = p.hunger;
-        for (let i = 0; i < 90; i++) { if (p.hunger < 0.3) SIM.needLadder(s, p, 10); s.now += 10_000; }
+        for (let i = 0; i < 1080; i++) { if (p.hunger < 0.3) SIM.needLadder(s, p, 10); s.now += 10_000; }
         const st = s.stat as Record<string, number>;
         return { fri, matt: p.hunger - h0, familj: st.gava_familjemat ?? 0, gava: st.gava_mat ?? 0, stulet: st.stold_mat ?? 0, skuld: q.stulet?.some(x => x.av === p.id) ?? false };
       } finally { SIM.slumpSkift.n = n0; }
@@ -22633,7 +22633,7 @@ SCENARIER.egenfamiljmat = {
     for (const a of folk) for (const b of folk) if (a !== b) { par++; const i = listor.some(l => l.has(a) && l.has(b)); if (i) ihop++; if (i !== SIM.sammaFamilj(s, a, b)) fel++; }
     return [
       [`det hemmaboende barnet äter fritt av förälderns bär (${visa(hemma)})`, fritt(hemma)],
-      [`det vuxna barnet med partner får inte ta dem själv (${gift.map(r => r.fri).join(', ')}), utan ber och får dem som gåva i ${gift.filter(r => r.gava > 0 && r.matt > 0.1).length} av ${N} byar`, gift.every(r => !r.fri && !r.familj && !r.stulet) && gift.filter(r => r.gava > 0 && r.matt > 0.1).length >= N * 0.75],
+      [`det vuxna barnet med partner får inte ta dem själv (${gift.map(r => r.fri).join(', ')}), utan ber och får dem som gåva (${gift.map(r => r.gava.toFixed(2)).join(', ')}; ${visa(gift)}) i ${gift.filter(r => r.gava > 0 && r.matt > 0.1).length} av ${N} byar`, gift.every(r => !r.fri && !r.familj && !r.stulet) && gift.filter(r => r.gava > 0 && r.matt > 0.1).length >= N * 0.75],
       [`har föräldern bara en portion ger hen den inte: det vuxna barnet som svälter ihjäl stjäl den i ${giftNod.filter(r => r.stulet > 0 && r.skuld).length} av ${N} byar`, giftNod.every(r => !r.familj && !r.gava) && giftNod.filter(r => r.stulet > 0 && r.skuld).length >= N / 2],
       [`det hemmaboende barnet tar också den sista portionen, och det är ingen stöld (${visa(hemmaNod)})`, hemmaNod.every(r => r.familj > 0 && !r.stulet && !r.skuld)],
       [`det föräldralösa barnet äter fritt av det gifta syskonets bär (${visa(sys)})`, fritt(sys)],
