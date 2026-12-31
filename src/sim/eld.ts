@@ -288,10 +288,10 @@ export const tinderShort = (s: State, tk?: Task) => tandSlag().some(k => amountO
 // den första elden läggs i en ring av stenar; ringen ligger kvar när elden slocknat. Stenar behövs också till en lägereld till (brasor.ts).
 // De och stenfötterna under väggarna (steg 16.3.404) är förrådsmålet för stenen (steg 10.11.4). Stenarna som någon bär hem räknas, så att ingen samlar fler än ringen behöver
 // och de som ligger på marken utanför lagret (burna till eldplatsen i flera vändor, eller från en lägereld som tagits isär)
-// Det som hämtats ur förrådet till ett arbete är inte på väg hem (steg 13.10.10), utom till tändningen, där stenarna blir ringen
-const pavag = (s: State, k: LetaSak) => living(s).reduce((n, q) => { const t = q.task, v = t?.items?.[k]; return v && (!(t.hamta || t.hamtad || t.site) || t.act === 'tanda') ? n + v : n; }, 0);
-// det den som tänder har i handen är eldens tills den brinner, och ingen bär hem det till något annat (steg 16.3.646)
-const iTandning = (s: State, k: LetaSak) => living(s).reduce((n, q) => n + (q.task?.act === 'tanda' ? q.task.items?.[k] ?? 0 : 0), 0);
+// Det som hämtats ur förrådet till ett arbete är inte på väg hem (steg 13.10.10), utom till elden (tillEld i handlingar.ts), där stenarna blir ringen
+const pavag = (s: State, k: LetaSak) => living(s).reduce((n, q) => { const t = q.task, v = t?.items?.[k]; return v && (!(t.hamta || t.hamtad || t.site) || ACTS[t.act].tillEld) ? n + v : n; }, 0);
+// det den som är på väg till elden har i handen är eldens tills den brinner, och ingen bär hem det till något annat (steg 16.3.646)
+const iTandning = (s: State, k: LetaSak) => living(s).reduce((n, q) => n + (q.task && ACTS[q.task.act].tillEld ? q.task.items?.[k] ?? 0 : 0), 0);
 const barsNu = (s: State, k: LetaSak) => pavag(s, k) - iTandning(s, k);
 const harEllerPavag = (s: State, k: LetaSak) => amountOf(s, k) + pavag(s, k) + (k === 'sten' ? stenOver(s) : 0);
 export type LetaSak = 'sten' | 'flinta';
