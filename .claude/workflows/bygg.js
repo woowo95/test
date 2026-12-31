@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Läget', detail: 'Björns svar på byggets kort tas in, och stegen som är avbockade eller väntar på ett kort hoppas över' },
     { title: 'Bygg', detail: 'en ny byggare per steg, och en ny efter varje nej från granskaren' },
     { title: 'Provgranska', detail: 'menar byggaren att ett prov mäter fel avgör en oberoende agent det och ändrar provet vid ja; Björn frågas inte' },
-    { title: 'Granska', detail: 'en granskare som bara får stegets nummer och ändringen svarar ja eller nej på fyra frågor' },
+    { title: 'Granska', detail: 'en granskare som bara får stegets nummer och ändringen svarar ja eller nej på fem frågor' },
     { title: 'Bocka av', detail: 'steget bockas av efter granskarens ja; annars skrivs det som är kvar i steget, Björn får ett kort och kedjan går vidare' },
   ],
 }
@@ -68,13 +68,14 @@ const DOM = {
     systemen: { ...SVAR, description: 'Går det nya genom registren och systemen som redan finns (en rad i ett register, en faktor i en poäng), i stället för en egen väg vid sidan av?' },
     utanSarfall: { ...SVAR, description: 'Är ändringen fri från särfall: villkor som nämner en viss sak, art, handling eller station vid namn, eller som tvingar fram ett resultat?' },
     scenariot: { ...SVAR, description: 'Prövar scenariot det dokumentet säger ska hända (verkan), och inte bara det som råkade byggas?' },
+    enklast: { ...SVAR, description: 'Är lösningen bra byggd: inget klart enklare sätt, ingen kod som gör samma sak som kod som redan finns, och ingen onödigt tung räkning?' },
     scenarioGront: { type: 'boolean', description: 'du körde stegets scenario och typkontrollen själv, och båda var gröna' },
     undantagTal: { type: 'string', description: 'talet från npm run undantag på den här koden, eller "saknas" om kommandot inte finns än' },
     nyaUndantag: { type: 'array', items: { type: 'string' }, description: 'varje nytt särfall i ändringen: fil, funktion och villkoret ordagrant; tom lista om inget' },
     punkter: { type: 'array', items: { type: 'string' }, description: 'det som måste rättas för ett ja, en sak per punkt: vad som är fel, var (fil och funktion) och vad dokumentet säger. Tom lista vid ja på allt' },
     tillBjorn: { type: 'string', description: 'en mening på vanlig svenska till Björn, som inte läser kod: vad steget gör i spelet nu, eller vad som är fel' },
   },
-  required: ['dokumentet', 'systemen', 'utanSarfall', 'scenariot', 'scenarioGront', 'undantagTal', 'nyaUndantag', 'punkter', 'tillBjorn'],
+  required: ['dokumentet', 'systemen', 'utanSarfall', 'scenariot', 'enklast', 'scenarioGront', 'undantagTal', 'nyaUndantag', 'punkter', 'tillBjorn'],
 }
 const BOCKAT = { type: 'object', properties: { gjort: { type: 'boolean' }, vad: { type: 'string' } }, required: ['gjort', 'vad'] }
 const LAGET = {
@@ -170,12 +171,13 @@ Du är granskaren för steg ${nr} i Färdplanen. En byggare har byggt steget; du
 1. Läs steget i Färdplanen (sök på numret) och avsnitten som "Läs:" pekar på i designdokumentet. Skriv upp för dig själv, punkt för punkt, vad som ska finnas efter steget.
 2. Läs ändringen: git diff ${fran}..HEAD (och git log ${fran}..HEAD). Läs också koden runt omkring, så att du ser om det nya sitter ihop med det som redan finns.
 3. Kör typkontrollen (npm run check) och stegets scenario (npm run scenario -- namnet; du hittar det i ändringen). Kör npm run undantag om kommandot finns i package.json och ange talet; annars "saknas".
-4. Svara ja eller nej på de fyra frågorna, var och en med det i koden och dokumentet som visar det:
+4. Svara ja eller nej på de fem frågorna, var och en med det i koden och dokumentet som visar det:
    - dokumentet: gör koden allt steget och avsnitten säger, och inget annat? En enklare variant än dokumentets är ett nej. Gå igenom din lista från punkt 1.
    - systemen: går det nya genom registren och systemen som finns (SAKER, ACTS, ARBETEN, STATIONER, TAMDJUR, TAKTER, förrådsmålen, projekten, värdet, ägandet och de andra i CLAUDE.md), så att det köps, ärvs, värderas, väljs och räknas som allt annat? En egen väg vid sidan av är ett nej.
    - utanSarfall: är ändringen fri från särfall? Ett särfall är ett villkor i logiken som nämner en viss sak, art, handling eller station vid namn (k === 'ved', art !== 'hund') där en rad eller ett fält i registret kunde säga samma sak, eller ett villkor som tvingar fram ett resultat (gaffatejp i CLAUDE.md). Att skilja slag åt inom en typ (vägg eller golv) är inget särfall. Lista varje nytt särfall i nyaUndantag.
    - scenariot: prövar scenariot det dokumentet säger ska hända (verkan), eller bara det som byggdes? Ett scenario som sätter upp resultatet själv och sedan läser av det prövar ingenting. Är ett prov som fanns före steget ändrat så att det kräver mindre, utan en commit med raden "Provgranskad: ja", är det ett nej; följer ändringen av att steget ändrat vad dokumentet säger är den rätt.
-5. Vid tvekan: nej. Ett ja betyder att du själv sett det i koden.${rek ? `
+   - enklast: är lösningen bra byggd? Nej när det finns ett klart enklare sätt som ger samma sak i spelet, när koden gör det en funktion som finns redan gör, när den lämnar död kod efter sig, eller när något räknas varje slag, eller för varje person eller ruta, utan att det behövs. Ett nej kräver att du beskriver det bättre sättet så konkret att det går att bygga: vilken fil, vilken funktion och varför det är bättre. Kan du inte det är svaret ja; smak, namn och stil är aldrig ett nej.
+5. Vid tvekan: nej, utom på enklast. Ett ja betyder att du själv sett det i koden.${rek ? `
    Byggaren frågade Björn om något dokumentet inte avgör och byggde efter rekommendationen: ${rek}. Räkna den som det dokumentet säger tills Björn svarat.` : ''}
 6. punkter: allt som måste rättas för ett ja, en sak per punkt, så konkret att en ny byggare kan rätta det utan att fråga: vad som är fel, var, och vad dokumentet säger.
 7. tillBjorn: en mening på vanlig svenska om vad steget gör i spelet nu eller vad som är fel. Björn läser inte kod.
@@ -194,13 +196,13 @@ Steg ${nr} i Färdplanen är påbörjat (ändringen till och med ${String(commit
 ${punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}
 Ändra inget annat i dokumentet och inga filer.`
 
-// domen räknas här, inte av granskaren: ja på alla fyra, grönt scenario och inget nytt särfall
-const godkant = d => !!d && d.dokumentet.ja && d.systemen.ja && d.utanSarfall.ja && d.scenariot.ja && d.scenarioGront && !(d.nyaUndantag || []).length
+// domen räknas här, inte av granskaren: ja på alla fem, grönt scenario och inget nytt särfall
+const godkant = d => !!d && d.dokumentet.ja && d.systemen.ja && d.utanSarfall.ja && d.scenariot.ja && d.enklast.ja && d.scenarioGront && !(d.nyaUndantag || []).length
 const allaPunkter = d => [
   ...(d.punkter || []),
   ...(d.nyaUndantag || []).map(u => `Nytt särfall som ska bort (in i registret eller systemet): ${u}`),
   ...(d.scenarioGront ? [] : ['Typkontrollen eller stegets scenario är inte grönt hos granskaren.']),
-  ...['dokumentet', 'systemen', 'utanSarfall', 'scenariot'].filter(k => !d[k].ja).map(k => `Nej på frågan "${DOM.properties[k].description}": ${d[k].varfor}`),
+  ...['dokumentet', 'systemen', 'utanSarfall', 'scenariot', 'enklast'].filter(k => !d[k].ja).map(k => `Nej på frågan "${DOM.properties[k].description}": ${d[k].varfor}`),
 ].filter((p, i, a) => a.indexOf(p) === i)
 
 // en agent kan skriva ordet "tom" i ett fält som ska vara en tom sträng: det räknas som tomt, och beroende måste vara ett stegnummer
