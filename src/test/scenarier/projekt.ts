@@ -116,15 +116,51 @@ SCENARIER.material = {
     ];
   },
 };
+// en tur till matförrådet (steg 16.3.679): maten ligger mellan bufferten och taket, och bara arbetet act ger mat, R portioner i arbetstimmen med p:s
+// händer. Det raden fyllaMat väljer, hur mycket en full tur ger (portioner) och turens värde, med samma slump för alla arbeten
+function matTur(act: SIM.Act, R: number) {
+  const s = by(4), p = vuxna(s)[0]!; s.delning = { andel: 1 };
+  while (living(s).length < 20) nyInvanare(s, living(s).length % 2 ? 'k' : 'm', 30);
+  const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 12, h: 4, slag: 'mat' }, { x: z.x, y: z.y + 4 + 2 * SIM.LAGER.bredvid + 1, w: 12, h: 4, slag: 'material', namn: 'Materiallager', prio: 1 }]; SIM.touch(s); // plats för en full tur av vilket arbete som helst
+  for (const q of living(s)) q.task = undefined; for (const h of SIM.stacksOf(s)) h.n = h.dold = 0; SIM.tidy(s); // inget annat är på väg in
+  for (let i = 0, n = 200; i < 8; i++) { setFood(s, Math.round(n)); n *= (SIM.buffert(s, 'mat') + SIM.lyxtak(s, 'mat')) / 2 / SIM.foodDaysAll(s); }
+  s.matTimmar = {};
+  for (const a of Object.keys(SIM.ACTS) as SIM.Act[]) if (SIM.ACTS[a].behov === 'mat') for (const r of [undefined, ...Object.keys(SIM.ACTS[a].redskap ?? {})])
+    s.matTimmar[r ? `${a}:${r}` : a] = { n: 1e6 * (a === act ? R / SIM.kunnaFart(s, p, a, r) : 1e-3), h: 1e6 };
+  Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined, rngs: { val: 7 } });
+  s.arbBehov = undefined; SIM.arbetsTimme(s);
+  const rad = SIM.forbattraKandidater(s, p).find(k => k.id === 'fyllaMat'), f = SIM.fullTur(s, p, { act });
+  return { valt: rad?.gor().act, sc: rad?.sc ?? 0, tur: f.n * Object.values(SIM.matAv(f.k)).reduce((n, m) => n + m!, 0), ryms: SIM.turDel(s, p, { act }), mellan: SIM.foodDaysAll(s) > SIM.buffert(s, 'mat') && SIM.foodDaysAll(s) < SIM.lyxtak(s, 'mat') };
+}
+// slåttern bland förbättringarna (steg 16.3.679): så många arbetstimmar ett hö kostar när rutan slås, och så många som raden slatterForb räknar med
+// (nyttan av en full börda hö, delad med radens värde och bördans hö; medel av många dragningar)
+function slatterTur() {
+  const s = by(5), p = vuxna(s)[0]!, m = SIM.bynsMitt(s); klockan(s, 10);
+  (p.tek ??= {}).staket = 1; SIM.setAmount(s, 'grenar', 800); SIM.setAmount(s, 'rep', 2); SIM.setAmount(s, 'torrgras', 0);
+  for (let i = 0; i < 4; i++) SIM.nyttTamdjur(s, 'far', m.x + i % 2, m.y + (i >> 1), undefined, s.now - 3 * SIM.DAY);
+  SIM.hageKlar(s, p, -1); for (let v = SIM.hageVal(s, p), n = 0; v && n < 400; v = SIM.hageVal(s, p), n++) SIM.hageKlar(s, p, v.i);
+  if (SIM.angUppgift(s, p)) SIM.angKlar(s, p);
+  s.kal = SIM.nyKalender(s.now, SIM.SOMMAR); const g = SIM.groundOf(s); for (const i of SIM.angRutor(SIM.angarOf(s)[0]!)) g.cover[i] = Math.max(g.cover[i]!, SIM.HIGH);
+  SIM.addTool(s, 'skara', p); SIM.setAmount(s, 'torrgras', 0);
+  let sc = 0; for (let i = 0; i < 200; i++) sc += (SIM.forbattraKandidater(s, p).find(k => k.id === 'slatterForb')?.sc ?? 0) / 200;
+  const tur = SIM.fullTur(s, p, { act: 'samla', hamtar: 'torrgras' }).n;
+  return { slar: SIM.VINTER.slaMin / 60 / (1 - SIM.VAL.turGang) / SIM.kunnaFart(s, p, 'slatter') / SIM.VINTER.ho, raknar: SIM.VAL.forbHo * SIM.materialKvar(s, p, 'torrgras') / sc / tur };
+}
 SCENARIER.forbattra = {
-  text: 'Förbättra är aldrig tom (steg 6.1.18): när maten och veden räcker och inget projekt finns prövar man sig fram mot en teknik, arbetar där en öppen teknik kan komma eller går i lära',
+  text: 'Förbättra är aldrig tom (steg 6.1.18): när maten och veden räcker och inget projekt finns prövar man sig fram mot en teknik, arbetar där en öppen teknik kan komma eller går i lära. Påfyllningen av förrådet värderas efter hur mycket turen ger (steg 16.3.679): en liten och en stor tur som ger lika mycket i timmen väger lika',
   lang: true,
   kor: () => {
     const s = createState(4, START);
     let sett = 0;
     kor(s, 12 * 24, v => { for (const p of living(v)) if (p.task?.why?.startsWith('Byn har det den behöver')) sett++; });
-    const n = s.stat?.forbattra ?? 0;
-    return [[`på 12 dygn (12 år i spelet) valdes Förbättra ${n} gånger (${sett} steg med skälet "Byn har det den behöver")`, n > 0 && sett > 0]];
+    const n = s.stat?.forbattra ?? 0, ho = slatterTur();
+    const lika = [2, 10].map((R): [string, boolean] => {
+      const liten = matTur('jakt', R), stor = matTur('samla', R), kvot = liten.sc / stor.sc;
+      const ratt = liten.valt === 'jakt' && stor.valt === 'samla' && liten.mellan && stor.mellan && liten.ryms === 1 && stor.ryms === 1 && liten.tur * 4 < stor.tur;
+      return [`${R} portioner i timmen: jaktturen på ${liten.tur} och bärturen på ${stor.tur} portioner väger lika per arbetstimme (${kvot.toFixed(2)} gånger)`, ratt && Math.abs(kvot - 1) < 0.01];
+    });
+    return [[`på 12 dygn (12 år i spelet) valdes Förbättra ${n} gånger (${sett} steg med skälet "Byn har det den behöver")`, n > 0 && sett > 0], ...lika,
+      [`slåttern räknar med det arbete en slagen ruta kostar (${(ho.raknar * 60).toFixed(1)} minuter per hö mot ${(ho.slar * 60).toFixed(1)})`, Math.abs(ho.raknar / ho.slar - 1) < 0.05]];
   },
 };
 SCENARIER.arbetspabud = {

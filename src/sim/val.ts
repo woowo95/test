@@ -686,7 +686,8 @@ const faror = (c: Ctx) => c.f ??= dangers(c.s);
 // Förbättra dämpas mjukt (steg 10.11.20): när hungern är en fara tas raderna på Förbättra och projekten med chansen VAL.projFara
 // (en dragning per val), som bygget dämpas (byggDampning). Kylan dämpar inget (steg B.74): den som fryser värmer sig först genom
 // prioriteringen, och de andra arbetar som vanligt
-const slatterRad = ({ s, p, v }: Ctx, i = slaVal(s, p)) => { if (i === undefined) return false; const lie = freeTools(s, p, 'lie') > 0; projektVal(v, { act: 'slatter', text: lie ? 'Slår det höga gräset på ängen med lien.' : 'Slår det höga gräset på ängen med skäran.', min: VINTER.slaMin / (lie ? LIE_FART : 1) / kunnaFart(s, p, 'slatter') /* lien slår tre gånger så fort (steg 12.2.6) */, tool: 'skara', spot: { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, ref: i }, 'Gräset på slåtterängen står högt'); return true; };
+const slatterMin = (s: State, p: Person) => VINTER.slaMin / (freeTools(s, p, 'lie') > 0 ? LIE_FART : 1) / kunnaFart(s, p, 'slatter'); // lien slår tre gånger så fort (steg 12.2.6)
+const slatterRad = ({ s, p, v }: Ctx, i = slaVal(s, p)) => { if (i === undefined) return false; const lie = freeTools(s, p, 'lie') > 0; projektVal(v, { act: 'slatter', text: lie ? 'Slår det höga gräset på ängen med lien.' : 'Slår det höga gräset på ängen med skäran.', min: slatterMin(s, p), tool: 'skara', spot: { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, ref: i }, 'Gräset på slåtterängen står högt'); return true; };
 // den som är skadad eller sjuk tar Förbättra mer sällan, efter hur svårt (kroppLust, steg 12.1.46): vilan väger tyngre än förbättringarna
 const forbNu = (c: Ctx) => { const f = faror(c), ch = (f.svalt ? VAL.projFara : 1) * kroppLust(c.p, c.s.now); return ch >= 1 || (c.forb ??= rnd(c.s, 'val', c.p) < ch); };
 // lat: hur mycket tidigare den lata tar grundbehoven
@@ -860,14 +861,15 @@ export const FORBATTRA: readonly ForbRad[] = [
   } },
   // brödet (steg 9.6.23): hur mycket som fattas av bröden byn vill ha (brodBrist)
   { id: 'baka', inne: true, natt: true, kand: c => { const { s, p, v } = c; if (!(c.a >= ALDER.grillar && kanBaka(s, p))) return undefined; const t = SIM_bakugn(s)!; return { act: 'baka', sc: VAL.forbBaka * brodBrist(s) * brus(c), gor: () => projektVal(v, { act: 'baka', text: forstaDel('baka').text, min: forstaDel('baka').min, spot: vidStation(t), ref: t.id }, 'Byn behöver bröd') }; } },
-  // slåttern när inget går förlorat än (steg 10.11.21): höet efter vad byn vill ha mer av det
-  { id: 'slatterForb', ute: true, kand: c => { const i = slaVal(c.s, c.p); if (i === undefined) return undefined; return { sc: vardePerKostnad(VAL.forbHo * materialKvar(c.s, c.p, 'torrgras'), turKostnad(c, { act: 'slatter' })) * brus(c), gor: () => { slatterRad(c, i); } }; } },
-  // förråden mot taket: behovet över bufferten (dag: wBy och wWood sjunker mot taket) delat med det en full tur kostar (turKostnad)
+  // slåttern när inget går förlorat än (steg 10.11.21): höet efter vad byn vill ha mer av det, och en slagen ruta efter hur mycket hö den ger (turVarde)
+  { id: 'slatterForb', ute: true, kand: c => { const i = slaVal(c.s, c.p); if (i === undefined) return undefined; return { sc: turVarde(VAL.forbHo * materialKvar(c.s, c.p, 'torrgras'), { ger: VINTER.ho, kostar: platsTid(slatterMin(c.s, c.p) / 60) }, helTur(c, { act: 'samla', hamtar: 'torrgras' })) * brus(c), gor: () => { slatterRad(c, i); } }; } },
+  // förråden mot taket: behovet över bufferten (dag: wBy och wWood sjunker mot taket) delat med det en full tur kostar (turKostnad);
+  // maten kan komma av olika arbeten, och där gäller behovet en full samlartur (turVarde, steg 16.3.679)
   { id: 'fyllaMat', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'mat' ? d.best : d.rad.mat.act, M = FORRADSMAL.mat;
     // mot taket räknas också maten som inte håller (foodDaysAll), per jag (jagRum): så räknar taket, medan bufferten bara räknar det som håller
     const b = buffert(c.s, 'mat'), tak = lyxtak(c.s, 'mat'), alla = tak - jagRum(c.s, 'mat', vemsTur(c.s, c.p)) + pavagDygn(c.s, c.p, 'mat'), w = alla > b ? Math.min(d.wFood, mjuktTak(alla, b, tak, M.min, M.minMatt)) : d.wFood; // matens vikt (steg 15.1.211)
-    return { sc: vardePerKostnad(w, turKostnad(c, { act })) * turVikt(c, { act }) * brus(c), gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${rackerTid(d.fd)}`, { fyller: true }) };
+    return { sc: turVarde(w, helTur(c, { act }), helTur(c, { act: 'samla' })) * turVikt(c, { act }) * brus(c), gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${rackerTid(d.fd)}`, { fyller: true }) };
   } },
   { id: 'fyllaVed', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'ved' ? d.best : d.rad.ved.act;
@@ -1983,14 +1985,26 @@ const TURTIMMAR: Record<Resurs, (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>, r: Res
   mat: (c, t, r) => { if (t.hamtar) return undefined; const { s, p } = c, tool = redskapFor(s, p, t.act, faror(c)).tool; return iResurs(r, turBorda(s, p, t)) / perTimme(s, t.act, tool) / kunnaFart(s, p, t.act, tool); },
   ved: ({ s, p }) => { const v = vedTimmar(s, p); return v === undefined ? undefined : v * fullTur(s, p, { act: 'hugga' }).n; },
 };
+// arbetet på platsen med vägen dit och hem (turGang)
+const platsTid = (tim: number) => tim / (1 - VAL.turGang);
 // det en full tur kostar p i arbetstimmar, med samma mått som projektens kostnad. Det som inte har en rad i TURTIMMAR räknas efter
 // sakens grundvärde, som räknar arbetet på platsen och inte vägen dit (turGang). Den skicklige gör turen på kortare tid
 const turKostnad = (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>) => minns(c, `kostar_${t.act}_${t.hamtar ?? ''}`, () => {
   const { s, p } = c, b = ACTS[t.act].behov, tim = b && TURTIMMAR[b](c, t, b);
   if (tim !== undefined) return tim * ARBETE;
   const { k, n } = fullTur(s, p, t);
-  return n * grundvarde(k) / (1 - VAL.turGang) / kunnaFart(s, p, t.act);
+  return platsTid(n * grundvarde(k)) / kunnaFart(s, p, t.act);
 });
+// en tur mätt i det den ger (portionerna av ett behov, annars sakerna) och det den kostar i arbetstimmar: helTur är en full börda
+interface Turmatt { ger: number; kostar: number }
+const helTur = (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>): Turmatt => {
+  const b = t.hamtar ? undefined : ACTS[t.act].behov;
+  return { ger: minns(c, `ger_${t.act}_${t.hamtar ?? ''}`, () => b ? iResurs(b, turBorda(c.s, c.p, t)) : fullTur(c.s, c.p, t).n), kostar: turKostnad(c, t) };
+};
+// värdet av turen t när nyttan gäller en full tur av matt med samma händer (steg 16.3.679): turen ger så stor del av nyttan som den bär hem
+// av den fulla turens mängd, och kostar sin egen tid. Delen räknas i kostnaden, så att två turer som ger lika mycket i timmen väger
+// lika hur små de än är (minKostnad gäller då kostnaden för lika mycket)
+const turVarde = (nytta: number, t: Turmatt, matt: Turmatt) => t.ger > 0 ? vardePerKostnad(nytta, t.kostar * matt.ger / t.ger) : 0;
 const turGang = (del: number) => del / (VAL.turGang + (1 - VAL.turGang) * del);
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel),
 // och lyxtaket på samma skala (takBy, aldrig större än matlagret rymmer, steg 16.3.90)
