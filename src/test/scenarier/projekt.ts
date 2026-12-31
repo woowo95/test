@@ -460,6 +460,8 @@ SCENARIER.slaktredskap = {
     const x: { djur: number[]; utan: number[]; knivar: number[]; slaktade: number; mat: number; flinta: number; mer: number; mest: number }[] = [];
     await pool(FATTIG_N.map((n, i) => async () => { x[i] = await korJson('fattigby.ts', [String(n)], `den fattiga byn (slumpföljd ${n})`); }), 4);
     const sum = (a: readonly number[]) => a.reduce((b, c) => b + c, 0), tim = x.map(q => q.utan.filter(v => v >= 10).length), djur = x.map(q => q.djur.filter((v, h) => v >= 10 || q.utan[h]! >= 10).length), vantat = x.filter((_q, i) => djur[i]! >= 2), mat = sum(x.map(q => q.mat)) / x.length, sprid = 1.09;
+    // timmarna kommer klumpvis i några få byar: slumpens marginal är två medelfel av andelen med byn som enhet, som för maten
+    const del = sum(tim) / Math.max(1, sum(djur)), delMax = FATTIG_FORE.del646 + 2 * Math.sqrt(sum(x.map((_q, i) => (tim[i]! - del * djur[i]!) ** 2))) / Math.max(1, sum(djur));
     const med = slaktVal({ kniv: true }), utan = slaktVal({}), inga = slaktVal({ vilt: 0 });
     const en = slaktVal({ flinta: 1 }), slackt = slaktVal({ flinta: 1, eld: false }), slut = slaktVal({ flinta: 1, ved: 0 }), borr = slaktVal({ flinta: 1, eld: false, borr: true });
     const noll = slaktVal({ flinta: 0 }), nollUtan = slaktVal({ flinta: 0, vilt: 0 }), nollKniv = slaktVal({ flinta: 0, kniv: true });
@@ -485,7 +487,7 @@ SCENARIER.slaktredskap = {
     };
     const l = [0, 1, 2, 3, 4].map(n => lev(n)), e = Array.from({ length: 10 }, (_, n) => lev(n, true)), andel = (q: { slakt: number; gor: number; val: number }) => `${q.slakt} slaktar och ${q.gor} gör en kniv av ${q.val} val`;
     return [
-      [`i de ${x.length} fattiga byarna låg minst tio fällda djur i förrådet i ${djur.join(', ')} timmar av sex, och kniven saknades i ${tim.join(', ')} av dem: ${(100 * sum(tim) / Math.max(1, sum(djur))).toFixed(0)} % (före steg 16.3.604 ${(100 * FATTIG_FORE.del).toFixed(0)} %, och före 16.3.646 ${(100 * FATTIG_FORE.del646).toFixed(0)} %)`, sum(djur) >= 6 && sum(tim) / sum(djur) <= FATTIG_FORE.del646],
+      [`i de ${x.length} fattiga byarna låg minst tio fällda djur i förrådet i ${djur.join(', ')} timmar av sex, och kniven saknades i ${tim.join(', ')} av dem: ${(100 * del).toFixed(0)} % (före steg 16.3.604 ${(100 * FATTIG_FORE.del).toFixed(0)} %, och före 16.3.646 ${(100 * FATTIG_FORE.del646).toFixed(0)} %, högst ${(100 * Math.min(delMax, FATTIG_FORE.del / 3)).toFixed(0)} % med slumpen)`, sum(djur) >= 6 && del <= Math.min(delMax, FATTIG_FORE.del / 3)],
       [`medan minst tio djur väntade på en kniv bar någon hem flinta i ${sum(x.map(q => q.flinta)).toFixed(0)} minuter, högst ${Math.max(...x.map(q => q.mest))} åt gången, och i ${sum(x.map(q => q.mer)).toFixed(0)} av dem mer än dubbelt så många som fattades`, x.every(q => q.mer === 0)],
       [`de ${vantat.length} byarna där djuren låg i minst två timmar slaktade ${vantat.map(q => q.slaktade.toFixed(0)).join(', ')} djur och stycken, och byarna hade till slut ${x.map(q => q.knivar.at(-1)).join(', ')} knivar`, vantat.length >= 2 && vantat.every(q => q.slaktade > 0) && x.every(q => q.knivar.every(k => k <= 3))],
       [`maten den sista timmen: ${x.map(q => q.mat.toFixed(2)).join(', ')} dygn, i snitt ${mat.toFixed(2)} (före ${FATTIG_FORE.mat}, minst ${(FATTIG_FORE.mat - 2 * sprid / Math.sqrt(x.length)).toFixed(2)} med slumpen)`, mat >= FATTIG_FORE.mat - 2 * sprid / Math.sqrt(x.length)],
