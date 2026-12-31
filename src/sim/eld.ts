@@ -290,6 +290,9 @@ export const tinderShort = (s: State, tk?: Task) => tandSlag().some(k => amountO
 // och de som ligger på marken utanför lagret (burna till eldplatsen i flera vändor, eller från en lägereld som tagits isär)
 // Det som hämtats ur förrådet till ett arbete är inte på väg hem (steg 13.10.10), utom till tändningen, där stenarna blir ringen
 const pavag = (s: State, k: LetaSak) => living(s).reduce((n, q) => { const t = q.task, v = t?.items?.[k]; return v && (!(t.hamta || t.hamtad || t.site) || t.act === 'tanda') ? n + v : n; }, 0);
+// det den som tänder har i handen är eldens tills den brinner, och ingen bär hem det till något annat (steg 16.3.646)
+const iTandning = (s: State, k: LetaSak) => living(s).reduce((n, q) => n + (q.task?.act === 'tanda' ? q.task.items?.[k] ?? 0 : 0), 0);
+const barsNu = (s: State, k: LetaSak) => pavag(s, k) - iTandning(s, k);
 const harEllerPavag = (s: State, k: LetaSak) => amountOf(s, k) + pavag(s, k) + (k === 'sten' ? stenOver(s) : 0);
 export type LetaSak = 'sten' | 'flinta';
 // vad byn saknar av stenarna och flintan, det man letar efter vid stenarna (steg 13.10.10): ett enda svar, som styr poängen,
@@ -326,7 +329,7 @@ export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== unde
 // som den och de före behöver, med det som lämnas kvar till elden: till är det antalet
 interface Vantar { k?: string; v: number; till: number }
 function vantarPa(s: State, k: LetaSak, at?: number): Vantar[] {
-  const eld = at === undefined ? TANDSOK[k].vill(s) : 0;
+  const eld = at === undefined ? Math.max(0, TANDSOK[k].vill(s) - iTandning(s, k)) : 0;
   let n = 0, kvar = eld;
   const ko: LetaKo[] = [...(at === undefined ? s.projektSaknar?.[k]?.ko ?? [] : foretagKo(s, at, k))].sort((a, b) => b.v - a.v);
   return [...(eld ? [{ v: Infinity, till: eld }] : []), ...ko.map(q => { n += q.n; kvar = Math.max(kvar, q.spar ?? 0); return { k: q.k, v: q.v, till: n + kvar }; })];
@@ -339,7 +342,7 @@ export function hemMedStenen(s: State, t: Task, k: LetaSak) {
   for (const q of Object.keys(TANDSOK) as LetaSak[]) {
     const bar = t.items?.[q] ?? 0;
     if (bar <= 0 && q !== k) continue;
-    const ko = vantarPa(s, q, t.at), har = hemma(s, q, t.at), allt = har + (t.at === undefined ? pavag(s, q) : bar);
+    const ko = vantarPa(s, q, t.at), har = hemma(s, q, t.at), allt = har + (t.at === undefined ? barsNu(s, q) : bar);
     if (bar > 0) vantar = Math.max(vantar, ko.find(x => x.till <= har + bar)?.v ?? 0);
     if (q === k) nasta = ko.find(x => x.till > allt)?.v ?? 0;
   }
@@ -348,7 +351,7 @@ export function hemMedStenen(s: State, t: Task, k: LetaSak) {
 // stenen till projektet id fattas i förrådet, men någon bär hem den
 export function barsHem(s: State, k: LetaSak, id: string) {
   const till = vantarPa(s, k).find(q => q.k === id)?.till, har = hemma(s, k);
-  return till !== undefined && till > har && till <= har + pavag(s, k);
+  return till !== undefined && till > har && till <= har + barsNu(s, k);
 }
 // letas saken bland stenarna? Då har den ett mål i ACTS.samla.mal med ett skäl för den som letar
 export const letas = (k: string): k is LetaSak => !!(ACTS.samla.mal as Record<string, { skal?: string } | undefined>)[k]?.skal;
