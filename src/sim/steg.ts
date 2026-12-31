@@ -60,7 +60,7 @@ import { tittaSteg } from './sport';
 import { addTool, harReceptVatten, redskapIHanden, taReceptVatten, tidyTools, urHanden } from './agande';
 import { kvEffekt } from './kvalitet';
 import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
-import { needLadder, noticeTheft, atAvBordan, stulet, takeMaterial, getable, ataPortion, brukTimme } from './behov';
+import { needLadder, noticeTheft, atAvBordan, stulet, takeMaterial, getable, ataPortion, brukTimme, harMat, kanStjalaMat } from './behov';
 import { farTaSjalv, iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, avbryt, backSpot, barHem, barSlag, bordSlag, carryKind, fetchSpot, helaIBordan, load, pickUp, placeTools, sakerPaGolvet, loadOf, storeLoad, tidyStore, wearStore, use, put, amountOf, iRackhall, iBordan, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, isTool, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGBRIST, SLAGVILL, bearbeta, djurTillHands, forstRuttnar, taljaKlar, twineRope, wearUsed } from './redskap';
@@ -1714,7 +1714,9 @@ function drag(s: State, p: Person, tk: Task) {
   let ut = RUNDA.ut + RUNDA.nyfiken * stat(p, 'nyfikenhet', now) / 20 + RUNDA.mod * stat(p, 'mod', now) / 20;
   if (a < ALDER.vuxen || a >= ALDER.gammal || halsa(p) < RUNDA.svagHalsa) ut *= RUNDA.svag;
   const under = (v: number) => Math.max(0, 0.5 - v) * 2;
-  ut -= RUNDA.borda * Math.min(1, load(tk, s) / Math.max(1, bordPlats(s, p))) + RUNDA.behov * (under(p.hunger) + under(p.torst) + under(p.rest));
+  // hungern drar dit maten finns: hem när det finns mat att gå till (samma fråga som ataVal i val.ts), annars ligger vägen till den ute (steg 16.3.657)
+  const hunger = under(p.hunger), mat = hunger > 0 && (harMat(s, p) || kanStjalaMat(s, p));
+  ut -= RUNDA.borda * Math.min(1, load(tk, s) / Math.max(1, bordPlats(s, p))) + RUNDA.behov * ((mat ? hunger : 0) + under(p.torst) + under(p.rest));
   ut -= RUNDA.mork * (isLight(now) ? clamp(1 - (19 - h) / RUNDA.morkTim, 0, 1) : 1);
   // kylan drar dit värmen finns: hem till elden, men för den som letar just det elden saknar för att tändas ligger vägen till värmen vid
   // stenarna, och inte hemma (tandSaknar i eld.ts, steg 16.3.565). För alla andra, också den som letar sten till ett bygge, drar den hem
