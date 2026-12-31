@@ -1928,13 +1928,13 @@ const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Obje
 const fyllda = new WeakMap<Task, { by: State; nyckel: string; v: boolean }>();
 export function turenFyllt(s: State, p: Person, t: Task) {
   if (!t.fyller) return false;
-  const nyckel = fyllNyckel(s, p, t), c = fyllda.get(t);
+  const nyckel = fyllNyckel(s, p, t), c = fyllda.get(t); FYLLKOLL.fragor++;
   if (c && c.by === s && c.nyckel === nyckel) return fragaKoll(`turenFyllt för ${p.name}`, c.v, () => turenFylltNu(s, p, t));
   const v = turenFylltNu(s, p, t); FYLLKOLL.n++;
   fyllda.set(t, { by: s, nyckel, v });
   return v;
 }
-export const FYLLKOLL = { n: 0 }; // så många gånger svaret räknats från början (scenariot fyllminne)
+export const FYLLKOLL = { fragor: 0, n: 0 }; // så många gånger det frågats och svaret räknats från början (scenariot fyllminne)
 const bordan = (t: Task) => { let n = `${t.act}`; for (const k in t.items) n += ` ${k}${t.items[k]}`; n += ` ${t.carry || 0}`; for (const h of kastHamtar(t)) n += ` ${h.k}${h.n}`; return n; };
 const attNr = new WeakMap<object, number>(); let attN = 0; // svaret om högarna är samma objekt så länge det gäller (attBaraIn): numret säger vilket
 function fyllNyckel(s: State, p: Person, t: Task) {

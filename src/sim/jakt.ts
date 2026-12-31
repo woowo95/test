@@ -184,9 +184,9 @@ const jagas = (s: State, id: number) => kartStrider(s).some(g => g.djur?.some(d 
 // inget djur dött, flytt eller kastats på, inget bygge eller fällt träd ändrat marken och beståndet är detsamma
 interface JaktSyn { nr: string; ref: unknown[]; pl: number[]; dj: Djur[] }
 const jaktSyner = new WeakMap<State, { t: number; syner: JaktSyn[] }>();
-export const SYNKOLL = { fragor: 0, raknade: 0 }; // hur många frågor och hur många som räknades (scenariot jaktsyn)
+export const SYNKOLL = { fragor: 0, raknade: 0 }; // hur många frågor och hur många som räknades (scenariot fyllminne)
 const likaRad = (a: readonly unknown[], b: readonly unknown[]) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
-function djurenHar(s: State, p: Person, R: number, kast: boolean): Djur[] {
+export function djurenHar(s: State, p: Person, R: number, kast: boolean): Djur[] {
   const alla = skrammande(s), pl: number[] = [];
   let egen = 0;
   for (const q of alla) { if (q === p) egen = 1; pl.push(q.x, q.y); }

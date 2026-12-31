@@ -729,6 +729,7 @@ function occupancy(s: State, ts = tingOf(s)) {
 }
 // samma bild av lagret för den som bara läser den, en gång per fråga
 const lagret = (s: State) => iFraga(s, 'lagret', () => occupancy(s));
+const egenBild = (o: Occ): Occ => Object.assign(new Map(o), { redskap: new Map(o.redskap), eld: o.eld, fram: o.fram }); // för den som lyfter högar i bilden (lyft): den delade ändras aldrig
 const asStack = (t: Ting): Stack => ({ k: t.k, n: t.c, c: t.c, x: t.x!, y: t.y!, ag: t.agare !== BYN ? { [t.agare]: t.c } : undefined, gor: t.halv?.gor, klar: t.halv && halvKlar(t.halv), id: t.id, q: t.q });
 // slaget som ligger på varje ruta i lagerplatserna (en hög eller ett redskap), för platsen i lagret (forradsmal.ts): en ruta där
 // något annat ligger rymmer inget av slaget
@@ -2168,7 +2169,7 @@ export function platsHemma(s: State, k: string, borda: number, fam: Person[] = [
   for (const n of [...fore, borda]) {
     let rest = n - lagg(inne, n), bort = 0, b: BytRuta | undefined;
     // när de lediga rutorna är fulla: rutorna slaget får byta till sig, en i taget
-    while (rest > 1e-9 && (b = bastByte(byten ??= bytRutor(s, k, occ), k, rest))) {
+    while (rest > 1e-9 && (b = bastByte(byten ??= bytRutor(s, k, egenBild(occ)), k, rest))) {
       const q = b; byten = byten.filter(o => o !== q); if (raknad.has(key(q.x, q.y))) continue;
       const v = Math.min(rest, q.r); rest -= v; inne.led += q.r - v; bort += tar?.(q.ut) ?? 0;
     }

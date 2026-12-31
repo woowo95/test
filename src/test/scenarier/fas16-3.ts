@@ -22731,3 +22731,60 @@ SCENARIER.utantro = {
     ];
   },
 };
+
+SCENARIER.fyllminne = {
+  lang: true,
+  text: 'Steg 16.3.652: samlaren räknar om det som fyller matbördan bara när bördan, förrådet, byn eller hållbarheten (tiden) ändrats, inte för varje ruta hen prövar, och jägarens syn på djuren räknas en gång per slag och delas av dem som frågar från samma plats. Varje sparat svar är detsamma som ett nyräknat, också i två byar som levt länge',
+  kor: () => {
+    const rader: [string, boolean][] = [];
+    const FK = SIM.FYLLKOLL, K = SIM.SYNKOLL, F = SIM.FRAGEKOLL, spara = [{ ...FK }, { ...K }, { ...F }];
+    try {
+    // samlaren: samma tur, och en fråga för varje ruta hen prövar
+    const b = lagerBy(20, 12, 0, false), s = b.s, [p, q] = vuxna(s) as [SIM.Person, SIM.Person]; b.matTill(0.3 * SIM.lyxtak(s, 'mat'));
+    const uppgift = (items?: Record<string, number>) => ({ act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, items, fyller: {}, why: '', dark: false }) as SIM.Task;
+    const t = p.task = uppgift({ bar: 3 });
+    const x0 = p.x, svar: boolean[] = []; let fel = 0;
+    // 40 rutor frågas: så många gånger räknas svaret, och är det samma som för en ny uppgift som inget minne har
+    const rutor = (n = 40) => { const n0 = SIM.FYLLKOLL.n; let v = false; for (let i = 0; i < n; i++) { p.x = x0 + i % 5 / 10; v = SIM.turenFyllt(s, p, t); } const raknade = SIM.FYLLKOLL.n - n0; p.x = x0; if (SIM.turenFyllt(s, p, { ...t }) !== v) fel++; svar.push(v); return raknade; };
+    const forst = rutor(), igen = rutor();
+    rader.push([`40 rutor räknas en gång (${forst}), och de 40 nästa inte alls (${igen})`, forst === 1 && igen === 0]);
+    const efter: [string, () => void][] = [
+      ['hen plockat ett bär till', () => { t.items!.bar!++; }],
+      ['förrådet fyllts över taket', () => { b.matTill(1.5 * SIM.lyxtak(s, 'mat')); }],
+      ['förrådet tömts igen', () => { b.matTill(0.3 * SIM.lyxtak(s, 'mat')); }],
+      ['en annan är på väg hem med mat', () => { q.task = { ...uppgift({ bar: 9 }), phase: 'back' }; }],
+      ['den andra bär mer', () => { q.task!.items!.bar = 400; }],
+      ['den andra lämnat turen', () => { q.task = undefined; }],
+      ['tiden gått två minuter', () => { s.now += 2 * SIM.MIN; }],
+      ['någon dött', () => { living(s).find(x => x !== p && x !== q)!.died = s.now; }],
+    ];
+    const om = efter.map(([namn, f]) => { f(); return { namn, n: rutor() }; });
+    rader.push([`svaret räknas om, en gång för 40 rutor, när ${om.map(o => `${o.namn} (${o.n})`).join(', ')}`, om.every(o => o.n === 1)]);
+    rader.push([`varje svar är detsamma som ett nyräknat (${fel} fel), och turen är full bara med fullt förråd (${svar.map(v => v ? 'full' : 'inte').join(', ')})`, !fel && !svar[0] && svar[3] === true && !svar[4]]);
+    // jägarna: två som står på samma plats
+    const j = SIM.createState(3, START), [a, c] = vuxna(j) as [SIM.Person, SIM.Person], hare = SIM.djurOf(j)[0]!;
+    for (const x of living(j)) { x.task = undefined; x.x = 2; x.y = 2; } // byn är långt bort, så att den inte skrämmer haren
+    const smyg = () => ({ act: 'jakt', phase: 'do', tx: hare.x, ty: hare.y, until: j.now + SIM.HOUR, carry: 0, why: '', dark: false }) as SIM.Task;
+    for (const x of [a, c]) { x.x = hare.x + 2; x.y = hare.y; x.task = smyg(); }
+    const R = 14, ser = (...folk: SIM.Person[]) => { const n0 = K.raknade; const v = folk.map(x => SIM.djurenHar(j, x, R, true).map(d => d.id).sort((m, n) => m - n).join()); return { n: K.raknade - n0, v }; };
+    const lika = (x: { v: string[] }) => { const k = SIM.cloneState(j), v = SIM.djurenHar(k, k.people.find(o => o.id === a.id)!, R, true).map(d => d.id).sort((m, n) => m - n).join(); return x.v.every(o => o === v); };
+    const delad = ser(a, c, a, c), delLika = lika(delad);
+    rader.push([`två jägare på samma plats som frågar fyra gånger i samma slag räknar en gång (${delad.n}) och ser samma djur (${delad.v[0]})`, delad.n === 1 && delLika && delad.v[0]!.split(',').includes(String(hare.id))]);
+    c.x += 3; const annan = ser(a, c); c.x -= 3;
+    rader.push([`står den ene på en annan plats räknar hen själv (${annan.n} räkningar)`, annan.n >= 1]);
+    j.now++; const slag2 = ser(a, c), l2 = lika(slag2);
+    (j.djurDoda ??= []).push({ id: hare.id, t: j.now } as never); const dod = ser(a, c), l3 = lika(dod);
+    rader.push([`synen räknas om i nästa slag (${slag2.n}) och när ett djur fällts (${dod.n}: ${dod.v[0] || 'inget'}), och är då densamma som en nyräknad`, slag2.n === 1 && dod.n === 1 && l2 && l3 && !dod.v[0]!.split(',').includes(String(hare.id))]);
+    // två byar som levt länge: varje sparat svar räknas om och jämförs, och de flesta frågorna får sitt svar ur minnet
+      for (const [namn, fran] of [['1-15', 150], ['4634-25', 130]] as [string, number][]) { // minuterna fram till dess att de samlar som mest
+        const by = lasBy(fileURLToPath(new URL(`../../../test/facit-byar/${namn}.json.gz`, import.meta.url)));
+        const ga = (min: number) => { for (const slut = by.now + min * SIM.MIN; by.now < slut;) SIM.step(by, Math.min(5, SIM.nastaSteg(by))); };
+        ga(fran); Object.assign(F, { pa: true, var: 1, n: 0 }); F.fel.length = 0; const k0 = { ...FK };
+        ga(20); F.pa = false;
+        const fr = FK.fragor - k0.fragor, ra = FK.n - k0.n;
+        rader.push([`by ${namn}, 20 minuter: ${F.n} sparade svar räknades om och ${F.fel.length} var gamla${F.fel.length ? ` (${F.fel.slice(0, 3).join('; ')})` : ''}; samlarna frågade ${fr} gånger om turen är full, och svaret räknades från början ${ra} gånger`, F.n > 1000 && !F.fel.length && fr > 100 && ra < fr * 0.8]);
+      }
+    } finally { [FK, K, F].forEach((o, i) => Object.assign(o, spara[i])); F.fel.length = 0; }
+    return rader;
+  },
+};
