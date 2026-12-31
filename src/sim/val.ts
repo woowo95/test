@@ -89,7 +89,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 // hur många av saken k p bär i händerna på en tur (det tunga: så många som ryms, steg 10.10.2)
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
-import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, stacksOf, platsHemma, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
+import { garAttNa, lagerVersion, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, stacksOf, platsHemma, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
 import { LIV, dodVal } from './liv';
 import { BYGG, avail, bedFor, bitItem, bitKostnad, buildJob, forbKvar, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
@@ -106,7 +106,7 @@ import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
-import { fragaAndrad, iFraga, medFragor } from './fraga';
+import { fragaAndrad, fragaKoll, iFraga, medFragor } from './fraga';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -1814,10 +1814,11 @@ function somMat(ut: Record<string, number>, k: string, n: number) {
 // Det som hämtats ur förrådet till ett arbete är inte på väg in. Den som flyttar högar (fältet flyttar) har det hen bär på väg in: det som
 // lyftes i förrådet räknas som det räknades där, så att förrådet inte ser mindre ut medan högen flyttas (steg 16.3.578)
 const INGET: Record<string, number> = {};
+const barIn = (t: Task) => { const d = ACTS[t.act]; return !!d && !!(d.behov || d.arbete && d.ger || d.flyttar) && !(t.hamta || t.hamtad || t.site); }; // turen bär in något i förrådet
 function pavagHos(s: State, q: Person, barBara = false): Record<string, number> { return iFraga(s, `pavag${q.id}${barBara ? 'b' : ''}`, () => pavagHosNu(s, q, barBara)); }
 function pavagHosNu(s: State, q: Person, barBara: boolean): Record<string, number> {
   const t = q.task, d = t && ACTS[t.act];
-  if (!t || !d || !(d.behov || d.arbete && d.ger || d.flyttar) || t.hamta || t.hamtad || t.site) return INGET;
+  if (!t || !d || !barIn(t)) return INGET;
   const bar = loadOf(t); if (t.urForradet) return bar;
   const ut: Record<string, number> = {}, mat = matTur(t); let burenMat = 0;
   for (const k in bar) burenMat += somMat(ut, k, bar[k]!);
@@ -1922,8 +1923,28 @@ const raknarMed = (s: State, p: Person, t: Pick<Task, 'act' | 'hamtar'>) => Obje
 // än räknar med det valet redan visste (fyller): valdes turen fast förrådet var fullt, eller skulle bli det av det de andra är ute efter, får
 // hen ta en sak, så att ingen går hem tom för det. Bara turen som valts för att fylla förrådet frågar: den som är ute för något annat (en
 // teknik, ett bygge, tändmaterialet) går sitt pass ut
+// Svaret sparas på uppgiften över slagen (steg 16.3.652) och räknas om när det byn räknar med ändras: förrådet, bygget, bördorna (fyllNyckel) och, för
+// matens hållbarhet, förbrukningen och hungern, som ändras långsamt med tiden, varje ny minut. Samlaren frågar för varje ruta hen prövar
+const fyllda = new WeakMap<Task, { by: State; nyckel: string; v: boolean }>();
 export function turenFyllt(s: State, p: Person, t: Task) {
-  const f = t.fyller; if (!f) return false;
+  if (!t.fyller) return false;
+  const nyckel = fyllNyckel(s, p, t), c = fyllda.get(t);
+  if (c && c.by === s && c.nyckel === nyckel) return fragaKoll(`turenFyllt för ${p.name}`, c.v, () => turenFylltNu(s, p, t));
+  const v = turenFylltNu(s, p, t); FYLLKOLL.n++;
+  fyllda.set(t, { by: s, nyckel, v });
+  return v;
+}
+export const FYLLKOLL = { n: 0 }; // så många gånger svaret räknats från början (scenariot fyllminne)
+const bordan = (t: Task) => { let n = `${t.act}`; for (const k in t.items) n += ` ${k}${t.items[k]}`; n += ` ${t.carry || 0}`; for (const h of kastHamtar(t)) n += ` ${h.k}${h.n}`; return n; };
+const attNr = new WeakMap<object, number>(); let attN = 0; // svaret om högarna är samma objekt så länge det gäller (attBaraIn): numret säger vilket
+function fyllNyckel(s: State, p: Person, t: Task) {
+  const hog = attBaraIn(s); let h = attNr.get(hog); if (!h) attNr.set(hog, h = ++attN);
+  let n = `${lagerVersion()} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${p.varsel ? 1 : 0} ${t.hamtar ?? ''} ${Math.floor(s.now / MIN)} ${h} ${living(s).length} ${bordan(t)}`;
+  for (const q of living(s)) if (q !== p && q.task && barIn(q.task)) n += `|${bordan(q.task)}${q.task.urForradet ? 'u' : ''}`; // bara det de andra bär in räknas (pavagHos)
+  return n;
+}
+function turenFylltNu(s: State, p: Person, t: Task) {
+  const f = t.fyller!;
   return medFragor(s, () => fyllmatt(s, p, t, pavagHos(s, p, true), true, turBorda(s, p, t))).some(m => {
     const harEn = m.bar > 0 && m.bar >= m.en - 1e-9;
     return m.har + m.bar + m.en > (harEn ? m.tak : Math.max(m.tak, (f[m.id] ?? 0) + m.en)) + 1e-9;

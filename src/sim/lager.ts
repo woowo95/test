@@ -19,8 +19,8 @@ import { ATA, isFamily } from './behov';
 import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
-import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap, fragMinne } from './typer';
-import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga } from './fraga';
+import { Act, DAY, H, HOUR, HOUR_S, MIN, Person, State, T, Task, W, inMap, fragMinne } from './typer';
+import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga, laget } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -277,7 +277,7 @@ export function taBortLager(s: State, z: Zone) {
 // finns: slagen som har en stack någonstans, i förrådet eller utanför (och det gömda i sin värdstack), steg 12.1.184
 // lagrade och ute: stackarna i förrådet och de utanför det (steg 16.3.578)
 // per: alla stackar per slag, i och utanför förrådet, i stackarnas ordning (steg 12.1.186): frågorna om ett slag går bara igenom dess stackar
-interface Summa { st: Stack[]; n: Record<string, number>; w: Record<string, number>; ag: Map<string, Del | undefined>; agKlar?: true; lagrade: Stack[]; ute: Stack[]; finns: Set<string>; per: Map<string, Stack[]> }
+interface Summa { st: Stack[]; n: Record<string, number>; w: Record<string, number>; ag: Map<string, Del | undefined>; agKlar?: true; lagrade: Stack[]; ute: Stack[]; finns: Set<string>; finnsI?: Map<readonly string[], readonly string[]>; per: Map<string, Stack[]> }
 const summor = new WeakMap<State, Summa>();
 function summa(s: State) {
   const st = stacksOf(s), c = summor.get(s);
@@ -364,9 +364,17 @@ export const alltIByn = (s: State, k: string) => avenUnderVattnet(() => amountOf
 const na = (s: State, a: { x: number; y: number }) => aven || garAttNa(s, a.x, a.y);
 // summorna över de stackar som går att nå, räknade en gång per ändring av kartan och lagret; går allt att nå är de förrådets egna
 const narSummor = new WeakMap<State, { av: Summa; v: Uint8Array; ny: Summa }>();
+let summaFraga = 0, summaSvar: Summa | undefined; // summorna medan samma fråga pågår (fraga.ts): inget i förrådet eller på kartan har ändrats
 function narSumma(s: State): Summa {
-  const av = summa(s), v = aven ? undefined : narKarta(s);
-  if (!v) return av;
+  if (aven) return summa(s);
+  const nr = fragaNr(s);
+  if (nr && nr === summaFraga) return fragaKoll('summorna över det som går att nå', summaSvar!, () => narSummaNu(s));
+  const v = narSummaNu(s);
+  if (nr) { summaFraga = nr; summaSvar = v; }
+  return v;
+}
+function narSummaNu(s: State): Summa {
+  const av = summa(s), v = narKarta(s);
   const c = narSummor.get(s);
   if (c && c.av === av && c.v === v) return c.ny;
   const na = (_s: State, a: Stack) => v[key(Math.floor(a.x), Math.floor(a.y))]! > 0; // kartan är redan hämtad
@@ -1142,6 +1150,13 @@ export function slagFinns(s: State, k: string) {
     nara.slag = m; nara.v = lagerV; nara.st = st; nara.aven = aven;
   }
   return nara.slag.has(k);
+}
+// de av slagen som finns (slagFinns), i listans ordning: räknat en gång per ändring av förrådet för varje lista (steg 16.3.652)
+export function slagSomFinns(s: State, slag: readonly string[]): readonly string[] {
+  if (nara) return slag.filter(k => slagFinns(s, k));
+  const c = narSumma(s), m = c.finnsI ??= new Map(); let l = m.get(slag);
+  if (!l) m.set(slag, l = slag.filter(k => slagFinns(s, k)));
+  return l;
 }
 // det som väljs och planeras (valet av arbete, vad som ska hämtas och var) ser hela förrådet, också mitt i ett arbete
 // (vid: platsen för arbetet, där det som burits dit i flera vändor ligger utanför lagret: det räknas med, hamtning.ts)
@@ -2268,7 +2283,30 @@ function tillBygge(s: State) {
 }
 // det som ligger utanför förrådet och ska bäras in, per slag (steg 16.3.578): det byn vill ha in (villHaIn) och har plats för (inneSpot, eller bytPlats)
 // och som går att nå (garAttNa, och inte i sjön eller i en vägg), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
-export function attBaraIn(s: State): Record<string, number> { return iFraga(s, 'attBaraIn', () => attBaraInNu(s)); }
+// Svaret sparas över slagen (steg 16.3.652) och är samma objekt så länge det gäller: det räknas om när förrådet, det som går att nå, bygget eller arbetena
+// ändras (attNyckel) och, för förrådsmålen som följer förbrukningen, varje ny minut
+const attSparat = new WeakMap<State, { nyckel: string; sum: Summa; v: Record<string, number> }>();
+export function attBaraIn(s: State): Record<string, number> {
+  return iFraga(s, 'attBaraIn', () => {
+    const l = laget(); if (l === undefined) return attBaraInNu(s);
+    const sum = narSumma(s), nyckel = attNyckel(s) + l, c = attSparat.get(s);
+    if (c && c.sum === sum && c.nyckel === nyckel) return fragaKoll('attBaraIn', c.v, () => attBaraInNu(s), true);
+    const v = attBaraInNu(s); attSparat.set(s, { nyckel, sum, v });
+    return v;
+  });
+}
+const platsText = (a: { x: number; y: number }) => `${a.x},${a.y}`;
+// det svaret räknas av utöver stackarna: platserna där någon arbetar och det arbetet behöver där (tillArbete, behovsVidPlats), och det en jägare ska hämta
+function attNyckel(s: State) {
+  const folk = living(s); let n = `${lagerV} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${folk.length} ${Math.floor(s.now / MIN)}`;
+  for (const p of folk) {
+    const t = p.task; if (!t) continue;
+    if (platsKrok.pagar(s, p)) { n += `|${p.id} ${t.act} ${t.phase} ${platsText(arbetsplats(p, t))}`; for (const k in t.items) n += ` ${k}${t.items[k]}`; }
+    else if (t.hamtad || t.vanda || t.site) n += `|${platsText(arbetsplats(p, t))}`;
+    for (const h of kastHamtar(t)) n += `|${h.k}${h.n} ${platsText(h)}`;
+  }
+  return n;
+}
 function attBaraInNu(s: State): Record<string, number> {
   const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
   const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(), svar = new Map<string, boolean>(); let occ: Occ | undefined;

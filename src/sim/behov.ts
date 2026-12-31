@@ -20,7 +20,7 @@ import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, arFamilj, arKyrka, sumOf } from './egendom';
-import { ataKan, farTaSjalv, tingNas, agarna, amountOf, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
+import { ataKan, farTaSjalv, tingNas, agarna, amountOf, carryOff, familjens, farTa, fromByn, helt, iBordan, kyrkornas, slagSomFinns, iRackhall, iHelaForradet, lastensAgare, loadOf, urBordan, urHanderna, matdelar, mayTake, narmasteMed, ownMove, ownedSum, ownsAmount, ownsId, put, takeFood, type Uttag, use, villageAmount, farTaUr, type Stack } from './lager';
 import { eatPoison } from './fynd';
 import { ata } from './naring';
 import { ratt } from './matlagning';
@@ -208,18 +208,18 @@ export const gar = (s: State, p: Person, b: Behov, k: string) => !b.gar || b.gar
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
 // utan familjens: det p har innan hen tar av familjen
 function hasFor(s: State, p: Person, b: Behov, utan?: 'familjen') {
-  let n = 0, delar: number[] | undefined;
+  let n = 0, i = 0, delar: number[] | undefined; const finns = slagSomFinns(s, b.slag);
   for (const k of b.slag) {
     let m = iBordan(p, k); // med det hen bär (steg 11.1.77)
-    if (slagFinns(s, k)) { m += farTaSjalv(s, p, k, utan); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
+    if (finns[i] === k) { i++; m += farTaSjalv(s, p, k, utan); for (const o of delar ??= matdelar(s, p)) m += ownsId(s, o, k); }
     if (m > 0 && gar(s, p, b, k)) n += m * perOf(b, k);
   }
   return n;
 }
 // allt p äger för behovet, eller (at) bara det av det som at använder
-export function ownFor(s: State, p: Person, b: Behov, at?: Person) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = ownsAmount(s, p, k); if (m > 0 && (!at || gar(s, at, b, k))) n += m * perOf(b, k); } return n; }
+export function ownFor(s: State, p: Person, b: Behov, at?: Person) { let n = 0; for (const k of slagSomFinns(s, b.slag)) { const m = ownsAmount(s, p, k); if (m > 0 && (!at || gar(s, at, b, k))) n += m * perOf(b, k); } return n; }
 // sitt eget och familjens: den som har det byter inte till sig mer (Behovsstegen: eget, familjens som gåva, sedan ett byte)
-function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) { const m = farTaSjalv(s, p, k, 'byn'); if (m > 0 && gar(s, p, b, k)) n += m * perOf(b, k); } return n; }
+function egetFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of slagSomFinns(s, b.slag)) { const m = farTaSjalv(s, p, k, 'byn'); if (m > 0 && gar(s, p, b, k)) n += m * perOf(b, k); } return n; }
 // p behöver det och har inget att ta: varken eget, familjens, byns eller en matdels (Behovsstegen). utan familjens: för det hen bär, som
 // är hens eget och äts före familjens
 const lacksFor = (s: State, p: Person, b: Behov, utan?: 'familjen') => b.behover(s, p) && hasFor(s, p, b, utan) < b.minst;
@@ -247,7 +247,7 @@ export function atAvBordan(s: State, p: Person, t: Task, owner = p.id) {
 // bufferten per jag (steg 6.2.20): hur stor del av maten i förrådet som är byns (resten äger invånarna; en tom by räknas som byns)
 export function bynsMatAndel(s: State) {
   let all = 0, by = 0;
-  for (const k of MAT.slag) { if (!slagFinns(s, k)) continue; const a = amountOf(s, k), per = perOf(MAT, k); all += a * per; by += Math.max(0, a - ownedSum(s, k)) * per; }
+  for (const k of slagSomFinns(s, MAT.slag)) { const a = amountOf(s, k), per = perOf(MAT, k); all += a * per; by += Math.max(0, a - ownedSum(s, k)) * per; }
   return all > 0 ? by / all : 1;
 }
 // ... hur många dygn maten som familjen fam äger räcker för den (den som saknar familj är sin egen familj)
@@ -344,7 +344,7 @@ const medPerson = (s: State, o: Offer): Offer => { const q = o.id > BYN ? byId(s
 // alla ägare av det som fyller behovet b där frågan ställs, utom p själv och kyrkorna: invånarna och budgetens delar (steg 16.3.579)
 function agareFor(s: State, p: Person, b: Behov): Offer[] {
   const n = new Map<number, number>();
-  for (const k of b.slag) if (slagFinns(s, k)) for (const o of agarna(s, k)) if (o.id !== p.id && !arKyrka(o.id)) n.set(o.id, (n.get(o.id) ?? 0) + o.n * perOf(b, k));
+  for (const k of slagSomFinns(s, b.slag)) for (const o of agarna(s, k)) if (o.id !== p.id && !arKyrka(o.id)) n.set(o.id, (n.get(o.id) ?? 0) + o.n * perOf(b, k));
   return [...n].filter(([, m]) => m >= b.minst).sort(([a], [c]) => a - c).map(([id, m]) => medPerson(s, { id, n: m }));
 }
 // vem p stjäl av: helst av den hen inte tycker om, allra helst av sin ärkefiende, och oftare av den som har mycket
