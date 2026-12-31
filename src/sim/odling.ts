@@ -20,7 +20,7 @@ import { nyttVarubruk } from './varubruk';
 import { ledigaRedskap, ledigtTing, nTools, slitTing, tingOf, wearTool } from './agande';
 import { FORDON, FORDON_TAL, fordonI, lediga } from './fordon';
 import { tamEg } from './tamdjur';
-import { SAKER } from './saker';
+import { SAKER, isFood } from './saker';
 import { PLATS } from './plats';
 import { ledig, stationerOf, storlekAv, upptagna } from './stationer';
 import { amountOf, enPerRuta, gain, iHelaForradet, ownsAmount } from './lager';
@@ -458,12 +458,12 @@ function rutPoang(s: State, p: Person, f: Falt, k: number, gr: () => GrodaSlag[]
   return 0;
 }
 // den ruta på fälten fs som ger mest poäng, minus vägen dit (ingen slump: samma i spelet och ikappräkningen)
-function bastaRuta(s: State, p: Person, fs: Falt[], st?: FaltSteg) {
+function bastaRuta(s: State, p: Person, fs: Falt[], duger?: (r: Ruta) => boolean) {
   let best: { f: Falt; k: number } | undefined, bp = 0, lista: GrodaSlag[] | undefined;
   const gr = () => (lista ??= grodorNu(s));
   for (const f of fs) for (let k = 0; k < f.n; k++) {
     const r = rutorAv(f)[k];
-    if (st && r.st !== st) continue;
+    if (duger && !duger(r)) continue;
     const v = rutPoang(s, p, f, k, gr);
     if (v <= 0) continue;
     const c = rutaMitt(f, k), poang = v - ODLING.pAvst * Math.hypot(c.x - p.x, c.y - p.y);
@@ -475,8 +475,8 @@ function bastaRuta(s: State, p: Person, fs: Falt[], st?: FaltSteg) {
 // hen har frön. Inget i mörkret. Ett träd fälls och en stubbe grävs bort innan rutan röjs (skog.ts, steg 3.6.9 och 6.5.7)
 const iVagen = (s: State, i: number) => groundOf(s).trees[i] >= FOREST || stubbeOn(s, i % W, Math.floor(i / W));
 // arbetet på den bästa rutan på familjens fält fs
-function rutaUppgift(s: State, p: Person, fs: Falt[]): FaltUppgift | undefined {
-  const b = bastaRuta(s, p, fs);
+function rutaUppgift(s: State, p: Person, fs: Falt[], duger?: (r: Ruta) => boolean): FaltUppgift | undefined {
+  const b = bastaRuta(s, p, fs, duger);
   if (!b) return undefined;
   const st = rutorAv(b.f)[b.k].st;
   return { tool: st, text: `${(FALT_STEG[st] as { gor?: string }).gor}.`, min: ODLING.pass, spot: rutaMitt(b.f, b.k), ref: b.f.id, ruta: b.k };
@@ -526,13 +526,15 @@ export function faltTillEgen(s: State, fam: readonly Person[], p?: Person) {
 // det ett nytt fält är värt (steg 15.1.213): hur mycket familjen saknar ett fält, gånger vad en timme på det ger (faltPerTimme,
 // som redan räknar med redskapen och skickligheten)
 export const faltTillVarde = (s: State, p: Person) => { const g = faltGroda(s, p); return g ? faltTillEgen(s, familjOf(s, p.id), p) * faltPerTimme(s, p, g) : 0; };
+// rutan med mogen gröda som är mat: det den som svälter går till fältet för (steg 16.3.653)
+export const matRuta = (r: Ruta) => r.st === 'mogen' && !!r.g && isFood(GRODOR[r.g].sak);
 // arbetet på fältet (val.ts): den mogna grödan skördas före förbättringar, och den vars familj har ett fält arbetar på det när
-// ingen fara går före. Ett nytt fält är ett projekt (projekt.ts)
-export function faltNu(s: State, p: Person, fara: boolean) {
+// ingen fara går före. Ett nytt fält är ett projekt (projekt.ts). duger = bara rutorna som duger åt den som frågar
+export function faltNu(s: State, p: Person, fara: boolean, duger?: (r: Ruta) => boolean) {
   if (!isLight(s.now) || !kanOdla(s, p)) return undefined;
   const fs = familjensFalt(s, p);
   if (!fs.length) return undefined; // utan familjens fält finns inget att göra här: ett nytt fält är ett projekt (steg 15.1.182)
-  const u = rutaUppgift(s, p, fs);
+  const u = rutaUppgift(s, p, fs, duger);
   if (!u || u.ref === undefined) return undefined;
   if (u.tool === 'mogen') return u;
   const f = faltById(s, u.ref);

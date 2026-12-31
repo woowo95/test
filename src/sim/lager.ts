@@ -2261,11 +2261,11 @@ export function barSlag(s: State, x: number, y: number) {
 }
 // stackar som någon borde bära: saker på marken långt bort, saker bredvid lagret när det finns plats i det, saker i
 // fel lagerplats och saker som kan flyttas till en viktigare lagerplats. near = bara inom så många rutor från elden,
-// baraMat = bara maten (när byn svälter, steg 2.12.3)
-export function haulJob(s: State, near?: number, baraMat = false) {
+// baraMat = maten först (när byn svälter, steg 2.12.3), duger = bara det som duger åt den som frågar (maten ute åt den som svälter)
+export function haulJob(s: State, near?: number, baraMat = false, duger?: (a: Bara) => boolean) {
   placeTools(s);
   const taken = paVagAttBara(s), vidArbete = tillArbete(s);
-  const prov = barProv(s), ok = (a: Bara) => !(taken.has(key(a.x, a.y)) || near !== undefined && a.d > near || vidArbete(a)) && prov(a);
+  const prov = barProv(s), ok = (a: Bara) => !(taken.has(key(a.x, a.y)) || near !== undefined && a.d > near || duger && !duger(a) || vidArbete(a)) && prov(a);
   const lista = barLista(s);
   if (!baraMat && lista.sorterad) { // listan i poängens ordning (lika poäng i listans ordning): den första som går att bära är den bästa
     for (const a of lista.sorterad) { if (!(a.sc < Infinity)) break; if (ok(a)) return { x: a.x + 0.5, y: a.y + 0.5, why: a.why, k: a.k }; }

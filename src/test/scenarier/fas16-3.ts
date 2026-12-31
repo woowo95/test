@@ -12587,7 +12587,7 @@ function larmBy(n: number, mod?: number) {
 }
 SCENARIER.svaltlarm = {
   lang: true,
-  text: 'Steg 16.3.531: hungern som dödar väger mot hotet också när byn inte har någon mat att gå till. En by utan mat vet om en ensam rövare, eller en vargflock, som står kvar: ju närmare döden de som hungern tär på är, desto färre gömmer sig, och de som inte gömmer sig går efter mat, på natten det som hänger klart inne i byn. De som bara är mycket hungriga tar sin roll. Den som svälter intill en eld avbryts inte av den gång på gång.',
+  text: 'Steg 16.3.531: hungern som dödar väger mot hotet också när byn inte har någon mat att gå till. En by utan mat vet om en ensam rövare, eller en vargflock, som står kvar: ju närmare döden de som hungern tär på är, desto färre gömmer sig, och de som inte gömmer sig går efter mat, på natten det som hänger klart inne i byn. De som bara är mycket hungriga tar sin roll. Den som svälter intill en eld avbryts inte av den gång på gång. Steg 16.3.653: utan mat i förrådet tar den svältande också maten som ligger ute, skördar sin mogna gröda och skattar sin bikupa, stark som svag, och blir mätt av det; det som inte är mat och det som inte är moget tar hen inte för hungerns skull.',
   kor: () => {
     const MATVAL = ['jakt', 'samla', 'fiske', 'falla', 'bytHos', 'koa', 'ata', 'maltid'], ROLL = Object.values(SIM.ROLLACT) as string[], pr = (x: number) => `${Math.round(x * 100)} %`;
     const tom = (s: SIM.State) => { setFood(s, 0); for (const k in SIM.FOOD) if (SIM.amountOf(s, k) > 0) SIM.setAmount(s, k, 0); SIM.changed(s); s.arbBehov = undefined; SIM.arbetsTimme(s); };
@@ -12633,6 +12633,33 @@ SCENARIER.svaltlarm = {
       }
       return { val: sett.size, avbrott: s.stat?.['brand avbryter'] ?? 0 };
     })();
+    // steg 16.3.653: en svältande med tomt förråd och en enda mat att gå till, som ligger ute, står mogen på fältet eller finns i bikupan.
+    // Hälsan 1 och en som är för svag för annat arbete. Vad hen väljer på nödens rad, och om det gör hen mätt inom sex timmar
+    type Mat = { k?: 'ute' | 'falt' | 'kupa'; sak?: string; g?: SIM.GrodaSlag; moget?: boolean; extra?: string };
+    const svalter = (m: Mat, health: number, at = true) => {
+      const s = SIM.createState(6, START); klockan(s, 11); medHus(s); tom(s);
+      const p = vuxna(s)[0]!, e = SIM.eldPlats(s), nara = SIM.freeNear(s, e.x + 8, e.y + 2), fr = SIM.freeNear(s, e.x + 14, e.y + 2), x = Math.floor(fr.x), y = Math.floor(fr.y);
+      p.x = e.x + 1.5; p.y = e.y + 1.5; p.tek = { ...(p.tek ?? {}), odling: 1 };
+      if (m.k === 'ute') { if (m.extra) SIM.laggPaRutan(s, m.extra, 6, Math.floor(nara.x), Math.floor(nara.y)); SIM.laggPaRutan(s, m.sak!, 10, x, y); s.byggV = (s.byggV ?? 0) + 1; }
+      if (m.k === 'falt') {
+        const st = m.moget === false ? 'vaxer' as const : 'mogen' as const, f: SIM.Falt = { id: 1, x, y, w: 3, dir: 1, n: 6, agare: p.id, steg: st, klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: 6 }, () => ({ st, g: m.g!, ...(st === 'mogen' ? { m: s.now } : { v: 0.2 }) })) };
+        s.falt = [f]; SIM.sammanfatta(f);
+      }
+      if (m.k === 'kupa') s.stationer = [...(s.stationer ?? []), { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bikupa', x, y, kvar: 0, bi: m.moget === false ? 1 : SIM.BIN.rymmer, ag: p.id } as SIM.Station];
+      SIM.touch(s); SIM.changed(s);
+      const nod = () => Object.assign(p, { hunger: 0, health, torst: 1, rest: 1, warm: 1, toa: 1, social: 1 });
+      nod(); p.task = undefined; SIM.chooseTask(s, p); const t = p.task as SIM.Task | undefined, act = t?.act ?? '-';
+      const ratt = !!t && (m.k === 'ute' ? act === 'bara' && Math.hypot(t.tx - x, t.ty - y) < 3 : m.k === 'falt' ? act === 'odla' && t.tool === 'mogen' : act === 'skatta');
+      let matt: number | undefined;
+      if (at && ratt) utanHandelser(() => { for (let i = 0; i < 360 && matt === undefined; i++) { // de andra sover och är mätta, så att det är hen som gör det
+        for (const o of living(s)) if (o !== p) { Object.assign(o, { hunger: 1, rest: 1, toa: 1, social: 1, warm: 1, torst: 1 }); o.task = { act: 'sova', phase: 'do', tx: o.x, ty: o.y, until: s.now + HOUR, carry: 0, dark: false, why: '' } as SIM.Task; }
+        Object.assign(p, { torst: 1, rest: 1, warm: 1, toa: 1, social: 1, health }); SIM.step(s, 60); if (p.hunger > 0) matt = i + 1;
+      } });
+      return { act, ratt, matt };
+    };
+    const SVAG = SIM.KROPP.svag / 2, par = (m: Mat) => [svalter(m, 1), svalter(m, SVAG)] as const, sager = (r: readonly { act: string; matt?: number }[]) => r.map((x, i) => `${i ? 'den svaga' : 'den friska'} ${x.act}, äter efter ${x.matt ?? '-'} minuter i spelet`).join('; '), alla = (r: readonly { ratt: boolean; matt?: number }[]) => r.every(x => x.ratt && x.matt !== undefined);
+    const uteMat = par({ k: 'ute', sak: 'rovor' }), uteBakom = par({ k: 'ute', sak: 'rovor', extra: 'lin' }), faltMat = par({ k: 'falt', g: 'rovor' }), kupMat = par({ k: 'kupa' });
+    const inte = ([{ k: 'ute', sak: 'lin' }, { k: 'falt', g: 'lin' }, { k: 'falt', g: 'rovor', moget: false }, { k: 'kupa', moget: false }] as Mat[]).map(m => svalter(m, 1, false));
     return [
       [`en ensam rövare: ${visa(en)} gömmer sig, och de andra går efter mat (${en.map(x => x.act).join(' / ')}); ${tid(rov(1), 0.6)}`, faller(en) && en[2]!.roll === 0 && skaffar(en)],
       [`tjugo rövare: ${visa(tjugo)} gömmer sig, och de andra går efter mat (${tjugo.map(x => x.act).join(' / ')})`, faller(tjugo) && tjugo[0]!.roll > en[0]!.roll && skaffar(tjugo)],
@@ -12640,6 +12667,10 @@ SCENARIER.svaltlarm = {
       [`på natten med vargarna vid byn tar ${nattMat} ner det torkade köttet som hänger klart, och ${nattLin} tar ner lin`, nattMat > 0 && nattLin === 0],
       [`de som bara är mycket hungriga tar sin roll (${hungrigR.roll} av ${hungrigR.n} mot rövaren, ${hungrigV.roll} av ${hungrigV.n} mot vargarna)`, hungrigR.roll === hungrigR.n && hungrigV.roll === hungrigV.n],
       [`den som svälter intill en eld avbryts av den ${eld.avbrott} gånger på tio minuter (${eld.val} val)`, eld.avbrott <= 10],
+      [`maten som ligger ute: ${sager(uteMat)}; med lin närmare: ${sager(uteBakom)}`, alla(uteMat) && alla(uteBakom)],
+      [`den mogna grödan på fältet: ${sager(faltMat)}`, alla(faltMat)],
+      [`den fulla bikupan: ${sager(kupMat)}`, alla(kupMat)],
+      [`linet ute, det mogna linet, den omogna grödan och kupan utan honung över tar hen inte för hungerns skull (${inte.map(x => x.act).join(', ')})`, inte.every(x => !x.ratt)],
     ];
   },
 };
