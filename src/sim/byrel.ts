@@ -1,13 +1,13 @@
 // ---------- relationen mellan två byar (steg 11.3.4, Flera samhällen: Relationen och läget mellan två byar) ----------
 // Relationen är ett helt tal från −100 till 100 åt varje håll: hur byn a ser på byn b. Den sparas bara för par som mött
 // varandra (vl.rel, nyckeln "a>b"). Huvudbyns förbindelse med en by bär redan byns syn på huvudbyn (Klan.inst, klaner.ts), så
-// det talet är relationen från den byn till huvudbyn. Grundläget räknas ur tron (samma tro drar ihop, en annan tro stöter bort
-// efter hur krigisk den egna tron är) och släktbanden (moderbyn och giftermålen, vl.slakt), och talet glöms mot grundläget med
+// det talet är relationen från den byn till huvudbyn. Grundläget räknas ur tron (samma tro drar ihop, en annan tro eller ingen
+// stöter bort efter hur krigisk den egna tron är) och släktbanden (moderbyn och giftermålen, vl.slakt), och talet glöms mot grundläget med
 // BYREL.glom per dygn, minst ett steg (raden 'relationerna glöms' i PERIODRADER, rad.ts). Det som ändrar talet är raderna i
 // registret BYHANDELSER: den som tar emot handlingen ändrar sin syn på den som gjorde den.
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// `grundlage(vl, a, b)` ur tron (`BYREL.samTro`, en annan tro `BYREL.annanTro` gånger hur krigisk den egna är) och
+// `grundlage(vl, a, b)` ur tron (`BYREL.samTro`, en annan tro eller ingen `BYREL.annanTro` gånger hur krigisk den egna är) och
 // släktbanden (`slaktband`: `vl.slakt` och moderbyn, `nyttSlaktband`). Registret `BYHANDELSER` (handel, gåva, turné,
 // besked, främlingar, lurad, rån, plundring, dödade, skändad, bruten överenskommelse) med verkan i blocket `BYREL`;
 // `byHandelse(vl, id, gor, mot, mangd)` ändrar mottagarens syn. Huvudbyns handlingar går genom `klanHandelse(s, k, id)`
@@ -22,7 +22,7 @@ import { hemRad, type State } from './typer';
 export const BYREL = balans('byrel', {
   glom: 0.03, // så stor del av avståndet till grundläget glöms per dygn (ett år i spelet), minst ett steg
   samTro: 15, // grundläget mellan två byar med samma tro
-  annanTro: 20, // ... och med olika tro, gånger hur krigisk den egna tron är (0–1), bort
+  annanTro: 20, // ... och mot en by med en annan tro eller ingen, gånger hur krigisk den egna tron är (0–1), bort
   slakt: 5, // grundläget för varje släktband (en flytt eller ett giftermål mellan byarna) ...
   slaktTak: 30, // ... högst så mycket
   moderby: 3, // en by och dess moderby har så många släktband från början
@@ -72,10 +72,11 @@ export function slaktband(vl: Varlden, a: number, b: number): number {
   return (vl.slakt?.[par(a, b)] ?? 0) + (ra?.fran === b || rb?.fran === a ? BYREL.moderby : 0);
 }
 export function nyttSlaktband(vl: Varlden, a: number, b: number, n = 1) { const k = par(a, b); (vl.slakt ??= {})[k] = (vl.slakt[k] ?? 0) + n; }
-// grundläget: hur a ser på b utan något som hänt, ur tron och släktbanden
+// grundläget: hur a ser på b utan något som hänt, ur tron och släktbanden. En by utan tro räknas som en by med en annan tro, och
+// en by som själv saknar tro stöter inte bort någon (steg 16.3.651)
 export function grundlage(vl: Varlden, a: number, b: number): number {
   const ta = rad(vl, a)?.tro, tb = rad(vl, b)?.tro;
-  const tro = !ta || !tb ? 0 : ta.namn === tb.namn ? BYREL.samTro : -BYREL.annanTro * ta.krig / 100;
+  const tro = !ta ? 0 : ta.namn === tb?.namn ? BYREL.samTro : -BYREL.annanTro * ta.krig / 100;
   return clamp(Math.round(tro + Math.min(BYREL.slaktTak, slaktband(vl, a, b) * BYREL.slakt)), -100, 100);
 }
 // hur a ser på b, undefined om de inte mött varandra

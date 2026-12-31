@@ -22697,3 +22697,37 @@ SCENARIER.sammaskala = {
     ];
   },
 };
+
+SCENARIER.utantro = {
+  text: 'Steg 16.3.651: en by utan tro räknas som en by med annan tro i relationen. En krigisk by har samma grundläge mot en granne utan tro som mot en med annan tro, relationen sjunker lika långt mot båda när den glöms, och en by som själv saknar tro stöter inte bort någon',
+  kor: () => {
+    const s = SIM.createState(6, START), vl = s.varld!, hv = SIM.huvudRad(s)!;
+    const [a, utan, annan, sam] = vl.rader!.filter(r => SIM.lever(vl, r) && r.nr !== vl.huvud) as [SIM.VarldRad, SIM.VarldRad, SIM.VarldRad, SIM.VarldRad];
+    vl.slakt = undefined; for (const r of [a, utan, annan, sam, hv]) { delete r.fran; delete r.tro; } // inga släktband: bara tron skiljer
+    const G = (x: SIM.VarldRad, y: SIM.VarldRad) => SIM.grundlage(vl, x.nr, y.nr);
+    const tomma = [G(a, utan), G(utan, a), G(a, hv), G(hv, a)];
+    const tro = (krig: number) => { a.tro = { namn: 'Provtron', andel: 80, krig }; };
+    annan.tro = { namn: 'Den andra tron', andel: 80, krig: 50 }; sam.tro = { namn: 'Provtron', andel: 80, krig: 50 };
+    const led = [0, 30, 60, 95].map(krig => { tro(krig); return { krig, u: G(a, utan), n: G(a, annan) }; });
+    const avdrag = (krig: number) => Math.round(-SIM.BYREL.annanTro * krig / 100);
+    const samma = G(a, sam), tillbaka = G(utan, a), mild = G(annan, utan);
+    // ett släktband väger emot lika mycket mot båda
+    SIM.nyttSlaktband(vl, a.nr, utan.nr, 2); SIM.nyttSlaktband(vl, a.nr, annan.nr, 2);
+    const band = [G(a, utan), G(a, annan)]; vl.slakt = undefined;
+    // verkan: byarna möts på samma tal, och åren drar relationen till grundläget (relGlom, en gång om dygnet). Huvudbyn utan tro ser
+    // det i sin förbindelse
+    for (const g of [utan, annan]) { SIM.mots(vl, a.nr, g.nr); vl.rel![`${a.nr}>${g.nr}`] = 10; vl.rel![`${g.nr}>${a.nr}`] = 10; }
+    a.syn!.inst = 10;
+    for (let d = 0; d < 60; d++) SIM.relGlom(vl);
+    const R = (x: SIM.VarldRad, y: SIM.VarldRad) => SIM.relation(vl, x.nr, y.nr)!;
+    const ru = R(a, utan), rn = R(a, annan), rh = R(a, hv), ter = R(utan, a);
+    return [
+      [`två byar utan tro påverkas inte (${tomma.join(', ')})`, tomma.every(v => v === 0)],
+      [`grundläget är detsamma mot en granne utan tro som mot en med annan tro, efter hur krigisk den egna tron är (${led.map(l => `krigisk ${l.krig}: ${l.u} och ${l.n}`).join('; ')})`, led.every(l => l.u === l.n && l.u - avdrag(l.krig) === 0) && led[3]!.u < led[1]!.u && led[1]!.u < 0],
+      [`samma tro drar fortfarande ihop (${samma})`, samma === SIM.BYREL.samTro],
+      [`byn utan tro stöter inte bort den krigiska (${tillbaka}), och en mildare tro stöter bort den mindre (${mild})`, tillbaka === 0 && mild < 0 && mild > led[3]!.u],
+      [`släktbanden väger emot lika mycket (${band.join(' och ')})`, band[0] === band[1] && band[0]! > led[3]!.u],
+      [`på 60 dygn (60 år i spelet) sjunker den krigiska byns syn från 10 lika långt mot byn utan tro (${ru}), byn med annan tro (${rn}) och huvudbyn utan tro (${rh}); byn utan tro ser den som neutral (${ter})`, ru === led[3]!.u && rn === ru && rh === ru && ter === 0],
+    ];
+  },
+};
