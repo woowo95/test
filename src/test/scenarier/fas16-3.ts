@@ -1,5 +1,6 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655).
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -15,6 +16,7 @@ import { valRaknare } from '../valvakt';
 import { jaktPlatsVid } from '../../sim/rovdjursjakt';
 import { START as VID_START } from '../../sim/paborjat';
 import { lasBy } from '../delby';
+import { husMatare } from '../hus-en';
 import { teknikUtanStart } from '../ihaligt';
 import { KONTROLLER, MALLKOLL } from '../textkoll';
 import { provAv } from '../teknik';
@@ -22883,6 +22885,37 @@ SCENARIER.vattenvideld = {
     ut.push([`den som brinner står på en brinnande ruta: hjälparen (${kant.act}) släcker från en fri ruta ${kant.mal ? avst(mitt, kant.mal).toFixed(1) : '-'} rutor bort efter ${kant.sek} s, ${kant.iEld} s i elden`, kant.act === 'hjalpaBrinnande' && !kant.eldPaMal && kant.hjalpt === 1 && kant.iEld === 0]);
     ut.push([`utan brand går hjälparen fram till hen (${ingen.act}, släckt efter ${ingen.sek} s)`, ingen.act === 'hjalpaBrinnande' && ingen.hjalpt === 1]);
     ut.push([`är hen mitt i elden eller omringad av den går hjälparen inte in (${inne.act}, ${ring.act}; ${inne.iEld} och ${ring.iEld} s i elden)`, !inne.v && !ring.v && inne.act !== 'hjalpaBrinnande' && ring.act !== 'hjalpaBrinnande' && inne.iEld === 0 && ring.iEld === 0]);
+    return ut;
+  },
+};
+
+SCENARIER.husprovet = {
+  text: 'husprovet (npm run hus) läser bara byn det mäter: samma by några dygn med och utan mätningen är lika varje timme (en ny by, som väntar på sitt förrådshus, och en äldre, med hus till salu), och en mätning ändrar inget i någon av de sparade byarna (steg 16.3.655)',
+  lang: true,
+  kor: () => {
+    const ut: [string, boolean][] = [], mapp = fileURLToPath(new URL('../../../test/facit-byar/', import.meta.url));
+    const avtryck = (s: SIM.State) => createHash('md5').update(SIM.serialize(s)).digest('hex'); // hela byn, också slumpens läge
+    const kor = (seed: number, dagar: number, fil: string | undefined, mat: boolean) => {
+      const m = husMatare(), timmar: string[] = []; let i = 0;
+      const r = korBy(seed, dagar, s => { if (mat) m.steg(s); if (++i % STEG_TIM === 0) timmar.push(avtryck(s)); }, fil ? lasBy(mapp + fil) : undefined);
+      const matt = mat ? m.ut(r) : undefined;
+      return { timmar: [...timmar, avtryck(r.s)], matt };
+    };
+    const byar: [string, number, number, string | undefined, (u: ReturnType<ReturnType<typeof husMatare>['ut']>) => number][] = [
+      ['den nya byn 42', 42, 3, undefined, u => Math.min(u.tim.behov, u.kop.vill)], // timmar då förrådshuset behövs, och familjer som vill bygga
+      ['by 1511 från dag 25', 1511, 2, '1511-25.json.gz', u => Math.min(u.tim.harForrad, u.kop.billigt)], // timmar med förrådshus, och med hus till salu
+    ];
+    for (const [namn, seed, dagar, fil, matta] of byar) {
+      const utan = kor(seed, dagar, fil, false), med = kor(seed, dagar, fil, true), olik = med.timmar.findIndex((h, i) => h !== utan.timmar[i]);
+      ut.push([`${namn}, ${dagar} dygn (${dagar} år i spelet): lika med och utan mätningen${olik < 0 ? ` i alla ${utan.timmar.length - 1} timmarna` : `, men olik från timme ${olik + 1}`}`, olik < 0 && utan.timmar.length === dagar * 24 + 1 && med.timmar.length === utan.timmar.length]);
+      ut.push([`... byn förändrades under tiden (${new Set(utan.timmar).size} olika avtryck), och mätningen mätte något (${matta(med.matt!)})`, new Set(utan.timmar).size >= dagar * 24 && matta(med.matt!) > 0]);
+    }
+    const filer = readdirSync(mapp).filter(f => f.endsWith('.json.gz')), andrade = filer.filter(f => {
+      const s = lasBy(mapp + f), fore = avtryck(s), m = husMatare();
+      for (let i = 0; i < STEG_TIM; i++) m.steg(s);
+      return avtryck(s) !== fore;
+    });
+    ut.push([`en mätning ändrar inget i de ${filer.length} sparade byarna${andrade.length ? `, men i ${andrade.join(', ')}` : ''}`, filer.length > 0 && !andrade.length]);
     return ut;
   },
 };
