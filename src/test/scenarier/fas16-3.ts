@@ -22820,3 +22820,70 @@ SCENARIER.fyllminne = {
     return rader;
   },
 };
+
+SCENARIER.vattenvideld = {
+  text: 'Steg 16.3.654: den som brinner springer till det närmaste vattnet där det varken brinner på rutan eller på rutorna intill, och rullar på marken där det inte brinner när allt vatten nära ligger vid elden. Den som hjälper går inte in i elden: hen släcker från en fri ruta intill, och låter bli när vägen dit bara går genom elden',
+  kor: () => {
+    const start = () => { const s = SIM.createState(1, START); while (!SIM.isLight(s.now)) s.now += HOUR; return s; };
+    // kartans mått (W, H) läses efter createState: de följer byns värld
+    const T = SIM.T, ut: [string, boolean][] = [], s0 = start(), { W, H } = SIM, rutaAv = (q: { x: number; y: number }) => Math.floor(q.y) * W + Math.floor(q.x), avst = (i: number, q: { x: number; y: number }) => Math.hypot(i % W + 0.5 - q.x, Math.floor(i / W) + 0.5 - q.y);
+    const brand = (s: SIM.State, rutor: number[]) => { s.brand = { t: s.now, x: rutor[0]! % W, y: Math.floor(rutor[0]! / W), kalla: 'gnista', r: rutor.map(i => [i, 0, 2, 0]), ut: [], n: rutor.length, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0 } as SIM.State['brand']; SIM.touch(s); };
+    const intill = (s: SIM.State, q: { x: number; y: number }) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (SIM.brinner(s, rutaAv({ x: q.x + dx, y: q.y + dy }))) return true; return false; };
+    // ett ställe vid sjön: p på land, och det närmaste vattnet a med en ruta jord intill som inte är intill p (där brinner det)
+    const tiles = SIM.vattenNu(s0), p0 = vuxna(s0)[0]!;
+    const fri = (i: number) => i >= 0 && i < W * H && !SIM.blocked(s0, i % W + 0.5, Math.floor(i / W) + 0.5) && !SIM.bitAt(s0, i % W, Math.floor(i / W)) && !SIM.stationAt(s0, i % W, Math.floor(i / W));
+    const runt = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+    const vatten = (s: SIM.State, p: SIM.Person) => { p.brinner = s.now; const v = SIM.slackaSigVal(s, p)!; return v; };
+    let lage: { i: number; a: { x: number; y: number }; eld: number } | undefined;
+    const s1 = SIM.cloneState(s0), p1 = living(s1).find(q => q.id === p0.id)!;
+    for (let i = 0; i < W * H && !lage; i++) {
+      if (i % W < 6 || i % W > W - 7 || i < 6 * W || i > (H - 6) * W || !fri(i) || runt.some(d => !fri(i + d))) continue;
+      p1.x = i % W + 0.5; p1.y = Math.floor(i / W) + 0.5; s1.brand = undefined;
+      let nara = false; for (let dy = -4; dy <= 4 && !nara; dy++) for (let dx = -4; dx <= 4; dx++) if (tiles[i + dy * W + dx] === T.Vatten) nara = true;
+      if (!nara) continue;
+      const v = vatten(s1, p1); if (v.skal !== 'vatten') continue;
+      const ai = rutaAv(v.spot), eld = runt.map(d => ai + d).find(j => fri(j) && avst(j, p1) > 1.9);
+      if (eld === undefined) continue;
+      brand(s1, [eld]);
+      // det finns ett annat vatten nära, räknat här och inte av koden: en strandruta som är fri från eld, med vattnet bredvid
+      let annat = false; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const j = i + dy * W + dx, q = { x: j % W + 0.5, y: Math.floor(j / W) + 0.5 }; if (avst(j, p1) <= 3.5 && fri(j) && [-1, 1, -W, W].some(d => tiles[j + d] === T.Vatten) && !intill(s1, q)) annat = true; }
+      if (annat) lage = { i, a: v.spot, eld };
+    }
+    if (!lage) return [['ett ställe vid sjön med två strandrutor nära', false]];
+    const { i, a, eld } = lage, vid = (rutor: number[]) => { const s = SIM.cloneState(s0), p = living(s).find(q => q.id === p0.id)!; s.people = s.people.filter(q => q === p); p.x = i % W + 0.5; p.y = Math.floor(i / W) + 0.5; if (rutor.length) brand(s, rutor); return { s, p }; };
+    // 1: elden brinner intill det närmaste vattnet, eller på strandrutan själv: hen tar ett annat vatten och släcker sig där
+    for (const [var_, rutor] of [['intill det närmaste vattnet', [eld]], ['på rutan vid det närmaste vattnet', [rutaAv(a)]]] as const) {
+      const { s, p } = vid([...rutor]), v = vatten(s, p), utan = vid([]), vu = vatten(utan.s, utan.p);
+      p.task = undefined; SIM.chooseTask(s, p); const t = p.task as SIM.Task | undefined;
+      const mal = { x: t?.tx ?? -1, y: t?.ty ?? -1 }, vidEld = intill(s, mal); let iEld = 0, sek = 0;
+      for (; sek < 600 && p.brinner !== undefined; sek++) { SIM.step(s, 1); if (SIM.brinner(s, rutaAv(p))) iEld++; }
+      ut.push([`det brinner ${var_}: hen springer till ett annat (${v.skal === 'vatten' ? 'ja' : 'nej'}), ${avst(rutaAv(v.spot), p0 && { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }).toFixed(1)} rutor bort i stället för ${avst(rutaAv(vu.spot), { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }).toFixed(1)}, utan eld intill (${vidEld ? 'nej' : 'ja'})`, t?.act === 'slackaSig' && t.skal === 'vatten' && v.skal === 'vatten' && !vidEld && rutaAv(v.spot) !== rutaAv(vu.spot)]);
+      ut.push([`... och är släckt av ${Object.keys(s.stat ?? {}).filter(k => k.startsWith('brinner slackt ')).join(', ')} efter ${sek} s, ${iEld} s i elden`, p.brinner === undefined && (s.stat?.['brinner slackt vattnet'] ?? 0) === 1 && iEld === 0]);
+    }
+    // 2: allt vatten nära ligger vid elden: hen släcker sig på marken, där det inte brinner
+    {
+      const strand: number[] = []; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const j = i + dy * W + dx; if (fri(j) && avst(j, { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }) > 1.5 && [-1, 1, -W, W].some(d => tiles[j + d] === T.Vatten)) strand.push(j); }
+      const { s, p } = vid(strand), v = vatten(s, p);
+      ut.push([`hela stranden brinner (${strand.length} rutor): hen släcker sig på marken (${v.why}), där det inte brinner`, v.skal !== 'vatten' && !SIM.brinner(s, rutaAv(v.spot))]);
+    }
+    // 3: hjälparen, långt från sjön: den som brinner står kvar på en brinnande ruta (håller i provet), i kanten av elden eller mitt i den
+    let mitt = -1;
+    { const e = SIM.eldPlats(s0), g = SIM.groundOf(s0); for (let j = 0; j < W * H && mitt < 0; j++) { const d = avst(j, e); if (d < 12 || d > 30) continue; let ok = true; for (let dy = -7; dy <= 7 && ok; dy++) for (let dx = -7; dx <= 7 && ok; dx++) ok = SIM.inMap(j % W + dx, Math.floor(j / W) + dy) && fri(j + dy * W + dx) && !g.solid?.[j + dy * W + dx]; if (ok) mitt = j; } }
+    if (mitt < 0) return [...ut, ['en öppen plats', false]];
+    const hjalp = (rutor: number[]) => {
+      const s = start(), [m, h] = vuxna(s) as [SIM.Person, SIM.Person]; s.people = s.people.filter(q => q === m || q === h);
+      m.x = mitt % W + 0.5; m.y = Math.floor(mitt / W) + 0.5; h.x = m.x + 5; h.y = m.y;
+      if (rutor.length) brand(s, rutor);
+      m.brinner = s.now; m.task = { act: 'slackaSig', phase: 'do', tx: m.x, ty: m.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task;
+      const v = SIM.hjalpaVal(s, h); h.task = undefined; SIM.chooseTask(s, h); const t = h.task as SIM.Task | undefined, act = t?.act, mal = t && { x: t.tx, y: t.ty };
+      let iEld = 0, sek = 0;
+      for (; sek < 300 && m.brinner !== undefined; sek++) { SIM.step(s, 1); if (SIM.brinner(s, rutaAv(h))) iEld++; }
+      return { v, act, mal, iEld, sek, m, hjalpt: s.stat?.['brinner slackt hjälp'] ?? 0, eldPaMal: !!mal && !!rutor.length && rutor.includes(rutaAv(mal)) };
+    };
+    const kant = hjalp([mitt, mitt - 1, mitt - 2]), ingen = hjalp([]), inne = hjalp([mitt, ...runt.map(d => mitt + d)]), ring = hjalp(runt.map(d => mitt + d));
+    ut.push([`den som brinner står på en brinnande ruta: hjälparen (${kant.act}) släcker från en fri ruta ${kant.mal ? Math.hypot(kant.mal.x - kant.m.x, kant.mal.y - kant.m.y).toFixed(1) : '-'} rutor bort efter ${kant.sek} s, ${kant.iEld} s i elden`, kant.act === 'hjalpaBrinnande' && !kant.eldPaMal && kant.hjalpt === 1 && kant.iEld === 0]);
+    ut.push([`utan brand går hjälparen fram till hen (${ingen.act}, släckt efter ${ingen.sek} s)`, ingen.act === 'hjalpaBrinnande' && ingen.hjalpt === 1]);
+    ut.push([`är hen mitt i elden eller omringad av den går hjälparen inte in (${inne.act}, ${ring.act}; ${inne.iEld} och ${ring.iEld} s i elden)`, !inne.v && !ring.v && inne.act !== 'hjalpaBrinnande' && ring.act !== 'hjalpaBrinnande' && inne.iEld === 0 && ring.iEld === 0]);
+    return ut;
+  },
+};

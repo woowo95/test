@@ -12,10 +12,10 @@ import { brasorOf } from './brasor';
 import { hearthOf, heatAt } from './eld';
 import { rasar } from './bygg';
 import { Bit, MATERIAL, bitAt, bitsOf, blocked, dorrDef, gridOf, touch, vagBort } from './byggnad';
-import { Station, stationAt, stationDef, stationerOf, taBort } from './stationer';
+import { Station, stationAt, stationDef, stationRutor, stationerOf, taBort } from './stationer';
 import { ALDER, ageOf, alive, count, livet, living, log, byId, upptagen } from './folk';
 import { Kroppsdel, kanGa, skada } from './halsa';
-import { naVattnet } from './is';
+import { isKost, naVattnet } from './is';
 import { eldPlats, vaderstreck } from './karta';
 import { bynsAvstand, bynsMitt } from './omrade';
 import { avbryt, minska, nagotPa, stacksOf, tidy } from './lager';
@@ -34,7 +34,7 @@ import { TORST, drickPlats } from './torst';
 import { vattenNu } from './sjo';
 import { DAY, H, HEARTHS, HOUR, HOUR_S, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
 import { allaBarn, drabbadHus, upplev } from './uppvaxt';
-import { VAG, isSoil } from './vag';
+import { VAG, findPath, isSoil } from './vag';
 import { VADER, blixtNu, snoPaMarken, torrTim, vaderNu } from './vader';
 import { hash3 } from './slump';
 import { ACTS, larmAvbryter, vaken } from './handlingar';
@@ -622,42 +622,60 @@ export function brinnerSteg(s: State, dtSec: number) {
   }
 }
 // den som brinner släcker sig själv (Fara i val.ts, först): i vattnet om det är nära, annars kastar hen plagget eller rullar på marken
-// närmaste plats där inget brinner på rutan eller bredvid den: där den som brinner släcker sig (p själv när ingen brand finns nära)
+// elden på rutan (x, y) och de runt den: 0 = ingen, 1 = en ruta intill brinner, 2 = rutan själv brinner
+function eldVid(s: State) {
+  const k = s.brand && kartaOf(s.brand), het = (x: number, y: number) => inMap(x, y) && k?.[y * W + x] === 1;
+  return (x: number, y: number) => { if (!k) return 0; if (het(x, y)) return 2; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (het(x + dx, y + dy)) return 1; return 0; };
+}
+// närmaste plats där inget brinner på rutan eller bredvid den: där den som brinner släcker sig (p själv när ingen brand finns nära).
+// Finns ingen sådan i närheten: den närmaste där rutan själv inte brinner (steg 16.3.654)
 function utEld(s: State, p: Person) {
-  const b = s.brand;
-  if (!b) return { x: p.x, y: p.y };
-  const k = kartaOf(b), x0 = Math.floor(p.x), y0 = Math.floor(p.y);
-  const varmt = (x: number, y: number) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(x + dx, y + dy) && k[(y + dy) * W + x + dx] === 1) return true; return false; };
-  if (!varmt(x0, y0)) return { x: p.x, y: p.y };
-  for (let r = 1; r <= 10; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-    const x = x0 + dx, y = y0 + dy;
-    if (inMap(x, y) && !blocked(s, x + 0.5, y + 0.5) && !varmt(x, y)) return { x: x + 0.5, y: y + 0.5 };
+  const eld = eldVid(s), x0 = Math.floor(p.x), y0 = Math.floor(p.y);
+  for (const hogst of [0, 1]) {
+    if (eld(x0, y0) <= hogst) return { x: p.x, y: p.y };
+    for (let r = 1; r <= 10; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = x0 + dx, y = y0 + dy;
+      if (inMap(x, y) && !blocked(s, x + 0.5, y + 0.5) && eld(x, y) <= hogst) return { x: x + 0.5, y: y + 0.5 };
+    }
   }
   return { x: p.x, y: p.y };
 }
 export function slackaSigVal(s: State, p: Person) {
   if (p.brinner === undefined) return;
-  const vatten = naVattnet(s, p) ? drickPlats(s, p) : undefined;
-  if (vatten && Math.hypot(vatten.x - p.x, vatten.y - p.y) <= BRAND.vattenR) return { act: 'slackaSig' as const, why: 'Brinner och springer i vattnet', skal: 'vatten' as const, spot: vatten, dur: BRAND.vattenMin * MIN };
+  const eld = eldVid(s), vatten = naVattnet(s, p) ? drickPlats(s, p, { r: BRAND.vattenR, ok: (x, y) => eld(x, y) === 0 }) : undefined; // vattnet intill elden tänder hen igen (steg 16.3.654)
+  if (vatten) return { act: 'slackaSig' as const, why: 'Brinner och springer i vattnet', skal: 'vatten' as const, spot: vatten, dur: BRAND.vattenMin * MIN };
   const spot = utEld(s, p); // ur elden först, så att hen inte rullar i det som brinner och tar eld igen (steg 10.2.17)
   const pl = paSig(s, p).find(t => !SAKER[t.k]?.brinnerInte);
   if (pl) return { act: 'slackaSig' as const, why: `Brinner och sliter av sig ${SAKER[pl.k]?.namn ?? pl.k}`, spot, dur: BRAND.avMin * MIN, ref: pl.id };
   return { act: 'slackaSig' as const, why: 'Brinner och rullar på marken', spot, dur: BRAND.rullMin * MIN };
 }
+// där p släcker den som brinner (steg 16.3.654): hos hen, eller när hens ruta brinner på den närmaste rutan intill som är fri från eld och
+// inom räckhåll. undefined när ingen sådan finns eller när vägen dit bara går genom elden
+function hjalpPlats(s: State, p: Person, m: Person) {
+  if (!s.brand) return { x: m.x, y: m.y };
+  const eld = eldVid(s), x0 = Math.floor(m.x), y0 = Math.floor(m.y), till = (q: { x: number; y: number }) => Math.hypot(q.x - p.x, q.y - p.y);
+  let spot: { x: number; y: number } | undefined = eld(x0, y0) < 2 ? { x: m.x, y: m.y } : undefined;
+  if (!spot) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const q = { x: x0 + dx + 0.5, y: y0 + dy + 0.5 };
+    if (inMap(x0 + dx, y0 + dy) && !blocked(s, q.x, q.y) && eld(x0 + dx, y0 + dy) < 2 && Math.hypot(q.x - m.x, q.y - m.y) <= BRAND.hjalpNara && (!spot || till(q) < till(spot))) spot = q;
+  }
+  if (!spot) return;
+  const g = groundOf(s), is = isKost(s), vag = (genom: boolean) => findPath(g, p.x, p.y, spot.x, spot.y, genom, is);
+  stationRutor(s);
+  return vag(false) || !vag(true) ? spot : undefined;
+}
 // de som står nära den som brinner springer dit och släcker (Fara i val.ts, före att släcka branden i byn)
 export function hjalpaVal(s: State, p: Person) {
   if (p.brinner !== undefined) return;
-  let m: Person | undefined, md = Infinity;
-  for (const q of living(s)) {
-    if (q.brinner === undefined || q === p || !hjalpare(s, p, q)) continue;
-    if (upptagen(s, p, 'hjalpaBrinnande', q.id)) continue; // någon annan hjälper redan
-    const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d < md) { md = d; m = q; }
+  const nara = living(s).filter(q => q.brinner !== undefined && q !== p && hjalpare(s, p, q) && !upptagen(s, p, 'hjalpaBrinnande', q.id)) // någon annan hjälper redan
+    .map(q => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) })).sort((a, b) => a.d - b.d);
+  for (const { q: m } of nara) {
+    const spot = hjalpPlats(s, p, m);
+    if (!spot) continue;
+    const med = freeTools(s, p, 'vattensack') >= 1 ? 'vattensäcken' : `det ${han(p)} har`;
+    return { act: 'hjalpaBrinnande' as const, why: `Släcker elden på ${m.name} med ${med}`, spot, dur: BRAND.hjalpMin * MIN, ref: m.id };
   }
-  if (!m) return;
-  const med = freeTools(s, p, 'vattensack') >= 1 ? 'vattensäcken' : `det ${han(p)} har`;
-  return { act: 'hjalpaBrinnande' as const, why: `Släcker elden på ${m.name} med ${med}`, spot: { x: m.x, y: m.y }, dur: BRAND.hjalpMin * MIN, ref: m.id };
 }
 // klart (KLAR i steg.ts): den som brann är släckt; ett plagg som slets av ligger på marken
 export function slackaSigKlar(s: State, p: Person, t: Task) {

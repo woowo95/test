@@ -211,38 +211,41 @@ function tror(p: Person, a: number) {
   return l ? l.v * l.c + TORST.okant * (1 - l.c) : TORST.okant;
 }
 // var man dricker: den strandruta i närheten som är bäst när vägen dit och smutsen man tror finns vägs ihop. Utan strand i
-// närheten den närmaste som går att nå. undefined = det finns inget vatten att nå
-export function drickPlats(s: State, p: Person) {
+// närheten den närmaste som går att nå. undefined = det finns inget vatten att nå.
+// nara: den som inte ska dricka (brinner, brand.ts) tar det närmaste som godkänns inom r rutor, hur smutsigt det än är (steg 16.3.654)
+export function drickPlats(s: State, p: Person, nara?: { r: number; ok: (x: number, y: number) => boolean }) {
   const sh = strandNu(s), nb = nabar(s.seed), m = getMap(s.seed).tiles, px = Math.floor(p.x), py = Math.floor(p.y), tro = new Map<number, number>();
   // området hen står i (eller bredvid, om hen står i en dörr eller vid förvaringen); utan något går hen rakt över som förut
   const id = omradeOf(s), mitt = omradenVid(id, px, py);
   let best: { x: number; y: number } | undefined, bs = Infinity;
   // den som vet om rövare tar det vatten som är säkrast att nå (steg 16.3.531): hotet på platsen och på vägen dit, som när man gömmer sig
   const hotPris = (x: number, y: number) => p.larm?.rovare ? LARMROLL.hotVikt * hotKrok.vag(s, p, x, y) : 0;
-  const prova = (x: number, y: number, nara: boolean) => {
+  const passar = (x: number, y: number) => !nara || Math.hypot(x - p.x, y - p.y) <= nara.r && nara.ok(Math.floor(x), Math.floor(y));
+  const prova = (x: number, y: number, vagSmuts: boolean) => {
     const i = y * W + x;
     if (!inMap(x, y) || !sh[i] || !nb[i] && m[i] !== T.Vatten && !arBrygga(bitAt(s, x, y)) || bitAt(s, x, y) && !arBrygga(bitAt(s, x, y)) || (mitt.size && !mitt.has(id[i]))) return;
+    if (!passar(x + 0.5, y + 0.5)) return;
     if (genomVak && !genomIsenVid(s, p, x + 0.5, y + 0.5)) return; // sjöns is är för tjock: bara där en vak går att hugga upp (steg 13.1.15)
     const a = areaOf(x, y);
     let t = tro.get(a);
     if (t === undefined) tro.set(a, t = tror(p, a));
-    let v = Math.hypot(x - px, y - py) + (nara ? t * TORST.smutsPris : 0);
+    let v = nara ? Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) : Math.hypot(x - px, y - py) + (vagSmuts ? t * TORST.smutsPris : 0);
     if (v < bs) v += hotPris(x + 0.5, y + 0.5);
     if (v < bs) { bs = v; best = { x: x + 0.5, y: y + 0.5 }; }
   };
   const genomVak = islagt(s) && !halVal(s, p), isen = genomVak && !vakNabar(s, p); // under isen utan något att hugga hål med: bara vakarna (steg 13.1.15) och brunnarna (steg 12.4.8)
   if (!isen) {
     for (let y = py - TORST.sok; y <= py + TORST.sok; y++) for (let x = px - TORST.sok; x <= px + TORST.sok; x++) prova(x, y, true);
-    if (!best) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) prova(x, y, false); // längre bort: bara den närmaste
+    if (!best && !nara) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) prova(x, y, false); // längre bort: bara den närmaste
   }
   // brunnarna (steg 12.4.8): bredvid sjön och väljs efter avståndet och smutsen man tror finns där, som en strandruta
   for (const t of brunnarna(s)) {
     const at = vidStation(t), x = Math.floor(at.x), y = Math.floor(at.y), i = y * W + x;
-    if (!inMap(x, y) || mitt.size && !mitt.has(id[i])) continue;
+    if (!inMap(x, y) || mitt.size && !mitt.has(id[i]) || !passar(at.x, at.y)) continue;
     const a = areaOf(x, y);
     let tr = tro.get(a);
     if (tr === undefined) tro.set(a, tr = tror(p, a));
-    const v = Math.hypot(at.x - p.x, at.y - p.y) + tr * TORST.smutsPris + hotPris(at.x, at.y);
+    const v = Math.hypot(at.x - p.x, at.y - p.y) + (nara ? 0 : tr * TORST.smutsPris) + hotPris(at.x, at.y);
     if (v < bs) { bs = v; best = { x: at.x, y: at.y }; }
   }
   return best;
