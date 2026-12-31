@@ -429,14 +429,13 @@ export const pengarSlag = () => pengarMinne?.n === SAK_LIST.length ? pengarMinne
 export const bransleOf = (k: string) => SAKER[k]?.bransle ?? 0;
 // ... och alla saker med fältet, i den ordning de tas till elden: det torra före det blöta (fältet blot), och det som värmer mest
 // först (ved, torv, grenar, blöt torv). Samma lista är VED-behovets slag (eld.ts); per = vad ett av varje värmer
-let bransleMinne: { n: number; k: string[]; per: Record<string, number> } | undefined;
-const branslen = () => {
-  if (bransleMinne?.n === SAK_LIST.length) return bransleMinne;
+let branslenN = -1, branslen: readonly string[] = [], branslenPer: Readonly<Record<string, number>> = {}; // räknade när registret hade branslenN saker (steg 16.3.652)
+const raknaBranslen = () => {
   const k = SAK_LIST.filter(q => bransleOf(q) > 0).sort((a, b) => +!!SAKER[a]!.blot - +!!SAKER[b]!.blot || bransleOf(b) - bransleOf(a));
-  return bransleMinne = { n: SAK_LIST.length, k, per: Object.fromEntries(k.map(q => [q, bransleOf(q)])) };
+  branslen = k; branslenPer = Object.fromEntries(k.map(q => [q, bransleOf(q)])); branslenN = SAK_LIST.length;
 };
-export const bransleSlag = (): readonly string[] => branslen().k;
-export const branslePer = (): Readonly<Record<string, number>> => branslen().per;
+export const bransleSlag = (): readonly string[] => { if (branslenN !== SAK_LIST.length) raknaBranslen(); return branslen; };
+export const branslePer = (): Readonly<Record<string, number>> => { if (branslenN !== SAK_LIST.length) raknaBranslen(); return branslenPer; };
 export const sakNamn = (k: string) => SAKER[k]?.namn ?? (k === 'hus' ? 'Hus' : k); // huset är ingen sak, men ligger som en symbol på filten vid ett husbyte (steg 7.2.12)
 // namnet på ett ting: ett påbörjat redskap (paborjat.ts) heter som det ska bli
 // färgen i namnet (farg.ts, steg 13.3.2): "Blå tunika av lin". Satt av farg.ts, så att filerna inte importerar varandra

@@ -1938,12 +1938,12 @@ const tandSaknas = (s: State, p: Person, tk: Task, mal: readonly Tand[]) => tand
 // gått (tk.sett), och varje ruta längre utanför byns område kostar RUNDA.tandHem rutor till: tändmaterialet behövs vid elden, och
 // hö och kvistar finns överallt, så rundan går runt på platsen och drar hemåt i stället för rakt bort (steg 12.1.38)
 function narmastTand(s: State, p: Person, tk: Task, mal: readonly Tand[], x0: number, y0: number, r: number) {
-  const slag = tandSaknas(s, p, tk, mal), gar = garTill(s, { x: x0 + 0.5, y: y0 + 0.5 }), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y);
+  const slag = tandSaknas(s, p, tk, mal), gar = garTill(s, { x: x0 + 0.5, y: y0 + 0.5 }), hem = (x: number, y: number) => RUNDA.tandHem * utanforByn(s, x, y), hemma = hem(x0, y0);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (const alla of [true, false]) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      const x = x0 + dx, y = y0 + dy, d = Math.hypot(dx, dy) + (Math.hypot(dx, dy) <= r + 0.01 ? hem(x, y) - hem(x0, y0) : 0);
-      if ((!dx && !dy) || Math.hypot(dx, dy) > r + 0.01 || d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || blocked(s, x + 0.5, y + 0.5)) continue;
+      const x = x0 + dx, y = y0 + dy, rakt = Math.hypot(dx, dy); if ((!dx && !dy) || rakt > r + 0.01) continue;
+      const d = rakt + (hem(x, y) - hemma); if (d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || blocked(s, x + 0.5, y + 0.5)) continue;
       const har = slag.filter(k => tandPaRutan(s, k, x, y) > 0).length;
       if ((alla ? har < slag.length : har === 0) || !gar(x, y)) continue;
       bast = { x, y }; bd = d;

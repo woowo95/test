@@ -81,7 +81,8 @@ export function skapaKarta(seed: number, id: KartReceptId, mark?: MarkId, l0?: K
     for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
       const xx = x + dx, yy = y + dy;
       if (!inne(xx, yy)) continue;
-      const t = tiles[yy * Wk + xx], dd = Math.hypot(dx, dy);
+      const t = tiles[yy * Wk + xx]; if (t !== T.Vatten && t !== T.Skog) continue;
+      const dd = Math.hypot(dx, dy);
       if (t === T.Vatten) water = Math.min(water, dd);
       if (t === T.Skog) forest = Math.min(forest, dd);
     }

@@ -20,7 +20,7 @@ import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, MIN, Person, State, T, Task, W, inMap, fragMinne } from './typer';
-import { LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga, laget } from './fraga';
+import { FRAGEKOLL, LAGET, fragaAndrad, fragaKoll, fragaNr, iFraga, laget, medFragor } from './fraga';
 import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
@@ -727,10 +727,12 @@ function occupancy(s: State, ts = tingOf(s)) {
   for (const t of ts) if (paRutan(t) && lagradI(s, g, t.x!, t.y!) && !(t.vid !== undefined && forvarAt(s, t.x!, t.y!)?.privat)) { const i = key(t.x!, t.y!); m.set(i, asStack(t)); m.redskap.set(i, (m.redskap.get(i) ?? 0) + 1); }
   return m;
 }
+// samma bild av lagret för den som bara läser den, en gång per fråga
+const lagret = (s: State) => iFraga(s, 'lagret', () => occupancy(s));
 const asStack = (t: Ting): Stack => ({ k: t.k, n: t.c, c: t.c, x: t.x!, y: t.y!, ag: t.agare !== BYN ? { [t.agare]: t.c } : undefined, gor: t.halv?.gor, klar: t.halv && halvKlar(t.halv), id: t.id, q: t.q });
 // slaget som ligger på varje ruta i lagerplatserna (en hög eller ett redskap), för platsen i lagret (forradsmal.ts): en ruta där
 // något annat ligger rymmer inget av slaget
-export function slagPaRutan(s: State) { const o = occupancy(s); return (x: number, y: number): string | undefined => o.get(key(x, y))?.k; }
+export function slagPaRutan(s: State) { const o = lagret(s); return (x: number, y: number): string | undefined => o.get(key(x, y))?.k; }
 // allt som ligger på marken och i förrådet: stackarna och redskapen
 const things = (s: State): Stack[] => [...stacksOf(s), ...lying(s).map(asStack)];
 // ligger något på rutan (x, y), en stack eller ett redskap? (tornadon sprider saker bara till tomma rutor)
@@ -2140,13 +2142,21 @@ function flyttDel(s: State, a: { x: number; y: number; k: string; n: number; ag?
 }
 // platsen för k i förrådet: i en lagerplats eller i ringen runt (undefined = den ryms inte)
 const inneSpot = (s: State, k: string, occ: Occ) => zoneSpot(s, k, -Infinity, occ) ?? ringSpot(s, k, occ);
+// finns det en sådan plats alls? Samma rutor som i zoneSpot, men vilken som är bäst spelar ingen roll, så den första som går räcker (steg 16.3.652)
+function rymsInne(s: State, k: string, occ: Occ) {
+  if (baraForvar(k)) return !!inneSpot(s, k, occ);
+  for (const z of zonesOf(s)) if (z.ag === undefined && allows(z, k)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+    if (!stangd(s, occ.get(key(x, y)), x, y, k) && roomIn(s, occ, x, y, k)) return true;
+  }
+  return !!ringSpot(s, k, occ);
+}
 // så mycket av bördan borda av slaget k får plats hemma (steg 16.3.593): inne = på rutorna i lagerplatserna (fam: och i familjens förvaring,
 // när hela bördan blir dess), bredvid = i ringen runt, som räknas till förrådet så länge byn vill ha in slaget (besideSpot): tills det
 // som lagts in når taket (rumInnanTaket). fore = bördorna som läggs före den, var och en för sig som när de läggs (platsFor): en ruta som ligger full av annat byts bara till
 // sig av en börda som är stor nog för det, och det som blir ledigt på den fylls av nästa (steg 16.3.645).
 // tar = så många av slaget k som det som läggs ut vid ett byte motsvarar för den som frågar: mat som läggs ut för annan mat ger ingen plats till mat
 export function platsHemma(s: State, k: string, borda: number, fam: Person[] = [], vems = BYNS, tar?: (ut: Record<string, number>) => number, fore: readonly number[] = []) {
-  const occ = occupancy(s), zs = zonesOf(s), raknad = new Set<number>(), fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k)), kvar = rumInnanTaket(s, k, vems);
+  const occ = lagret(s), zs = zonesOf(s), raknad = new Set<number>(), fria = zs.filter(z => !fastZon(z)), bas = fria.filter(z => allows(z, k)), kvar = rumInnanTaket(s, k, vems);
   const rum = (x: number, y: number) => { const i = key(x, y), a = occ.get(i); if (raknad.has(i) || stangd(s, a, x, y, k) || !roomIn(s, occ, x, y, k)) return 0; raknad.add(i); return rymd(s, x, y, k) - (a?.n ?? 0); };
   // de lediga rutorna en i taget, så att ingen räknar längre än bördorna räcker; led = det som är kvar på rutorna som är framtagna
   const inne = { led: 0, rutor: function* () {
@@ -2194,7 +2204,7 @@ function kommerIn(s: State, occ: () => Occ) {
     const id = vemsNyckel(k, vems); let q = svar.get(id);
     if (!q) svar.set(id, q = { vill: villHaIn(s, k, vems) });
     if (!q.vill) return false;
-    if ((q.ryms ??= !!inneSpot(s, k, occ())) || byt(k, n)) return true;
+    if ((q.ryms ??= rymsInne(s, k, occ())) || byt(k, n)) return true;
     if (q.vid === undefined) { const r = besideSpot(s, k, occ(), undefined, vems); q.vid = utanforByn(s, r.x, r.y); }
     return (d - q.vid) * clamp(grundvarde(k) / LAGER.barVarde, LAGER.barVardeMin, LAGER.barVardeMax) > LAGER.barFullt; // inte tillbaka dit den låg: det frågar flyttTill, med rutan ledig
   };
@@ -2291,14 +2301,16 @@ export function attBaraIn(s: State): Record<string, number> {
     const l = laget(); if (l === undefined) return attBaraInNu(s);
     const sum = narSumma(s), nyckel = attNyckel(s) + l, c = attSparat.get(s);
     if (c && c.sum === sum && c.nyckel === nyckel) return fragaKoll('attBaraIn', c.v, () => attBaraInNu(s), true);
-    const v = attBaraInNu(s); attSparat.set(s, { nyckel, sum, v });
+    let v = attBaraInNu(s); if (c && likaMangder(c.v, v)) v = c.v; // samma svar är samma objekt, också när det räknats om
+    attSparat.set(s, { nyckel, sum, v });
     return v;
   });
 }
+const likaMangder = (a: Record<string, number>, b: Record<string, number>) => { const k = Object.keys(a), l = Object.keys(b); return k.length === l.length && k.every((q, i) => q === l[i] && a[q] === b[q]); };
 const platsText = (a: { x: number; y: number }) => `${a.x},${a.y}`;
 // det svaret räknas av utöver stackarna: platserna där någon arbetar och det arbetet behöver där (tillArbete, behovsVidPlats), och det en jägare ska hämta
 function attNyckel(s: State) {
-  const folk = living(s); let n = `${lagerV} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${folk.length} ${Math.floor(s.now / MIN)}`;
+  const folk = living(s); let n = platsNyckel(s);
   for (const p of folk) {
     const t = p.task; if (!t) continue;
     if (platsKrok.pagar(s, p)) { n += `|${p.id} ${t.act} ${t.phase} ${platsText(arbetsplats(p, t))}`; for (const k in t.items) n += ` ${k}${t.items[k]}`; }
@@ -2307,14 +2319,25 @@ function attNyckel(s: State) {
   }
   return n;
 }
-function attBaraInNu(s: State): Record<string, number> {
-  const ut: Record<string, number> = {}, ute = narSumma(s).ute; if (!ute.length) return ut;
-  const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), vill = new Map<string, boolean>(), svar = new Map<string, boolean>(); let occ: Occ | undefined;
-  const byt = bytProv(s, () => occ ??= occupancy(s));
+// det i lagret, bygget och målen som avgör vad byn vill ha in och har plats för
+const platsNyckel = (s: State) => `${lagerV} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${living(s).length} ${Math.floor(s.now / MIN)}`;
+// vad förrådet har plats för och vill ha, per slag: samma svar vem som än arbetar var, så det räknas om bara när platsNyckel eller stackarna ändrats
+interface Mottar { nyckel: string; sum: Summa; ryms: (k: string) => boolean; byt: (k: string, n: number) => boolean; svar: Map<string, boolean> }
+const mottar = new WeakMap<State, Mottar>();
+function mottarNu(s: State, sum: Summa): Mottar {
+  const l = laget(), nyckel = platsNyckel(s) + l, c = mottar.get(s); if (l !== undefined && c && c.sum === sum && c.nyckel === nyckel) return c;
+  const vill = new Map<string, boolean>(); let occ: Occ | undefined; const lager = () => occ ??= occupancy(s);
+  const m: Mottar = { nyckel, sum, svar: new Map(), byt: bytProv(s, lager), ryms: k => { let v = vill.get(k); if (v === undefined) vill.set(k, v = rymsInne(s, k, lager())); return v; } };
+  if (l !== undefined && !FRAGEKOLL.pa) mottar.set(s, m); // vakten räknar om från början
+  return m;
+}
+const attBaraInNu = (s: State) => medFragor(s, () => raknaAttBaraIn(s));
+function raknaAttBaraIn(s: State): Record<string, number> {
+  const ut: Record<string, number> = {}, sum = narSumma(s), ute = sum.ute; if (!ute.length) return ut;
+  const vidArbete = tillArbete(s), behovs = behovsVidPlats(s), vidBygge = tillBygge(s), { ryms, byt, svar } = mottarNu(s, sum);
   const hamtas = living(s).flatMap(p => p.task ? kastHamtar(p.task) : []);
   for (const a of ute) {
-    if (!vill.has(a.k)) vill.set(a.k, !!inneSpot(s, a.k, occ ??= occupancy(s)));
-    if (!vill.get(a.k) && !byt(a.k, a.n) || !garAttNa(s, a.x, a.y) || blocked(s, a.x, a.y) || vidArbete(a) || behovs(a) || vidBygge(a)) continue;
+    if (!garAttNa(s, a.x, a.y) || blocked(s, a.x, a.y) || vidArbete(a) || behovs(a) || vidBygge(a) || !ryms(a.k) && !byt(a.k, a.n)) continue;
     const n = Math.min(villDel(s, a, svar).n, a.n - hamtas.reduce((m, h) => h.k === a.k && h.x === a.x && h.y === a.y ? m + h.n : m, 0));
     if (n > 0) ut[a.k] = (ut[a.k] ?? 0) + n;
   }
