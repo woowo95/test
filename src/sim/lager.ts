@@ -1190,7 +1190,7 @@ export function blotaHogar(s: State, k: string): Stack[] {
 }
 export const blotAv = (s: State, k: string) => blotaHogar(s, k).reduce((n, a) => n + a.n, 0);
 // den närmaste stacken i förrådet utom räckhåll från p med något av slagen (det gömda i sin värdstack)
-// (med ägaren fran: bara stackar där fran äger något, som kyrkans mat till högtiden)
+// (med ägaren fran: bara stackar där fran äger något, som kyrkans mat till högtiden; byn äger det ingen annan äger, arAgd)
 // ok: stacken duger (t.ex. att p får ta något där, steg 11.1.77); frågas bara om den som är närmast hittills
 // fran = den som äger det, för alla slag eller per slag (vid högtiden kyrkans mat och den egna till offret)
 export function narmasteMed(s: State, p: { x: number; y: number }, slag: string[], fran?: number | Record<string, number>, ok?: (x: number, y: number) => boolean) { return iHelaForradet(() => narmaste(s, p, slag, fran, ok)); }
@@ -1199,7 +1199,7 @@ function narmaste(s: State, p: { x: number; y: number }, slag: string[], franAll
   for (const k of slag) {
     const h = SAKER[k]?.i, fran = typeof franAlla === 'object' ? franAlla[k] : franAlla;
     for (const a of stored(s, h ?? k)) {
-      if ((h ? a.dold ?? 0 : a.n) <= 1e-9 || iRackvidd(p, a) || fran !== undefined && !((a.ag?.[fran] ?? 0) > 1e-9)) continue;
+      if ((h ? a.dold ?? 0 : a.n) <= 1e-9 || iRackvidd(p, a) || fran !== undefined && !(arAgd(a, fran) > 1e-9)) continue;
       const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y);
       if (d < bd && (!ok || ok(a.x + 0.5, a.y + 0.5))) { bd = d; bast = { x: a.x + 0.5, y: a.y + 0.5 }; }
     }
@@ -1470,7 +1470,7 @@ export const farTa = (s: State, p: Person, k: string) => { const at = arbetarAt(
 export type Utan = 'familjen' | 'byn';
 export const farTaSjalv = (s: State, p: Person, k: string, utan?: Utan) => (utan === 'byn' ? ownsAmount(s, p, k) : mayTake(s, p, k)) + (utan === 'familjen' ? 0 : familjens(s, p, k));
 export const farTaHand = (s: State, p: Person, k: string) => iBordan(p, k) + iRackhall(p.x, p.y, () => farTa(s, p, k));
-export const farTaUr = (s: State, p: Person) => (a: Stack) => arbetarAt(p) !== undefined ? (a.ag?.[arbetarAt(p)!] ?? 0) > 1e-9 : a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
+export const farTaUr = (s: State, p: Person) => (a: Stack) => arbetarAt(p) !== undefined ? arAgd(a, arbetarAt(p)!) > 1e-9 : a.n - sumOf(a.ag) + (a.ag?.[p.id] ?? 0) + familjensDel(s, p, a.ag) > 1e-9;
 // den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först
 function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: string) => boolean) {
   let bast: { k: string; a?: Stack; v: number } | undefined;

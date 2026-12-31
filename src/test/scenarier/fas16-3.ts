@@ -23036,3 +23036,67 @@ SCENARIER.turgar = {
     return ut;
   },
 };
+// ett företag som byn äger, med maten i förrådet, utom räckhåll från disken: i varje hög äger en granne också en del (delar), eller så
+// ligger byns för sig. Kunden står i kön och ställer sig där igen när hen fått gå utan. Den som leder byn väljer själv vad hen gör, i spelets
+// egna steg, medan de andra sover. Räknar valen att betjäna, det som sålts och det som är kvar i högarna
+function bynServering(foljd: number, delar: boolean) {
+  const { s, p, f, h, disk, fin, vux } = foretagBy(), m = 60000, [k, granne] = vux as [SIM.Person, SIM.Person];
+  annanSlump(s, foljd);
+  s.styre = { historia: [], oppna: [], sedan: s.now, titel: '', satt: 0, pabud: {}, lagar: [], ledare: p.id } as unknown as SIM.State['styre'];
+  h.ag = undefined; SIM.foretagTimme(s); // huset är byns, och företaget följer huset
+  s.stackar = s.stackar!.filter(a => a.k !== fin); SIM.changed(s);
+  if (delar) { SIM.laggIn(s, fin, 340, granne.id); for (const a of s.stackar!) if (a.k === fin) a.ag![granne.id] = Math.floor(a.n / 4); }
+  else SIM.laggIn(s, fin, 300, SIM.BYN);
+  SIM.changed(s);
+  const iHogarna = () => s.stackar!.reduce((n, a) => a.k === fin ? n + a.n : n, 0), grannens = () => SIM.iHelaForradet(() => SIM.ownsId(s, granne.id, fin)), silver = () => SIM.iHelaForradet(() => SIM.ownsId(s, SIM.BYN, 'silver'));
+  const vid = SIM.vidStation(disk), langt = s.stackar!.filter(a => a.k === fin).every(a => !SIM.iRackhall(vid.x, vid.y, () => SIM.ownsId(s, SIM.BYN, fin) > 0) && a.n > 0);
+  const lage = () => { for (const q of living(s)) {
+    if (q !== p && q !== k) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 5 * HOUR, carry: 0, why: '' } as SIM.Task;
+    Object.assign(q, { rest: 1, toa: 1, social: 1, warm: 1, health: 1, torst: 1, hunger: q === k ? 0.4 : 1 });
+  } };
+  const salt = () => f.salt?.servering ?? 0, iKo = () => {
+    if (salt() || k.task?.act === 'koaDisk') return;
+    const e = SIM.iHelaForradet(() => SIM.erbjudandet(s, k, 'servering', f)); if (!e) return;
+    const o = SIM.stallIKo(s, k, e); k.x = o.spot.x; k.y = o.spot.y;
+    k.task = { act: 'koaDisk', phase: 'do', tx: k.x, ty: k.y, until: s.now + o.dur, carry: 0, why: o.why, ref: o.ref } as SIM.Task;
+  };
+  klockan(s, 10); p.task = undefined; p.x = vid.x; p.y = vid.y; lage(); iKo();
+  const kopte = k.task?.act === 'koaDisk', mat0 = iHogarna(), gr0 = grannens(), si0 = silver(), ut0 = s.stat?.koUtan ?? 0, lyss = valVakt.lyss;
+  let valt = 0, slut = 0;
+  valVakt.lyss = (b, q, t) => { lyss?.(b, q, t); if (b === s && q === p && q.task?.act === 'betjana') valt++; };
+  // tills portionen är såld, och tio minuter till: den som betjänat klart väljer något annat
+  try { kor(s, 1, () => {
+    if (salt() && !slut) slut = s.now + 10 * m;
+    if (!slut) { lage(); iKo(); }
+  }); } finally { valVakt.lyss = lyss; }
+  return { ag: f.ag, langt, kopte, valt, salt: salt(), utan: (s.stat?.koUtan ?? 0) - ut0, mat: mat0 - iHogarna(), grannens: gr0 - grannens(), silver: silver() - si0 };
+}
+SCENARIER.bynservera = {
+  lang: true,
+  text: 'Steg 16.3.658: ett företag som byn äger säljer maten som ligger i byns förråd. Byns del av en hög är det som blir över när de andras delar räknats bort: den som betjänar går dit och bär en portion till disken, och väljer inte att betjäna om och om igen utan att något blir sålt',
+  kor: () => {
+    const ut: Koll[] = [], BYN = SIM.BYN;
+    for (const [namn, delar] of [['maten är bara byns', false], ['en granne äger en del av varje hög', true]] as const) {
+      const r = [0, 1, 2].map(n => bynServering(n, delar)), rad = (g: (x: typeof r[number]) => number) => r.map(x => Math.round(g(x) * 10) / 10).join(', ');
+      ut.push(
+        [`${namn}: företaget är byns, maten ligger utom räckhåll från disken och kunden vill köpa`, r.every(x => x.ag === BYN && x.langt && x.kopte)],
+        [`${namn}: den som betjänar hämtar en portion i förrådet (${rad(x => x.mat)} mindre i högarna) och säljer den (${rad(x => x.salt)})`, r.every(x => x.mat === 1 && x.salt === 1)],
+        [`${namn}: ingen väljer att betjäna om och om igen (${rad(x => x.valt)} val), och kunden får aldrig gå utan (${rad(x => x.utan)})`, r.every(x => x.valt === 1 && x.utan === 0)],
+        [`${namn}: byn får betalt (${rad(x => x.silver)} silver), och grannens mat är orörd (${rad(x => x.grannens)} borta)`, r.every(x => x.silver > 0 && x.grannens === 0)],
+      );
+    }
+    // två högar: grannens närmast och byns längre bort. Den som hämtar byns går till byns, och den som hämtar grannens till grannens
+    const { s, p, disk, fin, vux } = foretagBy(), g = vux[0]!.id, vid = SIM.vidStation(disk), langt = (a: { x: number; y: number }) => Math.hypot(a.x + 0.5 - vid.x, a.y + 0.5 - vid.y);
+    p.x = vid.x; p.y = vid.y;
+    const platser = s.stackar!.filter(a => a.k === fin).sort((a, b) => langt(a) - langt(b)).slice(0, 3); // tre platser i förrådet, den närmaste först
+    s.stackar = platser.map((a, i) => ({ k: fin, n: 20, x: a.x, y: a.y, c: 1, ag: [{ [g]: 20 }, undefined, { [g]: 5 }][i] })); SIM.changed(s);
+    const dit = (ag: number) => { const q = SIM.narmasteMed(s, p, [fin], ag); return q && platser.findIndex(a => a.x + 0.5 === q.x && a.y + 0.5 === q.y) + 1; };
+    ut.push([`grannens hög ligger närmast: byns hittas i den andra högen (${dit(BYN)}) och grannens i den första (${dit(g)})`, dit(BYN) === 2 && dit(g) === 1]);
+    s.stackar.splice(1, 1); SIM.changed(s);
+    ut.push([`byns del i en delad hög hittas också (den tredje högen, ${dit(BYN)})`, dit(BYN) === 3]);
+    // den som arbetar åt ett företag som byn äger får ta ur högarna där byn har en del, och bara dem (farTaUr)
+    const far = SIM.iTjanst(p, { ag: BYN, f: -1, namn: '', arbeten: [] }, () => s.stackar!.map(SIM.farTaUr(s, p)));
+    ut.push([`den som arbetar åt byns företag får ta där byn har en del (${far.map(v => v ? 'ja' : 'nej').join(', ')})`, !far[0] && far[1] === true]);
+    return ut;
+  },
+};
