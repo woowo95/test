@@ -28,7 +28,7 @@ import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, 
 import { kronikaBer } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
-import { PROJEKT_TAL, receptKostnad } from './projekt';
+import { PROJEKT_TAL, receptKostnad, vardePerKostnad } from './projekt';
 import { ARBETE, formogenheter, grundvarde, husVarde, rikedom, varuVarde } from './varde';
 import { BYGG, VAGGVAL, forbKvar, tillbaka, tramat } from './bygg';
 import { DAY, GRANNAR4, H, HOUR, Person, State, T, W, inMap } from './typer';
@@ -680,7 +680,7 @@ const battreGolv: AtgardDef = {
   },
 };
 // väggarna klinas med lera där folk sover (steg 16.3.12): ett förslag per rum i ett färdigt hus, med värdet ur hur mycket bättre
-// rummet håller värmen gånger de som sover där. Väggarna klinas sedan på nivån Förbättra (forbHus i val.ts)
+// rummet håller värmen gånger de som sover där. Väggarna klinas sedan på nivån Förbättra (forbHusVarde i val.ts)
 const klinaA: AtgardDef = {
   namn: 'Klina', steg: 0, tek: true,
   foresla: (s, b) => {
@@ -1541,7 +1541,7 @@ export function husTeknikVarde(s: State, t: string): [number, number][] {
 }
 // förslagets poäng: värdet per kostnad, där varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 const stegPaslag = (d: AtgardDef) => 1 + PLAN.stegPaslag * d.steg;
-const forslagPoang = (d: AtgardDef, f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * stegPaslag(d));
+const forslagPoang = (d: AtgardDef, f: Forslag) => vardePerKostnad(f.varde, f.kostnad) / stegPaslag(d);
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
   return valjPoang(s, u, okAt, utan)?.f;
@@ -1578,6 +1578,7 @@ export function bytMaterial(b: Bit, m: string, forb = true) {
 }
 function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Person[]) {
   const fam = u.a.ag !== undefined ? familjOf(s, u.a.ag) : [], by = byggare.find(p => fam.includes(p)) ?? (fam.find(p => p.id === u.a.ag) ?? byggare[0] ?? ppl[0]);
+  if (u.fn === 'forbattra') s.forbVarde = f.varde / stegPaslag(ATGARDER[f.at]); // nyttan den som bygger väger mot kostnaden (forbHusVarde i val.ts)
   if (f.at === 'hyllaA') { s.hyllPlan = { x: f.x, y: f.y, t: s.now }; count(s, 'planerad_hylla'); return; }
   if (f.at === 'lagerStorreA' || f.at === 'lagerNyA') { if (!(f.at === 'lagerStorreA' && lagerStorre(s)) && !lagerNy(s)) lagerStorre(s); count(s, 'planerad_' + f.at); return; }
   if (f.at === 'kopaHus') { s.husAffar = { hus: f.hus!.id, ag: u.a.ag!, t: s.now }; return; }

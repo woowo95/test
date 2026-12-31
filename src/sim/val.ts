@@ -18,7 +18,7 @@ import { budHindrar } from './kyrka';
 import { RUS, kvallsDryck, kvallsVikt, rusAv, rusPrat } from './rus';
 import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, synPabud, type RusmedelId } from './syner';
 import { forbrukat, lagerPabud } from './forradsmal';
-import { grundvarde } from './varde';
+import { ARBETE, grundvarde } from './varde';
 import { narStridVal } from './kartstrid';
 import { facklaOmvag, facklaVal, kanLysa, ljusAt } from './ljus';
 import { OMRADE, bynsAvstand, bynsMitt, iByn, omrade, platsIByn, utanforByn } from './omrade';
@@ -75,7 +75,7 @@ import { stadaUppgift, stadaVal } from './stada';
 import { tjaraUppgift, tjaraVal } from './tjara';
 import { ammoFinns } from './strid';
 import { DJURARTER, Djurart, GORS, bitarPerPortion, canProcess, djurKvar, kanBearbeta, slaktVaror, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
-import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, paVagAv, projektAkut, projektNu, tingV } from './projekt';
+import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, paVagAv, projektAkut, projektNu, tingV, underhallVarde, vardePerKostnad } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
 import { GRODOR, type GrodaSlag, beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, mogenKvar, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats, froBrist } from './odling';
@@ -91,12 +91,12 @@ const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w 
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
 import { garAttNa, allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, stacksOf, platsHemma, timKvar, zoneAt, zonesOf, farTaUr, type Stack, loadOf, attBaraIn, kastHamtar } from './lager';
 import { LIV, dodVal } from './liv';
-import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
+import { BYGG, avail, bedFor, bitItem, bitKostnad, buildJob, forbKvar, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
 import { arBrygga, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
 import { FOR_SIG, arHem, fnOf, forSig, homeless, husIText, samlingRum, varmareInne } from './byggnader';
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
-import { axeTask, egenStock, fallTid, fellingTiles, stamHar, stamTill, stockOverHus, stockarNas } from './skog';
+import { axeTask, egenStock, fallTid, fellingTiles, stamHar, stamTill, stockOverHus, vedTimmar } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
 import { hamtaDirekt, hamtaForst, kanHamtas } from './hamtning';
 import { duty, habitShare, habitTotal, varnaVikt, vana } from './seder';
@@ -213,14 +213,12 @@ export const VAL = balans('val', {
   brusMin: 0.6, brusSpann: 0.8, // slumpbrus på poängen: mellan Min och Min + Spann
   // raderna på Förbättra (steg 10.2.3): värdet av att pröva sig fram (gånger nyfikenheten och sedvanan), arbetet där en teknik
   // kan komma, varor till handlaren, underhållet, att gå i lära och att fylla grenar och hö mot taket (gånger det som fattas).
-  // Maten och veden över bufferten väger sitt behov (FORRAD), vid bufferten 0,4 respektive 0,15 gånger lusten / forbLust
-  forbLust: 15, // maten och veden över bufferten: behovet gånger lusten (Försörjningens poäng, median ungefär 23 för maten och 7 för veden) delat med detta
-  forbStam: 8, // ... och veden så här många gånger mer när en fälld stam ligger kvar och personen har en ledig yxa
+  // Projekten, underhållet, huset som byggs ut och påfyllningen av förråden räknas på samma skala (steg 16.3.650): nyttan delad med det
+  // arbetet kostar i arbete och material (vardePerKostnad i projekt.ts). Maten och veden över bufferten har sitt behov (FORRAD) som nytta
   turGang: 0.5, // så stor del av en full tur går åt till vägen: en tur som bara får plats med en liten börda är värd mindre, eftersom vägen är lika lång (turVikt, steg 16.3.585)
   forbFritid: 0.04, // ... och fritiden, som vinner när förråden är nära eller över taket (det mjuka taket, steg 10.2.4)
-  forbProjekt: 1, // projektet: gånger dess värde ur bastaProjekt, så att ett projekt värt 0,5 väger som underhållet (steg 16.3.448)
-  forbHus: 0.45, // att bygga ut och bygga om det Byggplanen föreslagit (steg 16.3.448)
-  forbForsok: 0.1, forbTek: 1, forbHandel: 0.4, forbUnderhall: 0.45, forbLara: 0.35, forbFylla: 0.2, forbTatu: 0.3, forbFarg: 0.3, forbTjara: 0.3, forbStada: 1, forbBrygga: 0.4, forbDjur: 0.4, forbFalt: 0.45, forbKol: 0.45, forbOrt: 0.3, forbPynt: 0.3, forbSopor: 0.3, forbBaka: 0.45, forbHo: 0.3, // det som förut prövades före de vägda raderna (steg 16.3.88): gånger det de ger (kolet, örten, pyntet, smutsen, brödet, höet; forbKol väger också lerkrukan som bärs till elden, steg 16.3.294) // forbBrygga, forbDjur (hamlingen; ullen är ett moget arbete, steg 15.1.146) och forbFalt (staketet, fågelskrämman): steg 13.8.7; forbFarg: färgbadet (steg 13.3.2), forbTjara: tjäran (steg 13.5.1)
+  forbProjekt: 1, // projektet: gånger dess värde ur bastaProjekt, på samma skala som underhållet, husen och förråden (steg 16.3.448 och 16.3.650)
+  forbForsok: 0.1, forbTek: 1, forbHandel: 0.4, forbLara: 0.35, forbFylla: 0.2, /* nyttan av en full tur grenar när förrådet är tomt */ forbTatu: 0.3, forbFarg: 0.3, forbTjara: 0.3, forbStada: 1, forbBrygga: 0.4, forbDjur: 0.4, forbFalt: 0.45, forbKol: 0.45, forbOrt: 0.3, forbPynt: 0.3, forbSopor: 0.3, forbBaka: 0.45, forbHo: 0.3, /* nyttan av en full tur hö, som forbFylla */ // det som förut prövades före de vägda raderna (steg 16.3.88): gånger det de ger (kolet, örten, pyntet, smutsen, brödet, höet; forbKol väger också lerkrukan som bärs till elden, steg 16.3.294) // forbBrygga, forbDjur (hamlingen; ullen är ett moget arbete, steg 15.1.146) och forbFalt (staketet, fågelskrämman): steg 13.8.7; forbFarg: färgbadet (steg 13.3.2), forbTjara: tjäran (steg 13.5.1)
   // handarbetet på fritiden (craft, steg 10.2.3): viltet och fisken som ruttnar, torka, grilla, gå i lära, pröva sig fram (gånger
   // nyfikenheten och sedvanan) och pyssla med ett eget projekt
   hantSlakt: 1, hantRensa: 0.9, hantTorka: 0.6, hantGrilla: 0.5, hantLara: 0.4, hantForsok: 0.5, hantProjekt: 0.3,
@@ -813,7 +811,7 @@ export const FORBATTRA: readonly ForbRad[] = [
   { id: 'underhall', kand: c => {
     const ug = underhallGrupp(c.s, c.p), uu = ug && PROJEKT[ug].uppgift(c.s, c.p);
     if (!uu) return undefined;
-    return { sc: VAL.forbUnderhall * brus(c), gor: () => projektVal(c.v, uu, 'Byn har det den behöver. Ett av byns redskap är slitet och ett nytt görs i tid') };
+    return { sc: VAL.forbProjekt * underhallVarde(c.s, ug, c.p, omtanke(c.s, c.p)) * brus(c), gor: () => projektVal(c.v, uu, 'Byn har det den behöver. Ett av byns redskap är slitet och ett nytt görs i tid') };
   } },
   // vården på en grav (steg 10.4.2): den som minns den döda, mest den som stod hen nära
   { id: 'gravvard', kand: c => { const g = gravvardVal(c.s, c.p); if (!g) return undefined; return { sc: GRAV.vard * g.w * brus(c), gor: () => projektVal(c.v, g.uppgift, 'Byn har det den behöver') }; } },
@@ -863,20 +861,18 @@ export const FORBATTRA: readonly ForbRad[] = [
   // brödet (steg 9.6.23): hur mycket som fattas av bröden byn vill ha (brodBrist)
   { id: 'baka', inne: true, natt: true, kand: c => { const { s, p, v } = c; if (!(c.a >= ALDER.grillar && kanBaka(s, p))) return undefined; const t = SIM_bakugn(s)!; return { act: 'baka', sc: VAL.forbBaka * brodBrist(s) * brus(c), gor: () => projektVal(v, { act: 'baka', text: forstaDel('baka').text, min: forstaDel('baka').min, spot: vidStation(t), ref: t.id }, 'Byn behöver bröd') }; } },
   // slåttern när inget går förlorat än (steg 10.11.21): höet efter vad byn vill ha mer av det
-  { id: 'slatterForb', ute: true, kand: c => { const i = slaVal(c.s, c.p); if (i === undefined) return undefined; return { sc: VAL.forbHo * materialKvar(c.s, c.p, 'torrgras') * brus(c), gor: () => { slatterRad(c, i); } }; } },
-  // förråden mot taket: behovet över bufferten (dag: wBy och wWood sjunker mot taket) gånger lusten för det bästa arbetet
+  { id: 'slatterForb', ute: true, kand: c => { const i = slaVal(c.s, c.p); if (i === undefined) return undefined; return { sc: vardePerKostnad(VAL.forbHo * materialKvar(c.s, c.p, 'torrgras'), turKostnad(c, { act: 'slatter' })) * brus(c), gor: () => { slatterRad(c, i); } }; } },
+  // förråden mot taket: behovet över bufferten (dag: wBy och wWood sjunker mot taket) delat med det en full tur kostar (turKostnad)
   { id: 'fyllaMat', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'mat' ? d.best : d.rad.mat.act, M = FORRADSMAL.mat;
     // mot taket räknas också maten som inte håller (foodDaysAll), per jag (jagRum): så räknar taket, medan bufferten bara räknar det som håller
     const b = buffert(c.s, 'mat'), tak = lyxtak(c.s, 'mat'), alla = tak - jagRum(c.s, 'mat', vemsTur(c.s, c.p)) + pavagDygn(c.s, c.p, 'mat'), w = alla > b ? Math.min(d.wFood, mjuktTak(alla, b, tak, M.min, M.minMatt)) : d.wFood; // matens vikt (steg 15.1.211)
-    return { sc: w * d.rad.mat.sc / VAL.forbLust * turVikt(c, { act }), gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${rackerTid(d.fd)}`, { fyller: true }) };
+    return { sc: vardePerKostnad(w, turKostnad(c, { act })) * turVikt(c, { act }) * brus(c), gor: () => arbeta(c, act, `Mer mat till förrådet, som räcker ${rackerTid(d.fd)}`, { fyller: true }) };
   } },
   { id: 'fyllaVed', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'ved' ? d.best : d.rad.ved.act;
-    // en fälld stam som ligger kvar är ett påbörjat arbete som man vill göra klart (som ett påbörjat hus): den som har en yxa
-    // och kan hugga den väger veden VAL.forbStam gånger mer
-    const stam = stockarNas(c.s).length > 0 && freeTools(c.s, c.p, 'yxa') > 0 ? VAL.forbStam : 1;
-    return { sc: d.wWood * d.rad.ved.sc / VAL.forbLust * stam * turVikt(c, { act }), gor: () => arbeta(c, act, `Mer ved till förrådet, som räcker ${rackerTid(d.wd)}`, { fyller: true }) };
+    // en fälld stam som ligger kvar är ett påbörjat arbete: fällningen är gjord, så veden kostar mindre (vedTimmar i skog.ts)
+    return { sc: vardePerKostnad(d.wWood, turKostnad(c, { act })) * turVikt(c, { act }) * brus(c), gor: () => arbeta(c, act, `Mer ved till förrådet, som räcker ${rackerTid(d.wd)}`, { fyller: true }) };
   } },
   // fritiden (steg 10.2.4): vinner den gör man inget av detta, utan valet går vidare till fritiden
   { id: 'fritidHellre', vila: true, kand: c => ({ sc: VAL.forbFritid * brus(c), gor: () => undefined }) },
@@ -889,7 +885,7 @@ export const FORBATTRA: readonly ForbRad[] = [
     const r = ocksaResurs(s, p, k), j = r && jagVikt(s, p, r, FORRADSMAL[r].nu(s), 0);
     const kvar = materialKvar(s, p, k, pavag) * (j ? resursKvar(r!, j.harBy, j.malBy, j.takBy) : 1);
     if (!tandStalle(s, p, [k])) return undefined; // inget att hämta i närheten
-    return { sc: VAL.forbFylla * kvar * turVikt(c, { act: 'samla', hamtar: k }) * brus(c), gor: () => arbeta(c, 'samla', `Mer ${sakNamn(k).toLowerCase()} till förrådet`, { hamtar: k, fyller: true }) };
+    return { sc: vardePerKostnad(VAL.forbFylla * kvar, turKostnad(c, { act: 'samla', hamtar: k })) * turVikt(c, { act: 'samla', hamtar: k }) * brus(c), gor: () => arbeta(c, 'samla', `Mer ${sakNamn(k).toLowerCase()} till förrådet`, { hamtar: k, fyller: true }) };
   } })),
 ];
 // raderna på Förbättra för en person, med poängen och det som görs (för scenarierna; valet går genom ARBETEN)
@@ -1264,7 +1260,7 @@ export const ARBETEN: readonly Arbete[] = [
   // det Byggplanen föreslagit när inget behov är akut (steg 7.2.10). Saknas materialet hämtar bygget det självt, som de andra byggena
   // (steg 13.8.12)
   { id: 'forbHus', niva: 8, inne: true,
-    poang: c => dag(c).works && forbNu(c) && !radFull(c.s, c.p, 'bygga') && forbHusRad(c) ? VAL.forbHus * brus(c) : 0, prova: c => { const j = forbHusRad(c); return !!j && bygg(c, j); } },
+    poang: c => dag(c).works && forbNu(c) && !radFull(c.s, c.p, 'bygga') && forbHusRad(c) ? VAL.forbProjekt * forbHusVarde(c) * brus(c) : 0, prova: c => { const j = forbHusRad(c); return !!j && bygg(c, j); } },
   // de andra raderna (steg 10.2.3): att pröva sig fram, arbetet där en teknik kan komma, varor till handlaren, underhållet,
   // att gå i lära och att fylla förråden mot taket är rader som vägs mot varandra. Ingen står först och tar allt: varje rad har
   // sitt värde (VAL.forb…) med personens brus, och förråden sitt behov över bufferten, som sjunker mot taket
@@ -1664,6 +1660,9 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
 // i vägen för krukan som formas vid elden (Natten i byn, steg 16.3.445)
 const projektRad = (c: Ctx) => minns(c, 'projekt', () => bastaProjekt(c.s, c.p, faror(c), false, c.light ? undefined : (act, spot) => { const at = spot ?? spotFor(c.s, act, c.p); return !iNaturen(act) && nattPlats(c.s, c.p, at) ? at : undefined; }));
 // biten av Byggplanens förbättring p kan bygga på nu, en gång per val
+// förbättringens värde (steg 16.3.650): nyttan Byggplanen räknade (s.forbVarde) gånger omtanken om byn, delat med det som är kvar att göra
+// och hämta. En by från före steget har ingen nytta sparad och får den högsta, 1, tills nästa förbättring planeras
+const forbHusVarde = (c: Ctx) => minns(c, 'forbHusVarde', () => vardePerKostnad((c.s.forbVarde ?? 1) * omtanke(c.s, c.p), bitsOf(c.s).reduce((a, b) => a + (forbKvar(b) ? bitKostnad(b) : 0), 0)));
 const forbHusRad = (c: Ctx) => minns(c, 'forbHus', () => { const j = buildJob(c.s, c.p, true); return j?.bit.forb ? j : undefined; });
 // skal: projektet görs för försäljningen, åt ägaren eller av ägaren själv (salj, steg 16.3.440)
 function projektGor(c: Ctx, pr: ReturnType<typeof bastaProjekt>) {
@@ -1947,6 +1946,20 @@ export const turenKlar = (s: State, p: Person, t: Task) => !!t.fyller && turDel(
 // ut mindre av sin tid. Raderna som fyller förrådet gångrar sin poäng med det
 const turVikt = (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>) => minns(c, `tur_${t.act}_${t.hamtar ?? ''}`, () => {
   return turGang(turDel(c.s, c.p, { act: t.act, hamtar: t.hamtar }));
+});
+// arbetstimmarna en full tur tar p, för varje behov byn mäter för sig (steg 16.3.650): maten efter byns mätta portioner i timmen
+// (perTimme), veden efter stammen eller trädet p skulle ta (vedTimmar). undefined: turen räknas som annat, efter sakens grundvärde
+const TURTIMMAR: Record<Resurs, (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>, r: Resurs) => number | undefined> = {
+  mat: (c, t, r) => { if (t.hamtar) return undefined; const { s, p } = c, tool = redskapFor(s, p, t.act, faror(c)).tool; return iResurs(r, turBorda(s, p, t)) / perTimme(s, t.act, tool) / kunnaFart(s, p, t.act, tool); },
+  ved: ({ s, p }) => { const v = vedTimmar(s, p); return v === undefined ? undefined : v * fullTur(s, p, { act: 'hugga' }).n; },
+};
+// det en full tur kostar p i arbetstimmar, med samma mått som projektens kostnad. Det som inte har en rad i TURTIMMAR räknas efter
+// sakens grundvärde, som räknar arbetet på platsen och inte vägen dit (turGang). Den skicklige gör turen på kortare tid
+const turKostnad = (c: Ctx, t: Pick<Task, 'act' | 'hamtar'>) => minns(c, `kostar_${t.act}_${t.hamtar ?? ''}`, () => {
+  const { s, p } = c, b = ACTS[t.act].behov, tim = b && TURTIMMAR[b](c, t, b);
+  if (tim !== undefined) return tim * ARBETE;
+  const { k, n } = fullTur(s, p, t);
+  return n * grundvarde(k) / (1 - VAL.turGang) / kunnaFart(s, p, t.act);
 });
 const turGang = (del: number) => del / (VAL.turGang + (1 - VAL.turGang) * del);
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel),

@@ -318,6 +318,16 @@ export function stamEllerTrad(s: State, p: Person, act: StamAct): { stam: Stock 
   return stamTakt(s, p, act, k.ved, k.grenar, k.x, k.y) >= tradT ? { stam: k } : { trad: t };
 }
 
+// timmarna en ved tar för p med yxan, med gången, turerna hem och fällningen när trädet står (steg 16.3.650): stammen eller trädet p
+// skulle ta (axeTask). undefined utan en ledig yxa eller något att hugga
+export function vedTimmar(s: State, p: Person): number | undefined {
+  const v = freeTools(s, p, 'yxa') > 0 ? stamEllerTrad(s, p, 'hugga') : undefined;
+  if (!v) return undefined;
+  const o = 'stam' in v ? v.stam : v.trad, i = tileOf(o.x, o.y), st = 'stam' in v ? v.stam : stamAv(groundOf(s), i);
+  const t = stamTakt(s, p, 'hugga', st.ved, st.grenar, o.x, o.y, 'stam' in v ? 0 : fallTid(s, i));
+  return t > 0 ? 1 / t : undefined;
+}
+
 // finns det något att göra arbetet act på: en stam eller ett träd till veden och virket (STAM_GER). Annat arbete svarar för sig (steg 16.3.612)
 export const finnsAttTa = (s: State, p: Person, act: string) => !(act in STAM_GER) || !!stamEllerTrad(s, p, act as StamAct);
 

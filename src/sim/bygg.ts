@@ -33,6 +33,7 @@ import { tjarFaktor } from './tjarlatt';
 import { framfor, skaBort, stationAt, stationerOf } from './stationer';
 import { ambete } from './styre';
 import { vittnen } from './rykten';
+import { ARBETE, grundvarde } from './varde';
 
 // ---------- balanstal (regel 8) ----------
 // Planeringen (var ett nytt hus står) och arbetet (i vilken ordning och hur fort det byggs och lagas). Husens storlek och
@@ -222,6 +223,11 @@ export function bitSaknar(b: Bit): [string, number][] {
   const M = MATERIAL[b.m], k = bitItem(b), ut: [string, number][] = k ? [[k, needOf(b)]] : [];
   if (fotas(b) && M.item) ut.push([M.item, Math.max(0, M.n - b.mat)]);
   return ut;
+}
+// det som är kvar att lägga på biten, i arbetstimmar (steg 16.3.650): materialet den saknar och arbetet, som Byggplanens ritningKostnad
+export function bitKostnad(b: Bit) {
+  const M = MATERIAL[b.m], tim = klinas(b) ? KLINA.min / 60 * (1 - (b.klp ?? 0)) : M.tim * (1 - b.b) + (fotas(b) ? M.fot!.min / 60 : 0);
+  return bitSaknar(b).reduce((a, [k, n]) => a + n * grundvarde(k), tim * ARBETE);
 }
 // det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11, och stenen till fötterna, steg 16.3.404): det som fattas i varje obyggd bit av det materialet,
 // och för lera det som fattas i varje vägg som klinas

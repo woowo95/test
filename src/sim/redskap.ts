@@ -394,6 +394,8 @@ export const wantsTool = (s: State, p: Person, g: string, spar = 0) => {
   return kanGoras(s, g as Act, p) && (!!halvOf(s, p, GORS[g]) || slagNu(s, p, g).some(k => canMake(s, p, k) && (!av(k).torrgras || amountOf(s, 'torrgras') >= spar)))
     && (harAv(s, g) < takAv(s, g) && villAv(s, g) > 0 || foretagBrist(s, agareFor(p), ks) > 0) && enTill(s, g as Act, p); // också över bufferten, upp till taket (steg 10.2.74), och det ägarens affär säljer (steg 15.1.97)
 };
+// så många i gruppen g som inte är slitna
+export const osliten = (s: State, g: string) => tingOf(s).reduce((n, t) => n + (GORS[g].includes(t.k) && t.c >= REDSKAP.slitet && tingNas(s, t) ? 1 : 0), 0);
 // underhållet (steg 6.2.12, nivån Förbättra i val.ts): en grupp där byn har så många den vill, men några av dem är slitna
 // (REDSKAP.slitet) så att de hela är färre än byn vill ha. Inget lagas: ett nytt görs medan det gamla håller, och det gamla
 // används tills det går sönder. p kan göra ett (eller har påbörjat ett) och ingen annan gör ett i gruppen. undefined annars
@@ -401,8 +403,7 @@ export function underhallGrupp(s: State, p: Person) {
   for (const g in GORS) {
     const ks = GORS[g], vill = villAv(s, g);
     if (!vill || harAv(s, g) < vill) continue; // färre än byn vill: det vanliga arbetet gör dem
-    const hela = tingOf(s).reduce((n, t) => n + (ks.includes(t.k) && t.c >= REDSKAP.slitet && tingNas(s, t) ? 1 : 0), 0);
-    if (hela >= vill || !kanGoras(s, g as Act, p) || !enTill(s, g as Act, p)) continue;
+    if (osliten(s, g) >= vill || !kanGoras(s, g as Act, p) || !enTill(s, g as Act, p)) continue;
     if (halvOf(s, p, ks) || ks.some(k => canMake(s, p, k))) return g;
   }
   return undefined;

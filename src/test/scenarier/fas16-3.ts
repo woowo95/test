@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19386,7 +19386,7 @@ SCENARIER.flodforrad = {
       kor(s, 8);
       ut.push([`åtta timmar med vattnet kvar (${s.flod?.niva ?? 0} rutor): stammen har kvar sin ved (${s.stockar?.find(k => k.id === 9001)?.ved ?? 0} av 12)`, !!s.flod && s.stockar?.find(k => k.id === 9001)?.ved === 12]);
     }
-    { // stammen på Förbättra: ett påbörjat arbete väger mer (VAL.forbStam), men bara när stammen går att hugga
+    { // stammen på Förbättra: ett påbörjat arbete kostar mindre (turKostnad i val.ts), men bara när stammen går att hugga
       const { s, u, p } = grund(); SIM.newTing(s, 'yxa', 1, p.id);
       SIM.setAmount(s, 'ved', 5); s.stockar = []; // (under taket: veden väger något på Förbättra)
       const poang = (w: SIM.State) => { const v = SIM.cloneState(w); return SIM.forbattraKandidater(v, living(v).find(y => y.id === p.id)!).find(x => x.id === 'fyllaVed')?.sc ?? 0; };
@@ -22639,6 +22639,61 @@ SCENARIER.egenfamiljmat = {
       [`det föräldralösa barnet äter fritt av det gifta syskonets bär (${visa(sys)})`, fritt(sys)],
       [`barnet med en levande förälder frågar syskonet (${medF.map(r => r.fri).join(', ')} att ta), och syskonet frågar det föräldralösa barnet (${omv.map(r => r.fri).join(', ')})`, [...medF, ...omv].every(r => !r.fri && !r.familj)],
       [`av ${par} par i en by med gifta barn, styvbarn och föräldralösa hör ${ihop} till samma familj, och listorna från familjOf säger detsamma (${fel} fel)`, fel === 0 && ihop > 10 && SIM.sammaFamilj(s, styv, gemen) && SIM.sammaFamilj(s, styv, f) && !SIM.sammaFamilj(s, gift2, m) && !SIM.sammaFamilj(s, gift2, gemen)],
+    ];
+  },
+};
+
+// steg 16.3.650: det som görs på Förbättra vägs på en skala, det arbetet ger delat med vad det kostar
+SCENARIER.sammaskala = {
+  lang: true,
+  text: 'Steg 16.3.650: raderna på Förbättra vägs på samma skala som projekten: det arbetet ger, delat med vad det kostar. Ett billigt projekt byn saknar görs före påfyllningen av ett nästan fullt förråd, men ett förråd som bara just når bufferten fylls före ett projekt med litet värde. En liten by med 4 virke och 4 plankor och ingen påfyllning bygger snickarbänken inom fyra dygn. Ett redskap som snart går sönder görs om före ett projekt med litet värde',
+  kor: () => {
+    const PR = SIM.PROJEKT, K = 'snickarbank', TAK = 0.9, LITET = 0.02, spara = SIM.PROJEKT_LIST.map(k => ({ k, brist: PR[k]!.brist, egen: PR[k]!.egen, vikt: PR[k]!.vikt }));
+    const FYLLER = ['fyllaMat', 'fyllaVed', 'fylla_torrgras', 'fylla_grenar'], harBank = (s: SIM.State) => SIM.stationerOf(s).some(t => t.k === K && SIM.isKlar(t));
+    // en by där bara snickarbänken är ett projekt. fyllt = hur stor del av taket som ligger i förråden; en fälld stam ligger och väntar på yxan
+    const by = (fyllt: number) => {
+      const s = SIM.createState(1, START); klockan(s, 10); medHus(s); tandEld(s); byggare(s, 16); utanStartKlader(s); s.delning = { andel: 1 };
+      const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 8, h: 8 }]; SIM.touch(s);
+      for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
+      for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f));
+      for (let n = 10; n < 2000 && SIM.foodDaysAll(s) < SIM.lyxtak(s, 'mat') * fyllt; n += 10) setFood(s, n);
+      for (const k of ['torrgras', 'grenar'] as const) SIM.setAmount(s, k, Math.ceil(SIM.materialTak(s, k) * fyllt));
+      for (let n = 5; n < 2000 && SIM.woodDays(s) < SIM.lyxtak(s, 'ved') * fyllt; n += 5) SIM.setAmount(s, 'ved', n);
+      const p = vuxna(s)[0]!; p.tek = Object.fromEntries(SIM.TEKNIK.map(t => [t.id, 1])); p.pot.flit = 10;
+      SIM.setAmount(s, 'virke', 4); SIM.setAmount(s, 'plankor', 4);
+      for (let i = SIM.villAv(s, 'yxa'); i > 0; i--) SIM.addTool(s, 'yxa', p);
+      s.stockar = [{ id: 9002, x: z.x + 10.5, y: z.y + 4.5, ved: 12, grenar: 6, av: p.id }]; s.arbBehov = undefined;
+      return { s, p, yxa: SIM.tingOf(s).filter(t => t.k === 'yxa').at(-1)! };
+    };
+    type By = ReturnType<typeof by>;
+    const projekt = ({ s, p }: By) => { s.arbBehov = undefined; return SIM.bastaProjekt(s, p, SIM.dangers(s)); };
+    // projektets vikt är satt så att det är värt varde: ett litet projekt
+    const vag = (b: By, varde: number) => { PR[K]!.vikt = spara.find(x => x.k === K)!.vikt; const v = projekt(b)?.varde ?? 0; if (v) PR[K]!.vikt *= varde / v; b.s.arbBehov = undefined; };
+    const poang = ({ s, p }: By) => { s.arbBehov = undefined; return Object.fromEntries(SIM.forbattraKandidater(s, p).map(x => [x.id, x.sc])); };
+    const pigg = (q: SIM.Person) => Object.assign(q, { rest: 1, somn: 1, toa: 1, torst: 1, hunger: 1, social: 1, warm: 1, health: 1 });
+    const slag = (t: SIM.Task | undefined) => t?.why?.includes('Ett av byns redskap är slitet') ? 'underhåll' : t?.why?.startsWith(`Byn saknar ${PR[K]!.namn.toLowerCase()}`) ? 'projekt' : t?.why?.includes('till förrådet') ? 'påfyllning' : 'annat';
+    const valj = ({ s, p }: By) => { const n: Record<string, number> = { projekt: 0, påfyllning: 0, underhåll: 0, annat: 0 }; for (let i = 0; i < 40; i++) { p.task = undefined; pigg(p); s.arbBehov = undefined; SIM.chooseTask(s, p); n[slag(p.task as SIM.Task | undefined)]!++; } p.task = undefined; return n; };
+    const visa = (o: Record<string, number>, ids: string[]) => ids.filter(k => k in o).map(k => `${k} ${o[k]!.toFixed(3)}`).join(', ');
+    let varde = 0, full: Record<string, number>, fv: Record<string, number>, just: Record<string, number>, jv: Record<string, number>, sv: Record<string, number>, hel = 0, sliten = 0;
+    try {
+      for (const k of SIM.PROJEKT_LIST) { PR[k]!.brist = q => k === K && !harBank(q) ? 1 : 0; PR[k]!.egen = undefined; }
+      const a = by(TAK); varde = projekt(a)?.varde ?? 0; full = poang(a); fv = valj(a);
+      const b = by(TAK); setFood(b.s, 0); SIM.setAmount(b.s, 'ved', 0); for (let n = 1; n < 2000 && SIM.foodDays(b.s) < SIM.buffert(b.s, 'mat') * 1.05; n++) setFood(b.s, n); for (let n = 1; n < 2000 && SIM.woodDays(b.s) < SIM.buffert(b.s, 'ved') * 1.05; n++) SIM.setAmount(b.s, 'ved', n);
+      vag(b, LITET); just = poang(b); jv = valj(b);
+      const c = by(1.5); hel = poang(c).underhall ?? 0; c.yxa.c = SIM.REDSKAP.slitet / 2; vag(c, LITET); sliten = poang(c).underhall ?? 0; sv = valj(c);
+    } finally { for (const x of spara) { PR[x.k]!.brist = x.brist; PR[x.k]!.egen = x.egen; PR[x.k]!.vikt = x.vikt; } }
+    // den lilla byn i provet snickarbank, men med 4 virke och 4 plankor och ingen påfyllning
+    const s = SIM.createState(2, START); klockan(s); tandEld(s); byggare(s); SIM.planBuild(s); byggKlart(s);
+    for (const q of s.people) q.tek = { ...q.tek, snickarbank: 1, klyvplats: 1, timmervagg: 1, yxa: 1, kniv: 1, rep: 1, kruka: 1, ortkok: 1, bage: 1, skold: 1, slade: 1 };
+    setFood(s, 400); SIM.setAmount(s, 'ved', 80); SIM.setAmount(s, 'virke', 4); SIM.setAmount(s, 'plankor', 4);
+    s.rovarVila = s.now; // inga rövare som tar plankorna (provet gäller valet)
+    let h = 0; while (!harBank(s) && h < 96) { kor(s, 1); h++; }
+    return [
+      [`förråden är fyllda till ${TAK * 100} procent av taket: snickarbänken (värd ${varde.toFixed(3)}, med sin egen vikt) väger mer än varje påfyllning (${visa(full!, FYLLER)})`, varde > 0 && FYLLER.some(k => (full![k] ?? 0) > 0) && FYLLER.every(k => (full![k] ?? 0) < varde)],
+      [`den görs före påfyllningen i de flesta av 40 val (${JSON.stringify(fv!)})`, fv!.projekt! > 20 && fv!.påfyllning === 0],
+      [`ett förråd som just når bufferten fylls före ett projekt värt ${LITET} (${visa(just!, FYLLER)}; ${JSON.stringify(jv!)})`, jv!.påfyllning! > jv!.projekt!],
+      [`en sliten yxa görs om före ett projekt värt ${LITET} (${JSON.stringify(sv!)}): underhållet är värt ${sliten.toFixed(3)}, och ${hel.toFixed(3)} när ingen yxa är sliten`, hel === 0 && sliten > LITET && sv!.underhåll! > 20 && sv!.projekt! < sv!.underhåll!],
+      [`en liten by med 4 virke och 4 plankor utan påfyllning bygger snickarbänken inom fyra dygn (${harBank(s) ? `efter ${h} timmar` : 'aldrig'})`, harBank(s)],
     ];
   },
 };

@@ -25,7 +25,7 @@ import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
 import { nyttVarubruk } from './varubruk';
-import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptRep, receptTill, tasTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, REDSKAP, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, osliten, makeTask, minOf, naverVerktyg, receptRep, receptTill, tasTill, slagBristNu, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { bynsFart, foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, harStation, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, villKista, mattaVal, mattaEgen, mattaLust, egnaUtanTillbehor, tillbehorSpot, tillbehorStationer, utanTillbehor, halvbyggd, type Station } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -133,7 +133,11 @@ export const PROJEKT_TAL = balans('projekt', {
   spel: 0.05, // det som står på spel (spel i ProjektDef, steg 15.1.165) väger så här mycket per silver
   vapenHot: 20, // det som står på spel med ett vapen vid fullt hot, i silver (vapenSpel, steg 16.3.419): gånger spel väger det då som en rustning
   tidVarde: 0.4, // ett redskap väger så här mycket per arbetstimme om dygnet som det sparar (redskapVikt, steg 16.3.314)
+  startTim: 2, // timmarna om dygnet i ett arbete innan byn mätt några alls: då räknas det slitna redskapets nytta med dem (underhallVarde, steg 16.3.650)
 });
+// värdet av ett arbete (steg 16.3.650): nyttan det ger delat med det det kostar i arbete och material. Projekten, underhållet, husen
+// som byggs ut och påfyllningen av förråden räknas alla med det, så att talen går att jämföra
+export const vardePerKostnad = (nytta: number, kostnad: number) => nytta / Math.max(PROJEKT_TAL.minKostnad, kostnad);
 // vikten för projektet k i PROJEKT_TAL, eller annars om det inte har en egen rad
 const viktAv = (k: string, annars: number) => (PROJEKT_TAL as Record<string, number>)[k] ?? annars;
 // det ett recept kostar: materialets värde och arbetstiden (varde.ts). Ett av eller räknas med det första, som värdet (ettAv, steg 16.3.163)
@@ -671,11 +675,12 @@ export function arbTimTimme(s: State, dtSec: number) {
 const redFart = (act: Act, k: string) => redskapTal(act, k).fart * redskapGer(act, k);
 // den andel av tiden i handlingen act som redskapet k sparar mot det bästa redskap i raden som byn redan har, eller med fam mot det
 // bästa som någon av dem äger: familjens egen brist mäts mot familjens redskap, och kundens mot att inte ha något (tom lista)
-function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
+// hela: bara redskapen som inte är slitna räknas, så att svaret är det byn mister när de slitna går sönder (underhallVarde)
+function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[], hela = false) {
   const rad = ACTS[act].redskap!, fk = redFart(act, k);
   if (!(fk > 0)) return 0;
   const ks = Object.keys(rad), n: Record<string, number> = {};
-  for (const t of tingOf(s)) if (rad[t.k] && tingNas(s, t) && (!fam || t.agare !== undefined && fam.includes(t.agare))) n[t.k] = (n[t.k] ?? 0) + 1;
+  for (const t of tingOf(s)) if (rad[t.k] && tingNas(s, t) && (!hela || t.c >= REDSKAP.slitet) && (!fam || t.agare !== undefined && fam.includes(t.agare))) n[t.k] = (n[t.k] ?? 0) + 1;
   let har = ks.some(j => rad[j].kravs) ? 0 : 1;
   for (const j of ks) {
     const g = gruppOf(j), f = redFart(act, j);
@@ -753,7 +758,9 @@ const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt *
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2), hela värdet, också det hotet lägger till
 // (vapenSpel, steg 16.3.419): järnet och arbetet ärver det av sig själva
-export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => ((d.sparar ? sparadVikt(s, d.sparar, fam, utanArv) : utanArv ? d.vikt : arvdVikt(s, d)) * kylFaktor(s, d) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0)) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) + fordonsTillagg(s, d, fam);
+export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => viktMed(s, d, d.sparar ? sparadVikt(s, d.sparar, fam, utanArv) : utanArv ? d.vikt : arvdVikt(s, d), fam);
+// bas = projektets egen vikt, innan kylan, påbuden, det som står på spel och det bara fordonet kan köra
+const viktMed = (s: State, d: ProjektDef, bas: number, fam?: readonly number[]) => (bas * kylFaktor(s, d) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0)) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) + fordonsTillagg(s, d, fam);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {
@@ -768,7 +775,7 @@ export function projektAkut(s: State, brist: Record<string, number>) {
   }
   return m;
 }
-const vardeMed = (s: State, d: ProjektDef, brist: number) => { const [w, k] = vardeDel(s, d, brist); return w / Math.max(PROJEKT_TAL.minKostnad, k); };
+const vardeMed = (s: State, d: ProjektDef, brist: number) => { const [w, k] = vardeDel(s, d, brist); return vardePerKostnad(w, k); };
 // värdets två delar: vikten gånger bristen, och det projektet kostar. Den som först måste komma på tekniken lägger sina timmar dit till
 // kostnaden (teknikvarde.ts, steg 16.3.552)
 export const vardeDel = (s: State, d: ProjektDef, brist: number): [number, number] => [viktNu(s, d) * brist, kostnadFor(s, d)];
@@ -881,6 +888,14 @@ function kostnadFor(s: State, d: ProjektDef, p?: Person) {
   const f = kunnaFart(s, p, a.act, a.k);
   return k - (r ? r.min : a.min) / 60 * ARBETE * (1 - 1 / f);
 }
+// underhållet i gruppen g för p, med omtanken om byn om (steg 16.3.650): samma värde som när byn saknar redskapet, men det byn mister är
+// tiden de slitna sparar. Byn har redskapet, så arbetet görs och dess timmar är mätta: inget väntar på det
+export function underhallVarde(s: State, g: string, p: Person, om: number) {
+  const d = PROJEKT[g], vill = villAv(s, g);
+  const bas = d.sparar ? Math.max(0, ...d.sparar.map(k => slitenVikt(s, k))) : arvdVikt(s, d);
+  return vardePerKostnad(viktMed(s, d, bas) * Math.max(0, 1 - osliten(s, g) / Math.max(1, vill)) * om, kostnadFor(s, d, p));
+}
+const slitenVikt = (s: State, k: string) => actsOf(k).reduce((a, act) => a + (s.arbTim ? s.arbTim[act] ?? 0 : PROJEKT_TAL.startTim) * sparadAndel(s, act, k, undefined, true) * PROJEKT_TAL.tidVarde, 0);
 // den i familjen som sover under tak utan en bädd
 function utanEgenBadd(s: State, fam: readonly Person[]) {
   return fam.some(q => bedTile(s, q) !== undefined && !soverIBadd(s, q)) ? 1 : 0; // vaggan och sjukbädden är bäddar (steg 12.1.256)
