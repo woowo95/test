@@ -145,8 +145,9 @@ export const naSjon = (s: State, p: Person) => {
   const mid = bynsMitt(s);
   return s.is.vakar.some(v => Math.abs(v.x - mid.x) <= PLATS.dagX && Math.abs(v.y - mid.y) <= PLATS.dagY && genomIsenVid(s, p, v.x, v.y));
 };
-// platserna där p kan fiska när isen är för tjock för det hen har (steg 16.3.649): bara vid vakarna. undefined = var som helst vid sjön
-export const baraVidVak = (s: State, p: Person) => !islagt(s) || halVal(s, p) ? undefined : (x: number, y: number) => genomIsenVid(s, p, x + 0.5, y + 0.5);
+// platserna där p kan fiska när isen är för tjock för det hen har (steg 16.3.649): bara vid vakarna. undefined = ingen sådan gräns
+// (hen tar sig genom isen var som helst, eller når ingen vak)
+export const baraVidVak = (s: State, p: Person) => !islagt(s) || halVal(s, p) || !vakNabar(s, p) ? undefined : (x: number, y: number) => genomIsenVid(s, p, x + 0.5, y + 0.5);
 // skälet för fisket när isen ligger (steg 16.3.649): hen hugger bara där det finns is att hugga, annars pimplar hen genom det öppna hålet
 const PIMPLAR = { hugger: ' Hugger upp ett hål i isen och pimplar.', oppet: ' Pimplar genom ett öppet hål i isen.' };
 export function pimpelSkal(s: State, p: Person, why: string, x: number, y: number) {

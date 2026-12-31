@@ -617,11 +617,11 @@ SCENARIER.is = {
       return f.task === tur && tur.until > o.now && tur.hal === 0;
     };
     const oppen = vidHal(14, true), tjockt = vidHal(60, true), inget = vidHal(60, false);
-    // steg 16.3.649: någon med isborr hugger upp ett hål i 60 cm is för att dricka, och borren försvinner. Ingen annan har något som tar
-    // sig genom isen, och förrådet är tomt: vad väljer de vuxna, var, varför och vad står i loggen när den första pimplar?
+    // steg 16.3.649: någon med isborr hugger upp ett hål i 60 cm is för att dricka, och borren försvinner. Kvar finns metspön, som inte tar
+    // sig genom isen, och förrådet är tomt på mat: vad väljer de vuxna, var, varför och vad står i loggen när den första pimplar?
     const tomBy = (hal: boolean, borrKvar = false) => {
       const o = createState(6, START); o.kal = nyKalender(o.now, 0); klockan(o, 10); o.is = { vatten: 0, cm: 60 }; setFood(o, 0);
-      for (const k of ['yxa', 'fiskespjut', 'flintspjut', 'benspade', 'isborr']) setAmount(o, k, 0); tidyTools(o);
+      for (const k of ['yxa', 'fiskespjut', 'flintspjut', 'benspade', 'isborr']) setAmount(o, k, 0); setAmount(o, 'metspo', 4); tidyTools(o);
       const vuxna = living(o).filter(q => ageOf(q, o.now) >= SIM.ALDER.vuxen), d = vuxna[0], matt = (q: Person) => Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 });
       vuxna.forEach(matt);
       if (hal || borrKvar) SIM.addTool(o, 'isborr', d);
@@ -658,7 +658,7 @@ SCENARIER.is = {
       [`spjutet tar sig inte genom 40 cm, bara isborren gör det (${spjut}; steg 12.2.11)`, spjut === 'inget'],
       [`på två dygn i istiden i sex byar högg man upp hål i isen och pimplade (${pimplade} gånger; sex byar, eftersom tre bara gav ett par gånger och slumpen avgjorde)`, pimplade >= 4],
       [`den som kommer till ett öppet hål fiskar genom det, hur tjock isen än är runt omkring (14 cm: ${oppen}, 60 cm: ${tjockt}), men inte genom 60 cm utan hål och redskap (${inget})`, oppen && tjockt && !inget],
-      [`utan redskap i 60 cm is väljs fisket när någon huggit upp ett hål för att dricka (${oppetHal.n} val, ${oppetHal.vid} av dem vid hålet, ${oppetHal.vakar} vak), och aldrig utan hål (${utanHal.n})`, oppetHal.vakar === 1 && oppetHal.n > 0 && oppetHal.vid === oppetHal.n && utanHal.n === 0],
+      [`med bara metspön i 60 cm is väljs fisket när någon huggit upp ett hål för att dricka (${oppetHal.n} val, ${oppetHal.vid} av dem vid hålet, ${oppetHal.vakar} vak), och aldrig utan hål (${utanHal.n})`, oppetHal.vakar === 1 && oppetHal.n > 0 && oppetHal.vid === oppetHal.n && utanHal.n === 0],
       [`skälet säger att man hugger bara när man hugger (vid hålet: ${oppetHal.skal}; med isborr utan hål: ${medBorr.skal}, ${medBorr.n} val)`, oppetHal.skal === 'öppet' && medBorr.skal === 'hugger'],
       [`byns första fiske genom isen står i loggen också när hålet höggs för att dricka (${oppetHal.rad})`, /pimplade genom ett öppet hål/.test(oppetHal.rad)],
     ];
