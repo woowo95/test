@@ -36,7 +36,7 @@ import { brandHetta, brandKrok, brandNara, brandUndan, brandVal, hjalpaVal, slac
 import { foodDays, rivalFlit } from './ekonomi';
 import { iNaturen, ACTS, WORK, redskapTal, sammaMal, usesTool, vaken, type ActDef } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
-import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, letarNu, VED, woodDays, brinnerNara } from './eld';
+import { arTand, tandStalle, kylanFara, eldFor, eldForst, eldXY, eldarOf, onskanPa, emberOn, vidEld, type LetaSak, letaMest, letas, letaSkal, letaVid, letarNu, VED, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat, upptagen, paKartan, byId } from './folk';
 import { RELT, bredvidVikt, fritidKrok } from './relationer';
 import { onskan } from './naring';
@@ -160,7 +160,6 @@ export const VAL = balans('val', {
   gangMin: 0.7, gangSpann: 0.3, // en promenad går så här stor del av sträckan
   strandNara: 15, // stranden som räknas ligger närmare lägret än så här många rutor
   // faror
-  fryserAndel: 0.25, // kylan är en fara när fler än så här stor andel fryser (kallt)
   // matens dygn räknas sedan steg 2.12.4 av vad byn äter (foodDays): ungefär 0,45 av de gamla dygnen, och talen i dygn skalades lika mycket
   svaltDygn: 0.25, // hungern är en fara när maten räcker mindre än så här många dygn
   // dagen: byns behov mot egen lust
@@ -528,11 +527,7 @@ function strandSpot(s: State, p: Person) {
 // sådant: tid och hö går då först till värmen, och inget byggs. Inför och under istiden sparar man hö till det. När byn
 // fryser bär ingen in det som ligger ute, och när den svälter bara maten (day(), steg 2.12.3)
 export function dangers(s: State) {
-  const ppl = living(s), freezing = ppl.filter(q => q.warm < KROPP.kallt).length / (ppl.length || 1);
-  const cold = coldOf(temperature(s)) > 0 || freezing > VAL.fryserAndel;
-  // kylan är en fara efter hur många som fryser, också när elden glöder, och när det är kallt utan någon eld som glöder (steg 10.2.9);
-  // en släckt eld är ingen fara när ingen fryser (steg 13.8.1)
-  return { kyla: freezing > VAL.fryserAndel || cold && freezing > 0 && !nagonGlod(s), svalt: foodDays(s) < VAL.svaltDygn, gras: eldReserv(s, 'torrgras') }; // höet till elden (eldReserv): ett recept med hö tar inte elden del, och kylan höjer höets buffert (steg 13.8.6)
+  return { kyla: kylanFara(s), svalt: foodDays(s) < VAL.svaltDygn, gras: eldReserv(s, 'torrgras') }; // höet till elden (eldReserv): ett recept med hö tar inte elden del, och kylan höjer höets buffert (steg 13.8.6)
 }
 satFaror(dangers);
 // förrådsmålen för dryckerna (steg 10.2.12): krokarna sätts här, där alla filer redan är lästa

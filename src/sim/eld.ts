@@ -65,6 +65,7 @@ export const ELD = balans('eld', {
   trivsDag: 0.12, trivsNatt: 0.55, trivsMood: 1.5, trivsMin: 0.4, // en trivsam eld, mest i mörkret och för den som mår dåligt
   vidR: 4, // den som är så här många rutor från elden, eller på väg dit, sitter vid den (den trivsamma elden räknas bara från dem, steg 6.3.1)
   forstaEld: 0.3, forstaBas: 0.6, forstaNyfiken: 25, // byn har aldrig haft eld: den nyfikna vill ha en
+  fryserAndel: 0.25, // kylan är en fara när fler än så här stor andel fryser (kallt)
   byFryser: 0.6, // en invånare vars värme är under detta räknas som frysande när byns köld räknas
   // fylla på
   hamtaMin: 0.5, // minst så mycket ved måste finnas (i byn och hos den som hämtar) för att någon ska hämta
@@ -265,6 +266,12 @@ export function eldFor(s: State, p: Person): Fire | undefined {
 export const nagonEld = (s: State) => eldarOf(s).some(f => f.lit);
 // någon eld brinner eller glöder
 export const nagonGlod = (s: State) => eldarOf(s).some(f => f.lit || emberOn(s, f));
+// kylan är en fara efter hur många som fryser, också när elden glöder, och när det är kallt utan någon eld som glöder (steg 10.2.9);
+// en släckt eld är ingen fara när ingen fryser (steg 13.8.1). Valet frågar i dangers (val.ts), letarturen i vantarPa
+export function kylanFara(s: State) {
+  const ppl = living(s), fryser = ppl.filter(q => q.warm < KROPP.kallt).length / (ppl.length || 1);
+  return fryser > ELD.fryserAndel || fryser > 0 && coldOf(temperature(s)) > 0 && !nagonGlod(s);
+}
 // elden f brinner eller glöder inte, och går varken att tända med tänddonet eller med en brand från en annan eld (kanTanda) för att
 // tändmaterialet, tänddonet eller stenarna till dess ring fattas
 export const tinderNeeded = (s: State, f = s.fire) => !f.lit && !emberOn(s, f) && !kanTanda(s, undefined, f) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s, f));
@@ -328,15 +335,18 @@ export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== unde
 // försöken (ko i s.projektSaknar), eller varorna ägaren at har för lite av (foretagKo). Var och en får sitt när byn har så många
 // som den och de före behöver, med det som lämnas kvar till elden: till är det antalet
 interface Vantar { k?: string; v: number; till: number }
+// Elden väger så mycket som någon vill ha den (0 till 1, eldVikt), och går före allt annat bara när kylan är en fara
+const eldVikt = (s: State) => kylanFara(s) ? Infinity : Math.max(0, ...eldarOf(s).map(f => fireWant(s, f) / hearthOf(f).maxFuel));
 function vantarPa(s: State, k: LetaSak, at?: number): Vantar[] {
   const eld = at === undefined ? Math.max(0, TANDSOK[k].vill(s) - iTandning(s, k)) : 0;
   let n = 0, kvar = eld;
   const ko: LetaKo[] = [...(at === undefined ? s.projektSaknar?.[k]?.ko ?? [] : foretagKo(s, at, k))].sort((a, b) => b.v - a.v);
-  return [...(eld ? [{ v: Infinity, till: eld }] : []), ...ko.map(q => { n += q.n; kvar = Math.max(kvar, q.spar ?? 0); return { k: q.k, v: q.v, till: n + kvar }; })];
+  const rader: Vantar[] = ko.map(q => { n += q.n; kvar = Math.max(kvar, q.spar ?? 0); return { k: q.k, v: q.v, till: n + kvar }; });
+  return eld ? [...rader, { v: eldVikt(s), till: eld }].sort((a, b) => b.v - a.v) : rader;
 }
 const hemma = (s: State, k: LetaSak, at?: number) => at === undefined ? harEllerPavag(s, k) - pavag(s, k) : agarensAv(s, at, k);
 // hur mycket mer det väger som väntar hemma på det den som letar bär (av båda slagen), än det en till av k skulle räcka till (steg 16.3.646).
-// Det andra bär hem räknas i det som fattas, och det som väntar fast stenen redan ligger hemma väntar också på hen. Bär hen inget är det 0, och elden som inte går att tända väger mest. Högst 1
+// Det andra bär hem räknas i det som fattas, och det som väntar fast stenen redan ligger hemma väntar också på hen. Bär hen inget är det 0. Högst 1
 export function hemMedStenen(s: State, t: Task, k: LetaSak) {
   let vantar = 0, nasta = 0;
   for (const q of Object.keys(TANDSOK) as LetaSak[]) {
