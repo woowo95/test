@@ -10,13 +10,15 @@ import { antal, iMening, slaktOrd } from './ord';
 // Husen delas ut först, det mest värda först, även till en arvinge som redan har ett hus, och får den nya ägarens namn
 // (steg 2.12.5). Den som inte vill ha sitt kan längre fram byta bort, sälja eller riva det (steg 7.2.5).
 // Den som flyttar tar med sig så mycket av sitt eget som hen orkar bära, det mest värda för vikten först; resten blir byns.
+// Det någon annan bär åt den som dör eller flyttar ligger inte i någon stack: det ärvs när det läggs ner (arvDelare).
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Delningen efter rikedom och arvingarnas behov gäller inte.
+import { arvKrok } from './arvkrok';
 import { husNytt } from './byggnad';
 import { annansI, iAndras, innehallKrok, tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
-import { count, isKin, isParent, living, log } from './folk';
+import { alive, byId, count, isKin, isParent, living, log } from './folk';
 import { kronikaBer } from './historik';
 import { tingNas, ownedNar, capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
 import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
@@ -37,6 +39,30 @@ export function heirsOf(s: State, p: Person): Person[] {
   for (const f of led) { const h = lev.filter(f); if (h.length) return h; }
   return [];
 }
+
+// Det som läggs ner och är någons som dött eller flyttat (arvKrok, som lager.ts anropar): delen går till arvingarna, en hel sak i taget till
+// den som hittills fått minst i värde, räknat över allt samma delare får. Finns ingen arvinge är delen kvar som den är och blir byns
+// (cleanDel i lager.ts)
+export function arvDelare(s: State) {
+  const arv = new Map<number, { h: Person[]; v: number[] }>();
+  return (k: string, ag: Record<number, number> | undefined) => {
+    let ut: Record<number, number> | undefined;
+    for (const o in ag) {
+      const p = +o > BYN ? byId(s, +o) : undefined;
+      if (!p || alive(p)) continue;
+      let a = arv.get(p.id);
+      if (!a) { const h = heirsOf(s, p); arv.set(p.id, a = { h, v: h.map(() => 0) }); }
+      if (!a.h.length) continue;
+      ut ??= { ...ag }; delete ut[+o];
+      for (let n = ag[+o]; n > 1e-9; n--) {
+        const i = a.v.indexOf(Math.min(...a.v)), m = Math.min(1, n), id = a.h[i].id;
+        ut[id] = (ut[id] ?? 0) + m; a.v[i] += m * grundvarde(k);
+      }
+    }
+    return ut ?? ag;
+  };
+}
+arvKrok.delare = arvDelare;
 
 const lista = (d: string[]) => d.length > 1 ? `${d.slice(0, -1).join(', ')} och ${d[d.length - 1]}` : d[0];
 

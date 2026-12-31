@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -22916,6 +22916,66 @@ SCENARIER.husprovet = {
       return avtryck(s) !== fore;
     });
     ut.push([`en mätning ändrar inget i de ${filer.length} sparade byarna${andrade.length ? `, men i ${andrade.join(', ')}` : ''}`, filer.length > 0 && !andrade.length]);
+    return ut;
+  },
+};
+
+SCENARIER.varanArvs = {
+  text: 'Dör eller flyttar ägaren medan någon annan bär varan går den till den som ärver när den läggs ner: på affärens varubord, i förrådet och på marken efter samma regel (steg 16.3.656)',
+  kor: () => {
+    const { s: bas, p: agare, f, vux } = foretagBy(['affar']);
+    for (const q of bas.people) q.task = undefined;
+    // varubordet i affären, en vara i förrådet som ägaren äger, och ägaren utan släkt: varje prov säger själv vem som ärver
+    const v = SIM.stationSite(bas, 'varubord')!;
+    bas.stationer!.push({ id: bas.nextStation = (bas.nextStation ?? 0) + 1, k: 'varubord', x: v.x, y: v.y, rot: v.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(bas);
+    for (const q of bas.people) { if (q.mother === agare.id) q.mother = undefined; if (q.father === agare.id) q.father = undefined; if (q.partner === agare.id) q.partner = undefined; }
+    agare.partner = agare.mother = agare.father = undefined;
+    const [barare, a1, a2] = vux.map(q => q.id), VARA = 'virke', ANNAN = 'rep';
+    type Slut = 'dod' | 'flytt' | 'kvar';
+    type Var = 'bordet' | 'förrådet' | 'marken';
+    const PLATSER: Var[] = ['bordet', 'förrådet', 'marken'];
+    // bäraren har tagit ägarens varor när ägaren dör, flyttar eller blir kvar, och lägger sedan ner dem
+    const prov = (var_: Var, slut: Slut, slakt: 'partner' | 'barn' | 'ingen', last: Record<string, number> = { [VARA]: 3 }, framme = 0) => {
+      const s = SIM.cloneState(bas), P = (id: number) => SIM.byId(s, id)!, p = P(agare.id), b = P(barare);
+      if (slakt === 'partner') { p.partner = a1; P(a1).partner = p.id; }
+      if (slakt === 'barn') for (const id of [a1, a2]) P(id).father = p.id;
+      const bord = SIM.stationerOf(s).find(t => t.k === 'varubord')!;
+      if (framme) SIM.stacksOf(s).push({ k: Object.keys(last)[0], n: framme, c: 1, x: bord.x, y: bord.y, ag: { [a2]: framme } });
+      SIM.changed(s);
+      const t = { act: 'stallaFram', phase: 'back', tx: bord.x + 0.5, ty: bord.y + 0.5, until: s.now, carry: 0, why: '', ref: f.id, tool: VARA } as SIM.Task;
+      for (const k in last) { SIM.laggIn(s, k, last[k], p.id); let kvar = last[k]; for (const a of [...SIM.stacksOf(s)]) { const n = Math.min(kvar, a.k === k ? Math.floor((a.ag?.[p.id] ?? 0) + 1e-9) : 0); if (n > 0) { SIM.taUrStack(s, a, n, p.id, t); kvar -= n; } } }
+      const bars = { ...t.items };
+      b.task = t;
+      if (slut === 'dod') SIM.die(s, p, 'alderdom'); else if (slut === 'flytt') SIM.leave(s, p);
+      const eget = (id: number, k: string) => SIM.stacksOf(s).reduce((n, a) => n + (a.k === k ? id === SIM.BYN ? a.n - Object.values(a.ag ?? {}).reduce((m, d) => m + d, 0) : a.ag?.[id] ?? 0 : 0), 0);
+      const lista = [p.id, a1, a2, SIM.BYN], fore = Object.keys(last).map(k => lista.map(id => eget(id, k)));
+      let lagt = true;
+      if (var_ === 'bordet') lagt = SIM.stallaFramme(s, t);
+      else if (var_ === 'förrådet') { const z = SIM.zoneOf(s); SIM.storeLoad(s, t, z.x, z.y, b.id); }
+      else { const i = [...Array(SIM.W * SIM.H).keys()].find(j => { const x = j % SIM.W, y = Math.floor(j / SIM.W); return SIM.getMap(s.seed).tiles[j] === SIM.T.Gras && !SIM.isStored(s, x, y) && !SIM.stacksOf(s).some(a => Math.abs(a.x - x) < 5 && Math.abs(a.y - y) < 5); })!; SIM.dropLoad(s, t, i % SIM.W + 0.5, Math.floor(i / SIM.W) + 0.5, b.id); }
+      b.task = undefined;
+      // vad var och en fick per slag när det lades ner: [ägaren, arvinge 1, arvinge 2, byn]
+      const fick = Object.keys(last).map((k, i) => lista.map((id, j) => Math.round((eget(id, k) - fore[i][j]) * 1e6) / 1e6));
+      const borta = SIM.stacksOf(s).filter(a => Object.keys(a.ag ?? {}).some(o => +o > SIM.BYN && !(P(+o) && SIM.alive(P(+o))))).length;
+      return { lagt, bars, fick, borta, s };
+    };
+    const ut: [string, boolean][] = [], text = (r: ReturnType<typeof prov>) => r.fick.map(x => x.join('/')).join(', ');
+    for (const [slut, ord] of [['dod', 'dör'], ['flytt', 'flyttar']] as [Slut, string][]) for (const var_ of PLATSER) {
+      const r = prov(var_, slut, 'partner');
+      ut.push([`ägaren ${ord} medan varan bärs och den läggs på ${var_}: partnern får den (ägaren/partnern/en annan/byn fick ${text(r)}; högar med en ägare som inte finns: ${r.borta})`, r.lagt && r.bars[VARA] === 3 && r.fick[0].join() === '0,3,0,0' && !r.borta]);
+    }
+    const hog = prov('bordet', 'dod', 'partner', { [ANNAN]: 2 }, 2);
+    ut.push([`... också när den läggs i en hög som redan står framme, där den andras del är kvar (${text(hog)})`, hog.lagt && hog.fick[0].join() === '0,2,0,0' && !hog.borta]);
+    // två barn: delat efter värdet, hela saker, över allt som bars
+    for (const var_ of PLATSER) {
+      const last: Record<string, number> = { [VARA]: 3, [ANNAN]: 1 }, r = prov(var_, 'dod', 'barn', last), ks = Object.keys(last);
+      const varde = [1, 2].map(i => ks.reduce((n, k, j) => n + r.fick[j][i] * SIM.grundvarde(k), 0)), dyrast = Math.max(...ks.map(k => SIM.grundvarde(k)));
+      ut.push([`två barn delar på det som bars, hela saker och jämnt efter värdet, på ${var_} (${text(r)}; värde ${varde.map(x => x.toFixed(1)).join(' och ')})`, r.lagt && !r.borta && r.fick.every((x, j) => x[1] + x[2] === last[ks[j]] && x.every(Number.isInteger)) && varde.every(x => x > 0) && Math.abs(varde[0] - varde[1]) <= dyrast + 1e-9]);
+    }
+    for (const var_ of PLATSER) {
+      const r = prov(var_, 'dod', 'ingen'), k = prov(var_, 'kvar', 'partner');
+      ut.push([`utan arvingar blir den byns, på ${var_} (${text(r)}), och lever ägaren är den kvar hens (${text(k)})`, r.lagt && r.fick[0].join() === '0,0,0,3' && !r.borta && k.lagt && k.fick[0].join() === '3,0,0,0']);
+    }
     return ut;
   },
 };

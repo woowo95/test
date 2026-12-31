@@ -25,6 +25,7 @@ import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed, gridOf }
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
 import { BYN, Del, addDel, arFamilj, arKyrka, kyrkaId, gavaKrok, sumOf, takeOrder } from './egendom';
+import { arvKrok } from './arvkrok';
 import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag } from './saker';
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet, vattenNu } from './sjo';
@@ -207,18 +208,19 @@ export function taUrStack(s: State, a: Stack, n: number, ag: number, t: Task) {
 }
 export const rymdPa = (s: State, x: number, y: number, k: string) => rymd(s, x, y, k);
 // bördan ställs på rutan (x, y), om den är ledig eller en hög av samma slag där har plats för den (som högarna i förrådet, rymd):
-// den läggs då i högen, med kvaliteten vägd och varje ägares del
+// den läggs då i högen, med kvaliteten vägd och varje ägares del (addToStack, som när den läggs i förrådet eller på marken)
 export function stallPaRutan(s: State, t: Task, x: number, y: number) {
   const all = loadOf(t), slag = Object.keys(all).filter(k => all[k] > 1e-9), pa = things(s).filter(a => a.x === x && a.y === y && a.n > 1e-6);
   const hog = pa.length === 1 && !t.ting?.length && slag.length === 1 && pa[0].k === slag[0] ? stacksOf(s).find(a => a === pa[0]) : undefined;
   if (pa.length && !(hog && hog.n + all[slag[0]] <= rymd(s, x, y, hog.k) + 1e-9)) return false;
   for (const id of t.ting ?? []) { const g = tingOf(s).find(q => q.id === id); if (g) { g.lass = undefined; g.x = x; g.y = y; } }
   t.ting = undefined;
-  if (hog) {
-    const k = hog.k, n = all[k], ag = t.ag?.[k];
-    hog.c = (hog.c * hog.n + (t.cond?.[k] ?? 1) * n) / (hog.n + n); hog.n += n;
-    if (ag) { const h = hog.ag ??= {}; for (const o in ag) h[+o] = (h[+o] ?? 0) + ag[+o]!; }
-  } else for (const k of slag) stacksOf(s).push({ k, n: all[k], c: t.cond?.[k] ?? 1, x, y, ag: t.ag?.[k] });
+  const arv = arvKrok.delare(s);
+  for (const k of slag) {
+    const c = t.cond?.[k] ?? 1, a: Stack = hog ?? { k, n: 0, c, x, y };
+    if (!hog) stacksOf(s).push(a);
+    addToStack(s, a, all[k], c, arv(k, t.ag?.[k]));
+  }
   tomBorda(t); changed(s);
   return true;
 }
@@ -542,7 +544,7 @@ function cleanDel(s: State, a: Stack) {
   let sum = 0;
   for (const o in d) {
     // en tro (kyrkaId, id under noll) äger tills den dör ut (releaseOwner, steg 10.3.17); det någon bar åt en tro som dött ut
-    // blir byns när det läggs ner, som det en död bar. Budgetens delar (id från BUDGET_BAS och neråt) äger så länge budgeten finns
+    // blir byns när det läggs ner, som det en död utan arvingar ägde (arvKrok). Budgetens delar (id från BUDGET_BAS och neråt) äger så länge budgeten finns
     const q = +o <= BYN ? undefined : byId(s, +o), tro = arKyrka(+o) ? s.tron?.find(t => kyrkaId(t.id) === +o) : undefined;
     const borta = +o >= BYN ? !q || !alive(q) : arKyrka(+o) && (!tro || tro.slut !== undefined);
     if (borta || !(d[o] > 1e-9)) delete d[o]; else sum += d[o];
@@ -1215,7 +1217,7 @@ export const urBordan = (s: State, p: Person | undefined, k: string, n: number, 
 // kvar = det som ligger kvar i högen den som bär tog av (flyttTill)
 function place(s: State, k: string, n: number, c: number, ag?: Del, at?: { x: number; y: number }, kvar = 0) {
   if (n <= 1e-12) return;
-  const host = SAKER[k]?.i, h = hela(s, k, n, host ? undefined : ag); // bara hela saker (steg 2.10.7)
+  const host = SAKER[k]?.i, h = hela(s, k, n, host ? undefined : arvKrok.delare(s)(k, ag)); // bara hela saker (steg 2.10.7)
   n = h.n; ag = h.ag;
   if (n <= 0) return;
   if (host) { hide(s, host, n, at); return; }
@@ -2013,7 +2015,7 @@ export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = t.a
   if (fo) { count(s, `fordonTur_${fo.k}`); count(s, 'fordonTur'); if (fo.djur !== undefined) count(s, 'dragdjurTur'); count(s, 'fordonSaker', Object.values(all).reduce((n, v) => n + v, 0)); } // turerna med kälken och det den drog (steg 10.10.2)
   laggsBlot = (all.ved ?? 0) > 1e-9 && (t.blotVed ?? 0) > 1e-9; // blöt ved i bördan gör högen blöt
   // det som flyttas inom förrådet ligger kvar där det räknas, också det som inte får plats på den nya rutan (steg 16.3.480)
-  const lagg = () => { for (const k in all) if (all[k] > 1e-9) place(s, k, all[k], t.cond?.[k] ?? 1, shareOf(t.ag?.[k], all[k], lastensAgare(t, owner), s, k), at, t.kvarDar?.[k]); };
+  const arv = arvKrok.delare(s), lagg = () => { for (const k in all) if (all[k] > 1e-9) place(s, k, all[k], t.cond?.[k] ?? 1, arv(k, shareOf(t.ag?.[k], all[k], lastensAgare(t, owner), s, k)), at, t.kvarDar?.[k]); };
   try { if (t.urForradet) iForradet(lagg); else lagg(); }
   finally { laggsBlot = false; }
   storeTings(s, t, at);
@@ -2024,7 +2026,7 @@ export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = t.a
 const ledigtGolv = (s: State, x: number, y: number) => { const b = bitAt(s, x, y); return !!b && b.k === 'golv' && b.b >= 1 && !MATERIAL[b.m]?.vag && !stationAt(s, x, y) && !sittAt(s, x, y); };
 // n hela av slaget k läggs på marken på rutan (x, y) eller bredvid, byns (grenarna som blev kvar på stammen, steg 12.1.218)
 // ag = ägarna till det som läggs (de skjutna pilarna, steg 13.4.5), jämkat till n
-export function laggPaRutan(s: State, k: string, n: number, x: number, y: number, ag?: Del) { n = Math.floor(n + 1e-9); if (n < 1) return; laggBredvid(s, stacksOf(s), eldRutor(s), k, n, 1, ag && shareOf(ag, n), Math.floor(x), Math.floor(y)); changed(s); }
+export function laggPaRutan(s: State, k: string, n: number, x: number, y: number, ag?: Del) { n = Math.floor(n + 1e-9); if (n < 1) return; laggBredvid(s, stacksOf(s), eldRutor(s), k, n, 1, ag && arvKrok.delare(s)(k, shareOf(ag, n)), Math.floor(x), Math.floor(y)); changed(s); }
 // lägg n av slaget k ner kring rutan (tx, ty) utanför förrådet: en ruta rymmer så mycket av slaget som den rymmer (rymd), och
 // det som inte får plats läggs på rutorna närmast runt omkring, där inget annat ligger. Aldrig i en eld (eld, steg 12.1.153).
 // Ägarnas hela delar delas som i förrådet (delAv)
@@ -2105,12 +2107,12 @@ export function dropLoad(s: State, t: Task, x: number, y: number, owner = t.at ?
   if (getMap(s.seed).tiles[ty * W + tx] === T.Vatten && iVattnetNu(s, ty * W + tx)) { const l = narmasteLand(s, tx, ty); if (l) { tx = l.x; ty = l.y; } } // ute på isen läggs bördan på stranden (steg 12.1.209)
   if (!vid && isStored(s, tx, ty)) { storeLoad(s, t, x, y, owner); return; }
   aterlagt(s, t);
-  const all = loadOf(t), st = stacksOf(s), who = t.act === 'bara' ? BYN : owner, eld = eldRutor(s);
+  const all = loadOf(t), st = stacksOf(s), who = t.act === 'bara' ? BYN : owner, eld = eldRutor(s), arv = arvKrok.delare(s);
   arbetetGav(s, t.act, all);
   laggsBlot = (all.ved ?? 0) > 1e-9 && (t.blotVed ?? 0) > 1e-9; // blöt ved i bördan gör högen blöt
   try { for (const k in all) {
     if (all[k] < 1e-6) continue;
-    const h = hela(s, k, all[k], SAKER[k]?.i ? undefined : shareOf(t.ag?.[k], all[k], who, s, k)); // bara hela saker (steg 2.10.7)
+    const h = hela(s, k, all[k], SAKER[k]?.i ? undefined : arv(k, shareOf(t.ag?.[k], all[k], who, s, k))); // bara hela saker (steg 2.10.7)
     if (h.n <= 0) continue;
     if (SAKER[k]?.i) { hide(s, SAKER[k]!.i!, h.n, { x: tx, y: ty }); continue; }
     laggBredvid(s, st, eld, k, h.n, t.cond?.[k] ?? 1, h.ag, tx, ty, vid ? { x, y } : undefined);
