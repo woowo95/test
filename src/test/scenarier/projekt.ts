@@ -533,6 +533,8 @@ function jaktVal(o: { vilt?: number; turer?: boolean[]; sedan?: number }) {
 // riktiga jakter: samma by lever tim timmar med ett flintspjut till varje vuxen, och folk väljer, går ut, kastar och bär hem som i spelet. Provet ser bara på
 // uppgifterna och det folk bär: en tur räcker från att uppgiften börjar, eller från det förra bytet, tills bytet lämnats eller uppgiften slutar utan. Ur dem räknar
 // det ut timmarna byn borde minnas (borde), som jämförs med dem den minns. kast = spjutet var ur handen under turen
+// En börda som läggs på marken ute i skogen, när jakten avbryts för något bråttom, är inget byte som lämnats: det är den bara vid förrådet (vidLager)
+const vidLager = (s: SIM.State, q: { x: number; y: number }) => { for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (SIM.isStored(s, Math.round(q.x) + x, Math.round(q.y) + y)) return true; return false; };
 function riktigaJakter(n: number, tim: number) {
   const n0 = SIM.slumpSkift.n; SIM.slumpSkift.n = (n0 + Math.imul(n, 0x2545f491)) | 0;
   try {
@@ -546,7 +548,7 @@ function riktigaJakter(n: number, tim: number) {
       SIM.step(s, Math.min(SIM.nastaSteg(s), till - s.now));
       const bleknat = Math.pow(0.5, (s.now - t0) / SIM.HOUR / SIM.UTSIKT.halv); borde.byte *= bleknat; borde.h *= bleknat;
       for (const [id, o] of ute) {
-        const nu = SIM.byId(s, id)?.task, gav = o.bar > 0 && bar(o.t) === 0; o.bar = bar(o.t); o.kast ||= o.t.tool === undefined;
+        const q = SIM.byId(s, id), nu = q?.task, gav = o.bar > 0 && bar(o.t) === 0 && !!q && vidLager(s, q); o.bar = bar(o.t); o.kast ||= o.t.tool === undefined;
         if (!gav && nu === o.t) continue;
         const h = (s.now - o.fran) / SIM.HOUR; borde.h += h; if (gav) borde.byte += h;
         slut.push({ gav, min: h * 60, kast: o.kast });
