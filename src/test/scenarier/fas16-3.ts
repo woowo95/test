@@ -17515,7 +17515,7 @@ SCENARIER.anstalldarbete = {
     // spelet går några timmar utan att någon står i kö: vad q gör åt ägaren, och vad som blir ägarens
     const spel = (anstalld: boolean) => {
       const b = by(['servering'], anstalld), { s, p, q } = b, gjort = new Set<string>(), agare = new Set<string>(), sedda = new Set<unknown>(); let ko = 0, portioner = 0, lagar = false;
-      p.tek = { ...p.tek }; delete p.tek.kruka; // ägaren kan inte koka själv: annars hinner hen laga åt sina kunder före den anställda (steg 16.3.440)
+      for (const x of living(s)) if (x !== q) { x.tek = { ...x.tek }; delete x.tek.kruka; } // ingen annan kan koka: annars hinner ägaren laga åt sina kunder före den anställda (steg 16.3.440), och en grannes gryta räknas som den anställdas
       utanHandelser(() => { for (let i = 0; i < 12 && !lagat(s, p.id); i++) kor(s, 0.5, () => { ko = Math.max(ko, b.f.ko?.length ?? 0); if (q.task?.at === p.id) gjort.add(q.task.act);
         for (const t of SIM.kokarNu(s)) if (!sedda.has(t.kok)) { sedda.add(t.kok); if (lagar && q.task?.act !== 'koka_mat') { portioner += t.kok!.n; for (const o in t.kok!.ag) if (t.kok!.ag[o]! > 0) agare.add(o); } } // rätten q just ställde på elden
         lagar = q.task?.act === 'koka_mat'; }); });
@@ -17525,13 +17525,15 @@ SCENARIER.anstalldarbete = {
       return { gjort, ko, portioner, agare: [...agare].join() === `${p.id}`, verk, mat, kokat: s.stat?.kokat ?? 0, lon: SIM.ownsAmount(s, q, 'silver') - s0, gav: p0 - SIM.ownsAmount(s, p, 'silver') };
     };
     const med = spel(true), utan = spel(false);
+    // inget ligger ute, varken varor eller redskap, inget hus är halvbyggt och ingen har ett sår att sköta: det skulle göras före arbetet åt ägaren
+    const undan = (s: SIM.State) => { const ute = (a: { x?: number; y?: number }) => a.x !== undefined && !SIM.isStored(s, a.x, a.y!); s.stackar = s.stackar!.filter(a => !ute(a)); s.ting = s.ting!.filter(t => !ute(t)); for (const b of SIM.bitsOf(s)) if (b.b < 1) SIM.bitFardig(b, 1); for (const x of living(s)) x.skador = undefined; };
     // en by där maten och veden räcker och inget ligger ute eller väntar på ängen, så att det är förbättringarnas tur
-    const matt = (s: SIM.State) => { for (const k in RAVAROR) SIM.setAmount(s, k, 0); setFood(s, 5000); for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); /* utsädet räcker: annars går hen efter vilda frön (steg 16.3.262) */ for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500); s.arbBehov = undefined; s.delning = { andel: 1 }; s.angar = []; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); };
+    const matt = (s: SIM.State) => { for (const k in RAVAROR) SIM.setAmount(s, k, 0); setFood(s, 1500); SIM.setAmount(s, 'plankor', 100); /* nog för flera dygn och för byns byggen, men lagret rymmer allt: annars läggs den anställdas redskap och ägarens varor utanför */ for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); /* utsädet räcker: annars går hen efter vilda frön (steg 16.3.262) */ for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500); s.arbBehov = undefined; s.delning = { andel: 1 }; s.angar = []; undan(s); SIM.changed(s); };
     // den anställda har redan sina egna redskap och plagg, så att hen inte saknar något själv
     const harSitt = (s: SIM.State, q: SIM.Person) => { const fam = SIM.familjOf(s, q.id); for (const g in SIM.GORS) if ((SIM.PROJEKT[g]?.egen?.(s, fam, q) ?? 0) > 0) SIM.newTing(s, SIM.GORS[g]![0]!, 1, q.id); };
     // valet prövas många gånger för den anställda, som i spelet. Hen bryr sig inte om byn här (omt 0), så att byns projekt inte är
     // mer värda än ägarens varor (vägningen mellan dem prövas för sig nedan)
-    const valj = (s: SIM.State, q: SIM.Person, act: string | undefined, forsok = 60) => { q.omt = 0; harSitt(s, q); for (let i = 0; i < forsok; i++) { s.now += 60000; q.task = undefined; q.hunger = q.rest = q.social = q.torst = q.toa = q.warm = 1; SIM.chooseTask(s, q); if (q.task && (q.task as SIM.Task).at !== undefined && (act === undefined || (q.task as SIM.Task).act === act)) return q.task as SIM.Task; } return undefined; };
+    const valj = (s: SIM.State, q: SIM.Person, act: string | undefined, forsok = 60) => { q.omt = 0; harSitt(s, q); undan(s); SIM.changed(s); for (let i = 0; i < forsok; i++) { s.now += 60000; q.task = undefined; q.hunger = q.rest = q.social = q.torst = q.toa = q.warm = 1; SIM.chooseTask(s, q); if (q.task && (q.task as SIM.Task).at !== undefined && (act === undefined || (q.task as SIM.Task).act === act)) return q.task as SIM.Task; } return undefined; };
     // städningen: smutsen i företagets hus städas åt ägaren, och räknas; smuts i ett annat hus gör det inte
     const smuts = (iForetaget: boolean) => {
       const b = by(['servering'], true); matt(b.s);
@@ -17561,7 +17563,7 @@ SCENARIER.anstalldarbete = {
     // omgång efter omgång: q väljer, och sedan går spelet tills arbetet åt ägaren p är klart, tills klar säger ifrån (högst 12 gånger)
     const omgangar = (s: SIM.State, p: SIM.Person, q: SIM.Person, klar: () => boolean, vald: (t: SIM.Task) => void, varje: () => void) => utanHandelser(() => { for (let i = 0; i < 12 && !klar(); i++) {
       // en ny morgon där inget ligger ute och maten är byns, så att det inte är annat som ska göras före, och ingen annan står vid bänken
-      klockan(s, 9); for (const x of living(s)) x.task = undefined; s.delning = { andel: 1 }; s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
+      klockan(s, 9); for (const x of living(s)) x.task = undefined; s.delning = { andel: 1 }; undan(s); SIM.changed(s); s.arbBehov = undefined;
       const t = valj(s, q, undefined, 200); if (!t) break;
       vald(t);
       s.delning = { andel: 0 }; // byn tar ingen del av det som bärs hem och görs medan hen arbetar (delningen prövas för sig)
@@ -17577,12 +17579,13 @@ SCENARIER.anstalldarbete = {
       harSitt(s, q); SIM.setAmount(s, k, 0); if (nog) SIM.isTool(k) ? SIM.setAmount(s, k, vill) : SIM.laggIn(s, k, vill, BYN); for (const t of s.ting!) if (t.k === k) t.agare = BYN;
       for (const x in av) { SIM.setAmount(s, x, 0); SIM.laggIn(s, x, x === m ? harM : 60, p.id); }
       if (ur) { SIM.setAmount(s, ur, 0); SIM.laggIn(s, ur, 200, BYN); }
-      SIM.laggIn(s, m, 200, BYN); s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined;
+      SIM.laggIn(s, m, 200, BYN); undan(s); SIM.changed(s); s.arbBehov = undefined;
       const n0 = SIM.isTool(k) ? SIM.nTools(s, k) : SIM.amountOf(s, k), h = ur ?? m, tur = (t?: SIM.Task) => t && (t.sok === h || t.hamtar === h), p0 = SIM.ownsId(s, p.id, h), q0 = SIM.ownsId(s, q.id, h);
       // varan k (eller materialet m) som den anställda gjort och ägaren fått: ett ting, eller fler i ägarens högar medan hen gör det
       const k0 = SIM.ownsId(s, p.id, k), m0 = SIM.ownsId(s, p.id, m), qm0 = SIM.ownsId(s, q.id, m);
       const fick = () => SIM.isTool(k) ? s.ting!.some(x => x.k === k && x.av === q.id && x.agare === p.id) : SIM.ownsId(s, p.id, k) >= k0 + 1;
       let turer = 0, why: string | undefined, mest = 0, led = 0, gjord = false; const ordning: string[] = [];
+      delete p.tek![SIM.SAKER[k]!.skaffa!.tek ?? k]; if (ur) delete p.tek![SIM.SAKER[m]!.skaffa!.tek ?? m]; // ägaren kan inte göra varan själv: annars hinner hen göra den av det den anställda bar hem (som matlagningen ovan)
       q.tro = undefined; // hen ber inte om och om igen för en sjuk anhörig
       // omgång efter omgång: valet, och sedan går spelet tills uppgiften är klar. Hen hämtar, bär hem och gör varan när ägaren har materialet
       omgangar(s, p, q, () => gjord, t => { if (tur(t)) { turer++; why ??= t.why; } }, () => { const a = q.task?.at === p.id ? q.task.act : undefined; if (a && ordning.at(-1) !== a) ordning.push(a); mest = Math.max(mest, SIM.ownsId(s, p.id, h) - p0); if (ur) led = Math.max(led, SIM.ownsId(s, p.id, m) - m0); gjord ||= fick(); });
@@ -17625,20 +17628,20 @@ SCENARIER.anstalldarbete = {
       const { s, p, q, f } = by(['affar'], true); { const ai = SIM.ageIndex(s); s.kal = { ...s.kal!, a0: (s.kal!.a0 + 1 - ai + 4) % 4 }; } // på sommaren, när örterna växer
       matt(s); f.saltVara = { [k]: 8 }; s.projektSaknar = {};
       for (const m of [k, 'vilt', 'radjur']) SIM.setAmount(s, m, 0);
-      SIM.laggIn(s, k, n, p.id); SIM.laggIn(s, k, 30 + living(s).length, BYN); s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); // byn har nog av den, och inget ligger ute
+      SIM.laggIn(s, k, n, p.id); SIM.laggIn(s, k, 30 + living(s).length, BYN); undan(s); SIM.changed(s); // byn har nog av den, och inget ligger ute
       const t = valj(s, q, undefined, 30); return t && { t, act: t.act, vad: t.hamtar ?? (typeof t.sok === 'string' ? t.sok : t.act), s, p, q };
     };
     // bara handlingarna som ger varan räknas (den anställda kan städa åt ägaren också)
     const HAMTAS: Record<string, string> = { rolleka: 'rolleka', torrgras: 'torrgras', flinta: 'flinta', sten: 'sten', lera: 'lera', skinn: 'skinn', ben: 'ben', mossa: 'plockaMossa' };
     const varor = Object.keys(HAMTAS).map(k => ({ k, fatt: hamtad(k), nog: hamtad(k, 60) }));
     // turen efter rölleka: det som bärs hem är ägarens
-    const ortTur = (() => { const h = hamtad('rolleka'); if (!h) return { p: 0, q: 0 }; const { s, p, q } = h, p0 = SIM.ownsId(s, p.id, 'rolleka'), q0 = SIM.ownsId(s, q.id, 'rolleka'); utanHandelser(() => kor(s, 3)); return { p: SIM.ownsId(s, p.id, 'rolleka') - p0, q: SIM.ownsId(s, q.id, 'rolleka') - q0 }; })();
+    const ortTur = (() => { const h = hamtad('rolleka'); if (!h) return { p: 0, q: 0 }; const { s, p, q } = h, p0 = SIM.ownsId(s, p.id, 'rolleka'), q0 = SIM.ownsId(s, q.id, 'rolleka'); utanHandelser(() => korTills(s, () => q.task?.at !== p.id, 3 * 3600)); /* bara turen åt ägaren: det hen sedan hämtar på egen tid är hens eget */ return { p: SIM.ownsId(s, p.id, 'rolleka') - p0, q: SIM.ownsId(s, q.id, 'rolleka') - q0 }; })();
     // stenarna: letandet slutar inte för att byn har nog av dem
-    const stenTur = (() => { const h = hamtad('sten'); if (!h) return { p: 0, q: 0 }; const { s, p, q } = h, p0 = SIM.ownsId(s, p.id, 'sten'), q0 = SIM.ownsId(s, q.id, 'sten'); utanHandelser(() => kor(s, 4)); return { p: SIM.ownsId(s, p.id, 'sten') - p0, q: SIM.ownsId(s, q.id, 'sten') - q0 }; })();
+    const stenTur = (() => { const h = hamtad('sten'); if (!h) return { p: 0, q: 0 }; const { s, p, q } = h, p0 = SIM.ownsId(s, p.id, 'sten'), q0 = SIM.ownsId(s, q.id, 'sten'); utanHandelser(() => korTills(s, () => q.task?.at !== p.id, 4 * 3600)); return { p: SIM.ownsId(s, p.id, 'sten') - p0, q: SIM.ownsId(s, q.id, 'sten') - q0 }; })();
     // slakten: ägarens djur slaktas åt ägaren när skinnen fattas i affären, inte byns, och inte när hen har nog av det de ger
     const slakt = (vems: 'ägaren' | 'byn', nog = 0) => {
       const { s, p, q, f } = by(['affar'], true); matt(s); slakteri(s, p); f.saltVara = { skinn: 8 }; SIM.setAmount(s, 'skinn', 0); SIM.laggIn(s, 'skinn', nog, p.id);
-      q.tek = { ...q.tek, kniv: 1 }; SIM.setAmount(s, 'vilt', 0); SIM.laggIn(s, 'vilt', 6, vems === 'byn' ? BYN : p.id); s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s);
+      q.tek = { ...q.tek, kniv: 1 }; SIM.setAmount(s, 'vilt', 0); SIM.laggIn(s, 'vilt', 6, vems === 'byn' ? BYN : p.id); undan(s); SIM.changed(s);
       const t = valj(s, q, 'slakta', 60); if (!t) return undefined;
       const p0 = SIM.ownsId(s, p.id, 'skinn'), q0 = SIM.ownsId(s, q.id, 'skinn'); let mp = 0, mq = 0; // det mesta de har under tiden: skinnen används sedan
       utanHandelser(() => kor(s, 1, () => { mp = Math.max(mp, SIM.ownsId(s, p.id, 'skinn') - p0); if (q.task?.act === 'slakta') mq = Math.max(mq, SIM.ownsId(s, q.id, 'skinn') - q0); }));
@@ -17650,7 +17653,7 @@ SCENARIER.anstalldarbete = {
       const { s, q, r } = by(['servering'], true); matt(s); s.hyllPlan = undefined;
       const bit = bitsOf(s).filter(b => b.k === 'vagg' && b.b >= 1 && b.hus !== undefined && b.hus !== r.hus && SIM.husById(s, b.hus)?.tro === undefined && SIM.MATERIAL[b.m]?.item).slice(0, 6); for (const b of bit) b.c = 0.1; SIM.touch(s);
       for (const k of new Set(bitsOf(s).flatMap(b => { const i = SIM.MATERIAL[b.m]?.item; return i ? [i] : []; }))) SIM.setAmount(s, k, 100);
-      s.stackar = s.stackar!.filter(a => SIM.isStored(s, a.x, a.y)); SIM.changed(s); s.arbBehov = undefined; const direkt = SIM.buildJob(s, q);
+      undan(s); SIM.changed(s); s.arbBehov = undefined; const direkt = SIM.buildJob(s, q);
       let bygger = 0, saknar = 0;
       for (let i = 0; i < 60; i++) { s.now += 60000; q.task = undefined; q.hunger = q.rest = q.social = q.torst = q.toa = q.warm = 1; SIM.chooseTask(s, q); const t = q.task as SIM.Task | undefined; if (t?.at === undefined && t?.act === 'bygga') bygger++; if (t?.why?.includes('Bygget behöver')) saknar++; }
       return { direkt, bygger, saknar, n: bit.length };
