@@ -10006,7 +10006,8 @@ SCENARIER.egenvarme = {
     // steg 16.3.682: kylan drar inte hem den som hämtar ved till sin egen släckta eld, men den som hämtar den till något annat. Turen är den
     // valet gav när härden glöder, och hen står där valet skickade hen: till = turen gäller härden som valet sa, annars förrådet, och and
     // ändrar läget. ut = draget, gar = valets fråga om turen, min = så länge hen plockar innan hen vänder (med plocka; högst 30 minuter, och de
-    // andra behoven hålls borta), och bar = det hen då bär. Hen hör till härden hela tiden, som nedan
+    // andra behoven hålls borta), och bar = det mesta hen bär
+    // (ett larm om rövare avbryter turen som vanligt). Hen hör till härden hela tiden, som nedan
     const tur = (till: boolean, and?: (m: ReturnType<typeof med>) => void, tim = 12, plocka = false) => {
       const m = med(true); klockan(m.s, tim); m.hard.emberUntil = m.s.now + SIM.ELD.glodTim * HOUR;
       const q = m.p; SIM.chooseTask(m.s, q);
@@ -10015,8 +10016,9 @@ SCENARIER.egenvarme = {
       Object.assign(q, { x: skog.x, y: skog.y }); pigg(); and?.(m);
       const t = q.task = { ...valt, phase: 'do', until: m.s.now + HOUR, bransleTill: till ? valt.bransleTill : undefined } as SIM.Task;
       const ut = SIM.rundDrag(m.s, q, t).ut, gar = turKrok.gar(m.s, q, t, skog), fran = m.s.now;
-      while (plocka && q.task === t && t.phase === 'do' && m.s.now - fran < 30 * SIM.MIN) { SIM.step(m.s, 10); pigg(); }
-      return { satt, ut, gar, bar: t.carry, min: (m.s.now - fran) / SIM.MIN };
+      let bar = 0;
+      while (plocka && q.task === t && t.phase === 'do' && m.s.now - fran < 30 * SIM.MIN) { SIM.step(m.s, 10); bar = Math.max(bar, t.carry); pigg(); }
+      return { satt, ut, gar, bar, min: (m.s.now - fran) / SIM.MIN };
     };
     const egen = tur(true), annat = tur(false), brinner = tur(true, m => Object.assign(m.hard, { lit: true, fuel: 5 })), full = tur(true, m => SIM.setAmount(m.s, 'ved', 60));
     const natt = [tur(true, undefined, 23, true), tur(false, undefined, 23, true)], u = (x: { ut: number }) => x.ut.toFixed(3), dra = (x: { min: number; bar: number }) => `plockar ${x.min.toFixed(1)} min och bär ${x.bar.toFixed(0)}`;
