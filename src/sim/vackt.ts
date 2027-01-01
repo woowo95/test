@@ -9,7 +9,7 @@
 // registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
-import { BYGGNADER, type Byggnad, Fn, HUS, arHem, lagerVidStation, stationensHyllor, verkstadPlats, FN } from './byggnader';
+import { BYGGNADER, type Byggnad, egenSovplats, Fn, HUS, arHem, lagerVidStation, stationensHyllor, verkstadPlats, FN } from './byggnader';
 import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite, delarAv, stationerOf, stationRutor, storlek, allmanInne, isKlar, type Station, stationAt, stationRyms } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
@@ -362,8 +362,9 @@ export function byggHem(b: State) {
 // familjehus inte att bygga ut där det står sover de som inte ryms i en sovsal, som de gör när byn lever (boende i byggnader.ts)
 function sovsalar(b: State) {
   if (!kanTimra(b)) return;
+  const ids = new Set(living(b).map(p => p.id));
   for (let n = 0; n < 20; n++) {
-    const f = BYGGNADER.familjehus.akut(b), u = utanHem(b).filter(p => ageOf(p, b.now) >= ALDER.smabarn).length; // de minsta sover hos sin mor eller far
+    const f = BYGGNADER.familjehus.akut(b), u = utanHem(b).filter(p => egenSovplats(b, p, ids)).length; // de minsta sover hos sin mor eller far, om de har någon i byn (steg 16.3.664)
     const h = (f.v > 0 && f.hus !== undefined ? planeraHus(b, 'familjehus', f) : undefined) ?? (u > 0 ? planeraHus(b, 'sovsal', { v: 1, plats: u }) : undefined);
     if (!h) break;
     byggFardigt(b, h);

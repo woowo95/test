@@ -406,6 +406,10 @@ function familjUtanHus(s: State, ag?: number): { ag: number; folk: Person[]; kop
 // s.now står kvar i nyckeln eftersom familjerna kan ändras inom ett slag
 interface Boende { key: string; egna: Map<number, { tiles: number[]; folk: Person[]; hus: number }>; gemensamt: number[]; ovriga: Person[]; overblivna: number; plats: Map<number, number> } // overblivna = så många som inte fick plats i sitt familjehus och sover i byns hus
 const boenden = fragMinne<Boende>();
+// vem som behöver en egen sovplats (steg 16.3.664): alla utom de minsta barnen, som sover hos sin mor eller far. Ett litet barn
+// som inte har någon av dem i byn sover på en egen plats, som alla andra. ids = de som är i byn
+export const egenSovplats = (s: State, q: Person, ids: { has: (id: number) => boolean }) =>
+  ageOf(q, s.now) >= ALDER.smabarn || ![q.mother, q.father].some(id => id !== undefined && ids.has(id));
 function boende(s: State): Boende {
   const ppl = living(s), key = `${s.byggV ?? 0}:${s.now}:${ppl.length}`;
   let b = boenden.get(s);
@@ -436,7 +440,8 @@ function boende(s: State): Boende {
   // vem som sover var: först var och en i sin egen bädd, sedan de andra i id-ordning på det som är kvar (bäddar utan ägare
   // först). Ett rum rymmer bara så många sovande som det har platser, och ingen delar plats för att rummet är fullt (steg
   // 11.1.66): de som blir utan i familjens hus sover i byns hus om det finns plats där, och annars ute vid elden, som före det
-  // första huset (bedTile är undefined). Bara de minsta barnen sover hos sin mor eller far
+  // första huset (bedTile är undefined). Bara de minsta barnen sover hos sin mor eller far (egenSovplats), och följer med den som
+  // inte fick plats hemma till byns hus
   const lever = new Set(ppl.map(q => q.id)), agd = new Map<number, number>(), plats = new Map<number, number>();
   for (const t of stationerOf(s)) if (t.ag !== undefined && lever.has(t.ag) && isKlar(t) && stationDef(t.k)?.sover) agd.set(t.y * W + t.x, t.ag);
   // sjukstugorna (steg 12.4.10 och 13.1.14): den som är sjuk eller skadad går före de friska till bäddarna i en sjukstuga, i vilket
@@ -451,7 +456,7 @@ function boende(s: State): Boende {
   const fordela = (tiles: number[], folk: Person[]) => {
     const tagna = new Set(plats.values()), ids = new Set(folk.map(q => q.id)), fria = tiles.filter(i => !agd.has(i) && !tagna.has(i)), rest: Person[] = [], utan: Person[] = []; // en bädd som en sjuk tagit (steg 13.1.14)
     for (const i of tiles) { const o = agd.get(i); if (o !== undefined && ids.has(o) && !plats.has(o) && !tagna.has(i)) plats.set(o, i); }
-    for (const q of folk) if (!plats.has(q.id)) (ageOf(q, s.now) < ALDER.smabarn ? utan : rest).push(q);
+    for (const q of folk) if (!plats.has(q.id)) (egenSovplats(s, q, lever) ? rest : utan).push(q);
     rest.forEach((q, n) => { if (n < fria.length) plats.set(q.id, fria[n]); });
     for (const q of utan) {
       const f = [q.mother, q.father].map(id => id === undefined ? undefined : plats.get(id)).find(i => i !== undefined);
@@ -461,7 +466,7 @@ function boende(s: State): Boende {
       if (v) iVagga.add(v.i);
       plats.set(q.id, v ? v.i : f);
     }
-    return folk.filter(q => !plats.has(q.id) && ageOf(q, s.now) >= ALDER.smabarn);
+    return folk.filter(q => !plats.has(q.id));
   };
   const overblivna: Person[] = [];
   for (const e of new Set(egna.values())) overblivna.push(...fordela(e.tiles, e.folk));

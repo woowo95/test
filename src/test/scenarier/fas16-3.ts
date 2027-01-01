@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.675).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.664, 16.3.675).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -23191,6 +23191,60 @@ SCENARIER.vacktlikarik = {
         r.tek = [...utanHus, 'timmervagg']; r.tal.folk = 5;
         vack('de är fem och timrar', true);
       }
+    } finally { SIM.vacktLarm.lyss = lyss0; }
+    return ut;
+  },
+};
+
+SCENARIER.vackthemlos = {
+  text: 'Steg 16.3.664: när en grannby väcks får alla ett hem (boende i byggnader.ts, sovsalar i vackt.ts). En by med 31 personer väcks, en besökare pratar med ett barn på ett år och byn somnar: barnet är då en fast person, utan sin mor och far i byn. När byn väcks igen, med lika många hus och lika mycket folk, har alla en egen sovplats, också barnet, och vakten är tyst. Det minsta barn som har sin mor i byn sover hos henne, också när familjens hus är fullt och hon sover i byns hus.',
+  kor: () => {
+    const ut: Koll[] = [], lyss0 = SIM.vacktLarm.lyss, hord: string[] = [];
+    SIM.vacktLarm.lyss = (typ, text) => { hord.push(`${typ}: ${text}`); };
+    try {
+      const { s, r } = somnaBy(true)!;
+      r.tal.folk = 31;
+      for (const t of SIM.kravForst(['timmervagg'])) if (!r.tek.includes(t)) r.tek.push(t);
+      const utan = (b: SIM.State) => living(b).filter(p => !SIM.bedFor(b, p)), antalHus = (b: SIM.State) => SIM.housesOf(b).length;
+      const vack = () => { hord.length = 0; const b = SIM.vackBy(s, r.nr)!; SIM.useMap(b); return b; };
+      const b1 = vack(), hus1 = antalHus(b1);
+      ut.push([`första gången: ${living(b1).length} personer i ${hus1} hus, ${utan(b1).length} utan hem; vakten: ${hord.join(', ') || 'tyst'}`, living(b1).length === 31 && !utan(b1).length && !hord.length]);
+
+      // ett barn på ett år som har sin mor i byn, och en besökare som pratar med det (vid bordet, till exempel)
+      const barn = living(b1).filter(p => p.fastRoll === undefined && living(b1).some(m => m.id === p.mother)).sort((a, c) => c.born - a.born)[0]!;
+      barn.born = b1.now - SIM.DAY; SIM.touch(b1);
+      const mor = living(b1).find(p => p.id === barn.mother)!;
+      ut.push([`${barn.name}, ${ageOf(barn, b1.now).toFixed(0)} år, sover hos sin mor ${mor.name}`, SIM.sovPlats(b1, barn) === SIM.sovPlats(b1, mor) && SIM.sovPlats(b1, mor) !== undefined]);
+
+      // familjens hus är fullt: de äldre i familjen har tagit platserna, och modern sover i byns hus med barnet
+      const c = SIM.cloneState(b1), cm = living(c).find(p => p.id === mor.id)!, cb = living(c).find(p => p.id === barn.id)!, hemma = SIM.sovHus(c, cm);
+      cb.father = undefined;
+      const rum = SIM.gridOf(c).rooms.filter(q => q.hus === hemma), lediga = rum.reduce((n, q) => n + SIM.sovplatser(c, q), 0) - SIM.familjOf(c, mor.id).filter(p => p !== cm && ageOf(p, c.now) >= ALDER.smabarn).length;
+      const aldre = living(c).filter(p => p !== cm && p !== cb && p.partner === undefined && ageOf(p, c.now) >= ALDER.smabarn && !SIM.housesOf(c).some(h => h.ag === p.id))
+        .sort((a, b) => Number(SIM.sovHus(c, a) !== undefined) - Number(SIM.sovHus(c, b) !== undefined)).slice(0, lediga); // först de som sover i byns hus
+      cm.id = Math.max(...c.people.map(p => p.id)) + 1; // hon kom sist till familjen
+      for (const p of c.people) { if (p.partner === mor.id) p.partner = cm.id; if (p.mother === mor.id) p.mother = cm.id; }
+      for (const h of SIM.housesOf(c)) if (h.ag === mor.id) h.ag = cm.id;
+      for (const p of aldre) { p.mother = cm.id; p.father = undefined; }
+      SIM.touch(c); SIM.useMap(c);
+      const mp = SIM.sovPlats(c, cm), bp = SIM.sovPlats(c, cb), iHus = (i: number | undefined) => i === undefined ? undefined : SIM.roomAt(c, i % SIM.W, Math.floor(i / SIM.W))?.hus;
+      ut.push([`${aldre.length} fler i familjen: modern sover i byns hus (hus ${iHus(mp)}, familjens är ${hemma}) och barnet hos henne (${bp === undefined ? 'ingen plats' : bp === mp ? 'samma plats' : 'en annan plats'})`, mp !== undefined && iHus(mp) !== hemma && bp === mp]);
+
+      SIM.useMap(b1);
+      (b1.besokare ??= {})[-7] = living(s)[0].id;
+      b1.rels[SIM.relKey(barn.id, -7)] = { chem: 0.5, op: 1, rom: 0, talks: 1, flags: 0 };
+      SIM.useMap(s); SIM.somna(s, b1);
+      ut.push([`${barn.name} är en av byns fasta personer`, SIM.fastaI(r, s.now).some(q => q.namn === barn.name)]);
+
+      // byn väcks igen, med samma folk
+      r.tal.folk = 31;
+      const b2 = vack(), igen = living(b2).find(p => p.name === barn.name && p.fastRoll !== undefined), borta = utan(b2);
+      ut.push([`andra gången: ${living(b2).length} personer i ${antalHus(b2)} hus (${hus1} förra gången)`, living(b2).length === 31 && antalHus(b2) === hus1]);
+      ut.push([`${barn.name} är ${igen && ageOf(igen, b2.now).toFixed(0)} år och har varken mor eller far i byn`, !!igen && ageOf(igen, b2.now) < ALDER.smabarn && !living(b2).some(p => p.id === igen.mother || p.id === igen.father)]);
+      ut.push([`alla har ett hem (utan: ${borta.map(p => p.name).join(', ') || 'ingen'}); vakten: ${hord.join(', ') || 'tyst'}`, !borta.length && !hord.length]);
+      const plats = igen && SIM.sovPlats(b2, igen);
+      ut.push([`${barn.name} har en egen plats, som ingen annan sover på`, plats !== undefined && !living(b2).some(p => p !== igen && SIM.sovPlats(b2, p) === plats)]);
+      SIM.useMap(s); SIM.somna(s, b2);
     } finally { SIM.vacktLarm.lyss = lyss0; }
     return ut;
   },
