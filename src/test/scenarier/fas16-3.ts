@@ -44,7 +44,7 @@ import { fallNu, vaderMork } from '../../ui/nederbord';
 import { SKUGG_FRAG } from '../../ui/skugga';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, lagerYta, rakna, stallMark } from '../../ui/mark';
 import { rutBild, stenvagg } from '../../ui/timmerbild';
-import { iRing, Koll, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, kundFran, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump, MATARBETE } from './hjalp';
+import { iRing, Koll, tomtForrad, medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider, brudpar, jaktFran, naraGranne, kundFran, smygPlats, smygTill, jaktKlart, samlarTur, styreTimme, STOCKHOLM, friskaVuxna, harHamtat, vittjaHem, sattSaker, valjIProvet, annanSlump, MATARBETE } from './hjalp';
 import { bakatMinne } from '../../ui/bakat';
 import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
@@ -23108,8 +23108,23 @@ SCENARIER.vattenvideld = {
   },
 };
 
+// byn som husprovet ställer i ordning (steg 16.3.684): ett par med två barn utan eget hus, en sovsal där alla får plats, och ett förråd med
+// bara några få saker. rik = familjen äger silver nog till ett eget hus, eget = familjen har redan ett hus, fullt = ved i många högar
+// utan tak, forrad = byn har ett förrådshus, tomt = ingen sover i byns sovsal, som då är till salu
+const husprovsBy = (o: { rik?: true; eget?: true; fullt?: true; forrad?: true; tomt?: true }) => {
+  const { s, a, n } = parMedBarn(2, false); utanStartKlader(s); byggare(s); tomtForrad(s);
+  const sal = SIM.planeraHus(s, 'sovsal', { v: 1, plats: SIM.living(s).length })!; byggKlart(s, sal);
+  sal.tom = o.tomt ? s.now : undefined;
+  if (o.eget) byggKlart(s, SIM.planeraHus(s, 'familjehus', { v: 1, plats: n, ag: a.id })!);
+  if (o.forrad) { const h = SIM.planeraHus(s, 'forrad', { v: 1, plats: SIM.HUS.forradPlats })!; byggKlart(s, h); }
+  if (o.rik) SIM.put(s, 'silver', 200, { [a.partner!]: 200 });
+  if (o.fullt) SIM.put(s, 'ved', 400);
+  SIM.touch(s);
+  return s;
+};
+
 SCENARIER.husprovet = {
-  text: 'husprovet (npm run hus) läser bara byn det mäter: samma by några dygn med och utan mätningen är lika varje timme (en ny by, som väntar på sitt förrådshus, och en äldre, med hus till salu), och en mätning ändrar inget i någon av de sparade byarna (steg 16.3.655)',
+  text: 'husprovet (npm run hus) läser bara byn det mäter: samma by några dygn med och utan mätningen är lika varje timme (en ny by och en äldre), en mätning ändrar inget i någon av de sparade byarna (steg 16.3.655), och i byar som ställs i ordning räknar den timmarna då en familj vill bygga, förrådshuset behövs eller finns och ett hus är till salu (steg 16.3.684)',
   lang: true,
   kor: () => {
     const ut: [string, boolean][] = [], mapp = fileURLToPath(new URL('../../../test/facit-byar/', import.meta.url));
@@ -23120,14 +23135,36 @@ SCENARIER.husprovet = {
       const matt = mat ? m.ut(r) : undefined;
       return { timmar: [...timmar, avtryck(r.s)], matt };
     };
-    const byar: [string, number, number, string | undefined, (u: ReturnType<ReturnType<typeof husMatare>['ut']>) => number][] = [
-      ['den nya byn 42', 42, 3, undefined, u => Math.min(u.tim.behov, u.kop.vill)], // timmar då förrådshuset behövs, och familjer som vill bygga
-      ['by 1511 från dag 25', 1511, 2, '1511-25.json.gz', u => Math.min(u.tim.harForrad, u.kop.billigt)], // timmar med förrådshus, och med hus till salu
+    // det mätningen räknade, i ord: i de levande byarna bara för att visa vad som hände (talen skiljer slumpföljderna åt)
+    const raknat = (m: Pick<ReturnType<typeof husMatare>, 'kop' | 'tim'>) => text({ vill: m.kop.vill, behov: m.tim.behov, harForrad: m.tim.harForrad, billigt: m.kop.billigt });
+    const text = (v: { vill: number; behov: number; harForrad: number; billigt: number }) => `vill bygga ${v.vill}, förrådshus behövs ${v.behov} och finns ${v.harForrad}, hus till salu ${v.billigt}`;
+    const byar: [string, number, number, string | undefined][] = [
+      ['den nya byn 42', 42, 3, undefined],
+      ['by 1511 från dag 25', 1511, 2, '1511-25.json.gz'],
     ];
-    for (const [namn, seed, dagar, fil, matta] of byar) {
+    for (const [namn, seed, dagar, fil] of byar) {
       const utan = kor(seed, dagar, fil, false), med = kor(seed, dagar, fil, true), olik = med.timmar.findIndex((h, i) => h !== utan.timmar[i]);
       ut.push([`${namn}, ${dagar} dygn (${dagar} år i spelet): lika med och utan mätningen${olik < 0 ? ` i alla ${utan.timmar.length - 1} timmarna` : `, men olik från timme ${olik + 1}`}`, olik < 0 && utan.timmar.length === dagar * 24 + 1 && med.timmar.length === utan.timmar.length]);
-      ut.push([`... byn förändrades under tiden (${new Set(utan.timmar).size} olika avtryck), och mätningen mätte något (${matta(med.matt!)})`, new Set(utan.timmar).size >= dagar * 24 && matta(med.matt!) > 0]);
+      ut.push([`... byn förändrades under tiden (${new Set(utan.timmar).size} olika avtryck), och mätningen räknade varje timme (${med.matt!.timmar}: ${raknat(med.matt!)})`, new Set(utan.timmar).size >= dagar * 24 && med.matt!.timmar === dagar * 24]);
+    }
+    // vad mätningen räknar prövas i byar som ställs i ordning (steg 16.3.684), så att det inte hänger på hur en levande by råkar ha det
+    const TIM = 3, prov: [string, Parameters<typeof husprovsBy>[0], { vill: number; behov: number; harForrad: number; billigt: number }][] = [
+      ['familjen har inte råd med ett hus', {}, { vill: 0, behov: 0, harForrad: 0, billigt: 0 }],
+      ['familjen har råd och vill bygga', { rik: true }, { vill: TIM, behov: 0, harForrad: 0, billigt: 0 }],
+      ['familjen har råd men redan ett hus', { rik: true, eget: true }, { vill: 0, behov: 0, harForrad: 0, billigt: 0 }],
+      ['förrådet ligger utan tak', { fullt: true }, { vill: 0, behov: TIM, harForrad: 0, billigt: 0 }],
+      ['förrådshuset står', { fullt: true, forrad: true }, { vill: 0, behov: 0, harForrad: TIM, billigt: 0 }],
+      ['byns tomma sovsal är till salu', { tomt: true }, { vill: 0, behov: 0, harForrad: 0, billigt: TIM }],
+    ];
+    for (const [namn, hur, ska] of prov) {
+      const s = husprovsBy(hur), fore = avtryck(s), m = husMatare();
+      for (let i = 0; i < TIM * STEG_TIM; i++) m.steg(s);
+      const ar = raknat(m);
+      ut.push([`${namn}: mätningen räknar timmarna rätt av ${TIM} (${ar}${ar === text(ska) ? '' : `; skulle vara ${text(ska)}`}) och ändrar inget i byn`, ar === text(ska) && avtryck(s) === fore]);
+      // samma by några timmar med och utan mätningen: det mätningen räknade i ett läge som det här får inte heller märkas senare
+      const utan = SIM.cloneState(s), med = SIM.cloneState(s), n = husMatare(); let lika = 0;
+      for (let i = 1; i <= TIM * STEG_TIM; i++) { SIM.step(utan, BEAT); SIM.step(med, BEAT); n.steg(med); if (i % STEG_TIM === 0 && avtryck(utan) === avtryck(med)) lika++; }
+      ut.push([`... och byn är lika med och utan mätningen (${lika} av ${TIM} timmar)`, lika === TIM]);
     }
     const filer = readdirSync(mapp).filter(f => f.endsWith('.json.gz')), andrade = filer.filter(f => {
       const s = lasBy(mapp + f), fore = avtryck(s), m = husMatare();

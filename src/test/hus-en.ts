@@ -13,7 +13,7 @@ const RUTT = 10; // så mycket mat som ruttnat bort på sistone räknas som att 
 
 // mätningen av en by: steg(s) anropas efter varje slag, ut(r) när körningen slutar
 export function husMatare() {
-  let steg = 0, rottMax = 0;
+  let steg = 0, rottMax = 0, timmar = 0; // timmar: så många timmar mätningen räknat
   // timmar då ... (en gång i timmen)
   const tim = { rutt: 0, full: 0, behov: 0, tomma: 0, forst: 0, harForrad: 0, hyllVantar: 0 }; // hyllVantar: en planerad hylla väntar på material (steg 16.1.172)
   const fore: Record<string, number> = {}; // det som gick före förrådshuset när det behövdes
@@ -23,6 +23,7 @@ export function husMatare() {
   let affar: number | undefined;
   const stega = (s: State) => {
     if (++steg % STEG_TIM) return;
+    timmar++;
     if (s.hyllPlan && !Object.entries(STATIONER.hylla.av).every(([k, n]) => amountOf(s, k) >= n)) tim.hyllVantar++;
     if (s.husAffar && s.husAffar.t !== affar) { affar = s.husAffar.t; kop.affarer++; }
     if (s.husAffar) kop.affar++;
@@ -70,10 +71,10 @@ export function husMatare() {
     for (const fn of FN) { if (n('planerat_' + fn)) planerat[fn] = n('planerat_' + fn); if (n('bytt_' + fn)) bytt[fn] = n('bytt_' + fn); }
     const nu: Record<string, number> = {};
     for (const h of housesOf(s)) if (h.klar) { const k = (BYGGNADER as Record<string, Byggnad>)[h.fn ?? 'sovsal'] ? h.fn ?? 'sovsal' : 'sovsal'; nu[k] = (nu[k] ?? 0) + 1; }
-    return { seed: r.seed, pop: r.n.pop, planerat, hyllor: n('planerad_hylla'), hyllorNu: stationerOf(s).filter(t => t.k === 'hylla').length, ut: n('planerat_ut'), utbyggt: n('utbyggt'), rivet: n('rivet'), rasat: n('rasat'), brand: n('brand'), brandVagg: n('brand vagg'), bytt, nu, husKopt: n('husKopt'),
+    return { seed: r.seed, timmar, pop: r.n.pop, planerat, hyllor: n('planerad_hylla'), hyllorNu: stationerOf(s).filter(t => t.k === 'hylla').length, ut: n('planerat_ut'), utbyggt: n('utbyggt'), rivet: n('rivet'), rasat: n('rasat'), brand: n('brand'), brandVagg: n('brand vagg'), bytt, nu, husKopt: n('husKopt'),
       kop, ruttnat: n('ruttnat'), rottMax, tim, fore, forradDag, vakter: r.vakter.length, larm: r.vakter };
   };
-  return { steg: stega, ut };
+  return { steg: stega, ut, tim, kop };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
