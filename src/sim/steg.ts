@@ -27,7 +27,7 @@ import { personHand } from './personlogg';
 import { hamtaForst, hamtat, taMed } from './hamtning';
 import { sorgTimme } from './liv';
 import { lagerIStraket } from './strak';
-import { garAttNa, lagerIHagen, stationKrok } from './lager';
+import { garAttNa, lagerIHagen, stallTing, stationKrok } from './lager';
 import { angIVagen, angMark } from './slatter';
 import { kanHallas, tamFaraSteg } from './djurflykt';
 import { hoRegn } from './vattenho';
@@ -445,7 +445,7 @@ KLAR.tomma_latrin = (s, p, t) => {
   if (!k) { latrinTomKlar(s, p); return; }
   krukaTomd(s, k.inne?.n ?? 0, t.ref); k.inne = { v: 'latrin', n: 0, t: s.now };
   const pl = k.fhus !== undefined ? krukPlats(s, k.fhus) : undefined;
-  if (pl) { t.phase = 'back'; t.tx = pl.x + 0.5; t.ty = pl.y + 0.5; t.why = 'Ställer tillbaka krukan i fängelset'; } else { k.hos = undefined; k.fhus = undefined; k.inne = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); }
+  if (pl) { t.phase = 'back'; t.tx = pl.x + 0.5; t.ty = pl.y + 0.5; t.why = 'Ställer tillbaka krukan i fängelset'; } else { k.hos = undefined; k.fhus = undefined; k.inne = undefined; stallTing(s, k, p.x, p.y); }
 };
 KLAR.staket = (s, p, t) => staketKlar(s, p, t.ref);
 KLAR.skramma = (s, p, t) => skrammaKlar(s, p, t.ref); // fågelskrämman (odling.ts, steg 9.7.11) // staketet (odling.ts, steg 9.7.10) // sophögen (rester.ts, steg 9.7.5)
@@ -514,7 +514,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   vatten: vattenFram, // vattnet i säcken till den som inte kan gå (torst.ts)
   barmat: matFram, // maten till fången (fangelse.ts, steg 11.12.2)
   baraStation: (s, p, t) => baraFramme(s, p, t), // framme med möbeln (steg 16.1.159)
-  tomma_latrin: (s, p) => { const k = burenKruka(s, p); if (k) { k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); } p.task = undefined; }, // krukan tillbaka i fängelset (steg 16.1.155)
+  tomma_latrin: (s, p) => { const k = burenKruka(s, p); if (k) { k.hos = undefined; stallTing(s, k, p.x, p.y); } p.task = undefined; }, // krukan tillbaka i fängelset (steg 16.1.155)
   stoppa: stoppaFram, // framme vid fängelsets dörr när fången slår på den (fangelse.ts, steg 11.12.5)
   slacka: slackaFram, // vattnet i säcken på elden (brand.ts)
   plantera: plantaSatt, // plantan sätts i jorden (skogsvard.ts)

@@ -44,7 +44,7 @@ import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isKin, isSick, liv
 import { TORST } from './torst';
 import { SAKER, arPengar } from './saker';
 import { addDel, BYN, sumOf } from './egendom';
-import { tingNas, amountOf, capacity, changed, dropLoad, helaAv, iHelaForradet, iRackhall, tomBorda, laggIn, load, ownsAmount, ruttTemp, villageAmount } from './lager';
+import { stallTing, tingNas, amountOf, capacity, changed, dropLoad, helaAv, iHelaForradet, iRackhall, tomBorda, laggIn, load, ownsAmount, ruttTemp, villageAmount } from './lager';
 import { getable, takeMaterial } from './behov';
 import { FOOD, isTool } from './saker';
 import { bynsMitt, utanforByn } from './omrade';
@@ -1127,7 +1127,7 @@ function urPackningen(s: State, sl: Sallskap, k: string, n: number, agare: numbe
   for (let i = isTool(k) ? n : 0; i > 0; i--) {
     const g = sl.redskap?.find(x => x.k === k && x.agare === (agare ?? BYN)) ?? sl.redskap?.find(x => x.k === k) ?? newTing(s, k, 1, BYN);
     sl.redskap = sl.redskap?.filter(x => x !== g);
-    g.agare = agare ?? BYN; g.x = plats && Math.floor(plats.x); g.y = plats && Math.floor(plats.y);
+    g.agare = agare ?? BYN; if (plats) stallTing(s, g, plats.x, plats.y); else g.x = g.y = undefined;
     if (!tingOf(s).includes(g)) tingOf(s).push(g);
   }
   if (!isTool(k)) { if (plats) dropLoad(s, { act: 'resa', items: { [k]: n }, ag: { [k]: { [agare ?? BYN]: n } } } as unknown as Task, plats.x, plats.y, agare ?? BYN); else laggIn(s, k, n, agare); }
@@ -1155,7 +1155,7 @@ function utanVagn(s: State, sl: Sallskap) {
 function vagnHem(s: State, sl: Sallskap, x: number, y: number) {
   const g = sl.drag?.ting;
   if (!g) return;
-  g.x = Math.floor(x); g.y = Math.floor(y);
+  stallTing(s, g, x, y);
   tingOf(s).push(g);
   sl.drag!.ting = undefined;
 }
@@ -1826,7 +1826,7 @@ function vagnTillbaka(s: State, sl: Sallskap) {
   else if (dr && kor?.task?.ting?.includes(dr.g)) {
     kor.task.ting = kor.task.ting.filter(id => id !== dr.g);
     const g = tingOf(s).find(q => q.id === dr.g);
-    if (g) { g.lass = undefined; g.djur = undefined; g.x = Math.floor(kor.x); g.y = Math.floor(kor.y); }
+    if (g) { g.lass = undefined; g.djur = undefined; stallTing(s, g, kor.x, kor.y); }
   }
 }
 export function stallIn(s: State, sl: Sallskap) {

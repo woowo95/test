@@ -209,9 +209,12 @@ export function taUrStack(s: State, a: Stack, n: number, ag: number, t: Task) {
 export const rymdPa = (s: State, x: number, y: number, k: string) => rymd(s, x, y, k);
 // bördan ställs på rutan (x, y), om den är ledig eller en hög av samma slag där har plats för den (som högarna i förrådet, rymd):
 // den läggs då i högen, med kvaliteten vägd och varje ägares del (addToStack, som när den läggs i förrådet eller på marken)
+// En ruta rymmer en sak: bär hen flera saker, eller står ett ting där (också ett som hör till en station), ställs inget och
+// bördan bärs till förrådet som vanligt
 export function stallPaRutan(s: State, t: Task, x: number, y: number) {
   const all = loadOf(t), slag = Object.keys(all).filter(k => all[k] > 1e-9), pa = things(s).filter(a => a.x === x && a.y === y && a.n > 1e-6);
-  const hog = pa.length === 1 && !t.ting?.length && slag.length === 1 && pa[0].k === slag[0] ? stacksOf(s).find(a => a === pa[0]) : undefined;
+  if (slag.length + (t.ting?.length ?? 0) > 1 || tingOf(s).some(g => paRutan(g) && g.x === x && g.y === y)) return false;
+  const hog = pa.length === 1 && slag.length === 1 && pa[0].k === slag[0] ? stacksOf(s).find(a => a === pa[0]) : undefined;
   if (pa.length && !(hog && hog.n + all[slag[0]] <= rymd(s, x, y, hog.k) + 1e-9)) return false;
   for (const id of t.ting ?? []) { const g = tingOf(s).find(q => q.id === id); if (g) { g.lass = undefined; g.x = x; g.y = y; } }
   t.ting = undefined;
@@ -2034,16 +2037,27 @@ export function laggPaRutan(s: State, k: string, n: number, x: number, y: number
 // här. Ligger platsen själv där ingen når den läggs det där hen står
 const laggsNas = (s: State, tx: number, ty: number) => { const nas = garAttNa(s, tx, ty) || isWall(s, tx + 0.5, ty + 0.5); return (x: number, y: number) => !nas || garAttNa(s, x, y); };
 // rutan där ett redskap ur bördan läggs (steg 12.1.242): den närmaste fria rutan som för stackarna, inte där man står eller
-// sitter vid en station (rutan framför den) och inte på en hög eller i elden
-function tingRuta(s: State, st: Stack[], eld: Set<number>, tx: number, ty: number) {
+// sitter vid en station (rutan framför den) och inte på en hög eller i elden. I lagret rymmer rutan en sak, och bara den som lägger
+// ner vid sin arbetsplats (vid, se rutorVid) lägger något där: på en ledig ruta som arbetet når
+function tingRuta(s: State, st: Stack[], eld: Set<number>, tx: number, ty: number, vid?: { x: number; y: number }) {
   const nas = laggsNas(s, tx, ty);
   for (let r = 0; r <= 4; r++) for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) {
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || eld.has(key(x, y)) || sittAt(s, x, y)) continue;
-    if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || isStored(s, x, y))) continue;
-    if (r > 0 && !nas(x, y) || st.some(q => q.x === x && q.y === y && harNagot(q))) continue;
+    if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || !vid && isStored(s, x, y))) continue;
+    if (vid && !iRackvidd(vid, { x, y }) || r > 0 && !nas(x, y) || st.some(q => q.x === x && q.y === y && harNagot(q)) || tagenILagret(s, x, y)) continue;
     return { x, y };
   }
-  return sittAt(s, tx, ty) ? undefined : { x: tx, y: ty }; // aldrig framför en station: då ger placeTools redskapet en plats
+  return sittAt(s, tx, ty) || tagenILagret(s, tx, ty) ? undefined : { x: tx, y: ty }; // aldrig framför en station eller på något annat i lagret: då ger placeTools redskapet en plats
+}
+// är rutan en lagerruta som inte rymmer ett ting till? Där ligger en hög eller ett annat ting än t, den är stationens eller en
+// förvarings. Utanför lagret får flera saker ligga på samma ruta
+const tagenILagret = (s: State, x: number, y: number, t?: Ting) => isStored(s, x, y) && (stacksOf(s).some(a => a.x === x && a.y === y && harNagot(a))
+  || tingOf(s).some(q => q !== t && paRutan(q) && q.x === x && q.y === y) || redskapsruta(s, x, y) || !!forvarAt(s, x, y));
+// ett av byns ting som blir liggande där det är (den som bar det släppte det, eller det som det låg i finns inte längre): på rutan
+// (x, y), eller om den är en lagerruta som är tagen på en egen plats, som placeTools ger det i slutet av steget
+export function stallTing(s: State, t: Ting, x: number, y: number) {
+  const tx = Math.floor(x), ty = Math.floor(y), tagen = tagenILagret(s, tx, ty, t);
+  t.x = tagen ? undefined : tx; t.y = tagen ? undefined : ty;
 }
 // rutorna runt (tx, ty) där slaget k får läggas, den närmaste först, och hur mycket var och en rymmer till (v). Nedläggningen
 // (laggBredvid) och frågan om bördan ryms (rymsVid) går igenom samma rutor.
@@ -2117,7 +2131,7 @@ export function dropLoad(s: State, t: Task, x: number, y: number, owner = t.at ?
     if (SAKER[k]?.i) { hide(s, SAKER[k]!.i!, h.n, { x: tx, y: ty }); continue; }
     laggBredvid(s, st, eld, k, h.n, t.cond?.[k] ?? 1, h.ag, tx, ty, vid ? { x, y } : undefined);
   } } finally { laggsBlot = false; }
-  for (const id of t.ting ?? []) { const g = tingOf(s).find(q => q.id === id); if (g) { const at = eld.has(key(tx, ty)) ? undefined : tingRuta(s, st, eld, tx, ty); g.lass = undefined; g.x = at?.x; g.y = at?.y; } } // i elden läggs inget: placeTools ger redskapet en plats
+  for (const id of t.ting ?? []) { const g = tingOf(s).find(q => q.id === id); if (g) { const at = eld.has(key(tx, ty)) ? undefined : tingRuta(s, st, eld, tx, ty, vid ? { x, y } : undefined); g.lass = undefined; g.x = at?.x; g.y = at?.y; } } // i elden läggs inget: placeTools ger redskapet en plats
   t.ting = undefined;
   tomBorda(t);
   changed(s);
@@ -2131,7 +2145,7 @@ export function avbryt(s: State, p: Person) {
   if (t) slappPlanta(s, t, p.x, p.y); // plantan som bärs sätts i jorden där bäraren är (steg 6.5.3)
   if (t) slappKruka(s, t, p, p.x, p.y); // lerkrukan som bärs ställs ner där bäraren är (steg 10.11.17)
   if (t?.station) { const st = t.station; t.station = undefined; t.stationVikt = undefined; stationKrok.slapp(s, p, st); } // möbeln som bärs ställs på närmaste lediga ruta (steg 16.1.159)
-  for (const k of tingOf(s)) if (k.fhus !== undefined && k.hos === p.id) { k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); } // fängelsets kruka också; nästa som bär mat dit bär den tillbaka (steg 16.1.155)
+  for (const k of tingOf(s)) if (k.fhus !== undefined && k.hos === p.id) { k.hos = undefined; stallTing(s, k, p.x, p.y); } // fängelsets kruka också; nästa som bär mat dit bär den tillbaka (steg 16.1.155)
   p.task = undefined;
 }
 // delen av högen a som ska flyttas: samma svar när högen väljs och får sin plats (flyttTill) och när den lyfts (pickUp). Utanför förrådet

@@ -23,7 +23,7 @@ import { hash3 } from './slump';
 import { klanTatKrok } from './tatkrok';
 import { EGENSKAP, count, nyPerson, relKey, relKopia } from './folk';
 import { SAKER, isTool } from './saker';
-import { tingNas, carryOff, dropLoad, laggIn, ownedAll, releaseOwner } from './lager';
+import { stallTing, tingNas, carryOff, dropLoad, laggIn, ownedAll, releaseOwner } from './lager';
 import { newTing, type Ting } from './agande';
 import type { HVara } from './handel';
 import { BYN } from './egendom';
@@ -170,7 +170,7 @@ function tasBort(s: State, ts: readonly Ting[]) {
 export function gastTingBort(s: State, p: Person, dod: boolean) {
   // det gästen fått eller köpt av byn (byns ting med hen som ägare) följer också med, eller blir kvar där det är och byns
   if (s.ting?.some(t => t.agare === p.id)) {
-    if (dod) for (const t of s.ting) { if (t.agare !== p.id) continue; t.agare = BYN; if (t.hos === p.id) { t.hos = undefined; t.x = Math.floor(p.x); t.y = Math.floor(p.y); } }
+    if (dod) for (const t of s.ting) { if (t.agare !== p.id) continue; t.agare = BYN; if (t.hos === p.id) { t.hos = undefined; stallTing(s, t, p.x, p.y); } }
     else s.ting = s.ting.filter(t => t.agare !== p.id || t.vid !== undefined || t.lass !== undefined || !tingNas(s, t)); // det som ligger under vatten blir kvar
   }
   // hens delar i byns förråd: den som går bär med sig de hela sakerna, och det som blir kvar (och allt efter den döda) blir byns

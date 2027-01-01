@@ -6,7 +6,7 @@
 // spel, spel i projekt.ts), så en fridfull by väver det sällan och en hotad by snart. Ett nytt baner vävs med flaggan som den
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).
 import { balans } from './balans';
-import { tingNas } from './lager';
+import { stallTing, tingNas } from './lager';
 import { DAY, hemRad, HOUR, type Person, type State } from './typer';
 import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
@@ -197,7 +197,7 @@ const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t
 const ganget = (t: Ting) => t.id < 0;
 // bäraren föll: banret ligger på rutan där hen föll, som allt annat på marken (annars hittar den som ska bära in det det inte). Gängets baner är ingens förrän någon tar upp det, så att det inte följer den döda
 // bärarens andra ting (gastTingBort, steg 16.1.79)
-STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) t.agare = BYN; t.x = Math.floor(k.x); t.y = Math.floor(k.y); };
+STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) { t.agare = BYN; t.x = Math.floor(k.x); t.y = Math.floor(k.y); } else stallTing(s, t, k.x, k.y); };
 // någon på samma sida tog upp det och bär det vidare; en bybo får anseende
 STRIDLOGG.banerUpp = (s, g, r) => {
   const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);
@@ -216,6 +216,6 @@ STRIDLOGG.banerTas = (s, g, r) => {
 STRIDSLUT.push((s, g) => {
   if (g.efter?.typ !== 'rovare' || g.st.slut?.vinnare !== 0) return;
   for (const t of (s.gastTing ?? []).filter(q => q.k === 'baner' && q.hos === undefined && q.x !== undefined)) {
-    const nt = tillByn(s, t); nt.x = t.x; nt.y = t.y;
+    const nt = tillByn(s, t); stallTing(s, nt, t.x!, t.y!);
   }
 });

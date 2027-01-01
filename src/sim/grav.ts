@@ -18,7 +18,7 @@ import { hourOf } from './tid';
 import { Grav, GravSak, GravStil, GravVard, KVAR, Kvarleva, gravAt, kroppKrok, kvarById, nara, sagSkandad } from './kvarlevor';
 import { BEGR_TAL, BUD, BudId, KYRKA, budBrutet, budIn, foljer, foljerStorlek, harBud, satSkand } from './kyrka';
 import { SkalaId, Tro, rymsBud, skalaV, troOf } from './religion';
-import { amountOf, avbryt, garAttNa, laggPaRutan, put } from './lager';
+import { amountOf, avbryt, garAttNa, laggPaRutan, put, stallTing } from './lager';
 import { SAKER, isTool, iSlag } from './saker';
 import { DELA, stjalSak, getable, getableHar, getableHela, gravGods, takeMaterial } from './behov';
 import { RECEPT } from './recept';
@@ -590,7 +590,7 @@ export function gravDygn(s: State) {
   const fore = s.gravar.length, borta = s.gravar.filter(g => gravSkick(s, g) <= 0);
   s.gravar = s.gravar.filter(g => gravSkick(s, g) > 0);
   for (const g of borta) for (const a of g.saker ?? []) {
-    if (isTool(a.k)) for (let i = 0; i < a.n; i++) { const t = newTing(s, a.k, a.c, BYN); t.x = g.x; t.y = g.y; if (a.q !== undefined) t.q = a.q; if (a.ber) t.ber = a.ber; if (a.farg) t.farg = a.farg; }
+    if (isTool(a.k)) for (let i = 0; i < a.n; i++) { const t = newTing(s, a.k, a.c, BYN); stallTing(s, t, g.x, g.y); if (a.q !== undefined) t.q = a.q; if (a.ber) t.ber = a.ber; if (a.farg) t.farg = a.farg; }
     else laggPaRutan(s, a.k, a.n, g.x, g.y);
     count(s, 'gravgods_agarlost', a.n);
   }

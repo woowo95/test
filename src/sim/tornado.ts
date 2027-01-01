@@ -10,7 +10,7 @@ import { drabbadHus, upplev } from './uppvaxt';
 import { kanGa, skada, Kroppsdel } from './halsa';
 import { bynsMitt } from './omrade';
 import { streckAv, tal as antal } from './ord';
-import { avbryt, eldRutor, lying, minska, nagotPa, stacksOf, tidy } from './lager';
+import { avbryt, eldRutor, lying, minska, nagotPa, stacksOf, stallTing, tidy } from './lager';
 import { die } from './liv';
 import { groundOf } from './mark';
 import { motgangNu, motgangTal } from './motgang';
@@ -378,8 +378,9 @@ function naraZon(s: State, t: Tornado, rutor: number[]) {
     const st = s.stationer?.length ? stationAt(s, x, y) : undefined;
     if (st && ur(s, t, st.id, 3848) < TORNADO.trasig) {
       // redskapen som låg i den blir liggande på rutan
-      for (const k of tingOf(s)) if (k.vid === st.id && k.hos === undefined && k.lass === undefined) { k.vid = undefined; k.x = x; k.y = y; }
-      taBort(s, st); t.forstort = (t.forstort ?? 0) + 1; count(s, 'tornado forstort'); flytt = true;
+      const kvar = tingOf(s).filter(k => k.vid === st.id && k.hos === undefined && k.lass === undefined);
+      taBort(s, st); for (const k of kvar) stallTing(s, k, x, y);
+      t.forstort = (t.forstort ?? 0) + 1; count(s, 'tornado forstort'); flytt = true;
     }
   }
   if (rev) touch(s);

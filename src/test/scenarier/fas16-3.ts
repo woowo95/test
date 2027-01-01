@@ -22495,6 +22495,83 @@ SCENARIER.lagerfackla = {
   },
 };
 
+// steg 16.3.662 (Lagerplatserna, i fliken Bygga, odla och äta): en ruta i lagret rymmer en sak, vilken väg saken än läggs ner
+SCENARIER.lagerensak = {
+  text: 'Steg 16.3.662: två olika saker ligger aldrig på samma ruta i lagret (Lagerplatserna, i fliken Bygga, odla och äta). Den som lägger ner ett fiskespjut vid sin arbetsplats i lagret, där en pall redan ligger, lägger det på en ledig ruta bredvid, och bär hen flera saker får de varsin. På varubordet ställs inte grenar och en benflöjt på samma ruta. Det som blir liggande när någon släpper det, dör eller när det det låg i försvinner får en egen plats, och är rutan ledig ligger det kvar där det hamnade',
+  kor: () => {
+    type S = SIM.State; type XY = { x: number; y: number };
+    // en by med ett tomt lager, och en ruta i det med lediga rutor runt om
+    const by = () => {
+      const s = SIM.createState(3, START); s.uppsatta = undefined; s.ljus = undefined; s.handlare = undefined; klockan(s, 12);
+      s.stackar = []; s.ting = []; SIM.touch(s); SIM.changed(s);
+      const ledig = (x: number, y: number) => SIM.isStored(s, x, y) && SIM.usable(s, x, y) && SIM.garAttNa(s, x, y) && !SIM.stationAt(s, x, y);
+      let at: XY | undefined;
+      for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!at && ledig(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => ledig(x + a!, y + b!)).length >= 3) at = { x, y };
+      if (!at) throw new Error('ingen ruta i lagret');
+      return { s, at, p: vuxna(s)[0]! };
+    };
+    const lagg = (s: S, k: string, q: XY, n = 1) => { SIM.stacksOf(s).push({ k, n, c: 1, ag: { [SIM.BYN]: n }, x: q.x, y: q.y }); SIM.changed(s); };
+    const ting = (s: S, k: string, q?: XY) => { const t = SIM.newTing(s, k, 1, SIM.BYN); if (q) { t.x = q.x; t.y = q.y; } SIM.changed(s); return t; };
+    const borda = (p: SIM.Person, at: XY, ts: SIM.Ting[], items?: Record<string, number>) => { for (const t of ts) { t.x = t.y = undefined; t.lass = p.id; } return { act: 'bygg', phase: 'do', tx: at.x + 0.5, ty: at.y + 0.5, until: 0, carry: 0, items, ting: ts.map(t => t.id) } as unknown as SIM.Task; };
+    // rutorna i lagret med mer än en sak när steget är slut (placeTools), och allt som ligger någonstans
+    const slut = (s: S) => {
+      SIM.placeTools(s);
+      const pa = new Map<string, string[]>(), ligger = [...SIM.stacksOf(s).filter(a => a.n > 1e-6).map(a => ({ k: a.k, x: a.x, y: a.y })), ...SIM.tingOf(s).filter(t => t.x !== undefined && t.hos === undefined && t.lass === undefined).map(t => ({ k: t.k, x: t.x!, y: t.y! }))];
+      for (const a of ligger) if (SIM.isStored(s, a.x, a.y)) pa.set(`${a.x},${a.y}`, [...(pa.get(`${a.x},${a.y}`) ?? []), a.k]);
+      return { dubbla: [...pa.values()].filter(v => v.length > 1).map(v => v.join(' och ')), saker: ligger.map(a => a.k).sort().join(', ') };
+    };
+    const vid = (t: SIM.Ting, q: XY) => t.x === q.x && t.y === q.y, rackvidd = (t: SIM.Ting, q: XY) => t.x !== undefined && Math.hypot(t.x - q.x, t.y! - q.y) <= SIM.LAGER.rackvidd;
+    const ok = (r: { dubbla: string[]; saker: string }, saker: string[]) => !r.dubbla.length && r.saker === [...saker].sort().join(', ');
+    const v = (r: { dubbla: string[]; saker: string }) => `${r.saker}; på samma ruta: ${r.dubbla.join(' + ') || 'inget'}`;
+
+    // vid arbetsplatsen i lagret (dropLoad med vid, hamtning.ts)
+    const vidArbetet = (upptaget: boolean) => {
+      const { s, at, p } = by(), ts = [ting(s, 'fiskespjut'), ting(s, 'yxa')]; if (upptaget) ting(s, 'pall', at);
+      SIM.dropLoad(s, borda(p, at, ts, { grenar: 2 }), at.x + 0.5, at.y + 0.5, undefined, true);
+      return { ...slut(s), nara: ts.every(t => rackvidd(t, at)) };
+    };
+    const ensam = (() => { const { s, at, p } = by(), t = ting(s, 'fiskespjut'); SIM.dropLoad(s, borda(p, at, [t]), at.x + 0.5, at.y + 0.5, undefined, true); return { ...slut(s), dar: vid(t, at) }; })();
+    const arb = vidArbetet(true), arb2 = vidArbetet(false);
+    // varubordet (stallPaRutan): det som inte kan ställas dit bärs till förrådet
+    const bord = (ts: string[], items?: Record<string, number>, forst?: (s: S, at: XY) => void) => {
+      const { s, at, p } = by(); forst?.(s, at);
+      const t = borda(p, at, ts.map(k => ting(s, k)), items), stallt = SIM.stallPaRutan(s, t, at.x, at.y);
+      if (!stallt) SIM.storeLoad(s, t, at.x + 0.5, at.y + 0.5);
+      return { ...slut(s), stallt };
+    };
+    const blandat = bord(['benflojt'], { grenar: 2 }), tva = bord([], { grenar: 2, sten: 2 }), vidStation = bord(['benflojt'], undefined, (s, at) => { ting(s, 'pall', at).vid = 999; });
+    const flojt = bord(['benflojt']), grenar = bord([], { grenar: 2 }, (s, at) => lagg(s, 'grenar', at, 2));
+    // det som släpps eller blir kvar: en sak ligger redan på rutan, eller inte
+    const vagar: [string, string[], (s: S, at: XY, p: SIM.Person) => SIM.Ting[]][] = [
+      ['krukan från fängelset när bäraren kallas bort', ['lerkruka_stor'], (s, at, p) => { const t = ting(s, 'lerkruka_stor'); t.hos = p.id; t.fhus = 1; p.x = at.x + 0.5; p.y = at.y + 0.5; SIM.avbryt(s, p); return [t]; }],
+      ['det en gäst höll i när hen dog', ['yxa'], (s, at, p) => { const t = ting(s, 'yxa'); t.hos = t.agare = p.id; p.x = at.x + 0.5; p.y = at.y + 0.5; SIM.gastTingBort(s, p, true); return [t]; }],
+      ['fällan som slets loss', ['mjarde'], (s, at) => { SIM.fallaTillSak(s, { x: at.x, y: at.y, c: 1, fisk: {} } as unknown as Parameters<typeof SIM.fallaTillSak>[1]); return SIM.tingOf(s).filter(t => t.k === 'mjarde'); }],
+      ['sakerna i kistan som togs bort', ['yxa', 'fiskespjut'], (s, at) => {
+        const st = { id: 900, k: 'kista', x: at.x, y: at.y, c: 1, ag: vuxna(s)[1]!.id } as unknown as SIM.Station; (s.stationer ??= []).push(st); SIM.touch(s);
+        const ts = [ting(s, 'yxa', at), ting(s, 'fiskespjut', at)]; for (const t of ts) t.vid = 900;
+        SIM.taBortStation(s, st); return ts;
+      }],
+    ];
+    const slappt = vagar.map(([namn, saker, gor]) => {
+      const a = by(); lagg(a.s, 'grenar', a.at, 2); gor(a.s, a.at, a.p); const full = slut(a.s);
+      const b = by(), ts = gor(b.s, b.at, b.p), tom = slut(b.s);
+      return { namn, saker, full, tom, kvar: ts.length === saker.length && ts.some(t => vid(t, b.at)) };
+    });
+    return [
+      [`fiskespjutet, yxan och grenarna som läggs ner vid arbetsplatsen i lagret, där en pall ligger, får varsin ruta (${v(arb)})`, ok(arb, ['fiskespjut', 'grenar', 'pall', 'yxa'])],
+      ['och ligger där arbetet når dem', arb.nara],
+      [`också när rutan är tom från början (${v(arb2)})`, ok(arb2, ['fiskespjut', 'grenar', 'yxa']) && arb2.nara],
+      [`ett ensamt fiskespjut läggs på den lediga rutan (${v(ensam)})`, ok(ensam, ['fiskespjut']) && ensam.dar],
+      [`grenar och en benflöjt ställs inte på samma ruta på varubordet utan bärs till förrådet (${v(blandat)})`, !blandat.stallt && ok(blandat, ['benflojt', 'grenar'])],
+      [`inte heller två slag varor (${v(tva)})`, !tva.stallt && ok(tva, ['grenar', 'sten'])],
+      [`och inget ställs där en stations sak står (${v(vidStation)})`, !vidStation.stallt && ok(vidStation, ['benflojt', 'pall'])],
+      [`en vara ställs på en tom ruta (${v(flojt)}), och mer av samma slag i högen (${v(grenar)})`, flojt.stallt && ok(flojt, ['benflojt']) && grenar.stallt && ok(grenar, ['grenar'])],
+      ...slappt.map(q => [`${q.namn}: ligger grenar på rutan får det en egen plats (${v(q.full)})`, ok(q.full, [...q.saker, 'grenar'])] as [string, boolean]),
+      ...slappt.map(q => [`${q.namn}: är rutan ledig ligger det kvar där (${v(q.tom)})`, ok(q.tom, q.saker) && q.kvar] as [string, boolean]),
+    ];
+  },
+};
+
 // steg 16.3.644 (Sorterna, i Sorteringen i förrådet): ett nytt lager får den sort som förlorar mest på att ligga ute, inte den med flest högar
 SCENARIER.lagersortforlust = {
   text: 'Steg 16.3.644: ett nytt lager får den sort som förlorar mest på att ligga ute. En by med många vedhögar och några högar kött som ruttnar ute gör sitt nya förrådshus och sin nya lagerplats till matförråd, fast byn har mer mat än den vill ha, och bär in köttet i huset. En by med bara ved ute gör vedlager, och sten ute ger varken behov eller sort',

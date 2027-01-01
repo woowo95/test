@@ -18,7 +18,7 @@ import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, inge
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
-import { tingNas, garAttNa, agarFamilj, capacity, LAGER, Zone, LagerSort, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, heltFordelat, laggPaRutan, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
+import { stallTing, tingNas, garAttNa, agarFamilj, capacity, LAGER, Zone, LagerSort, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, heltFordelat, laggPaRutan, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
 import { PLATS } from './plats';
 import { balans } from './balans';
 import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, roomAt, touch } from './byggnad';
@@ -2288,7 +2288,7 @@ export function baraKlar(s: State, p: Person, tk: Task) {
   }
   const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const);
   taBort(s, t);
-  for (const [k, x, y] of kvar) { k.x = x; k.y = y; }
+  for (const [k, x, y] of kvar) stallTing(s, k, x!, y!);
   delete t.matt; // den ställs ner i sin nya storlek (steg 16.3.467)
   tk.station = t; tk.stationVikt = viktAv(t);
   const { w, h } = storlek(t.k, t.flytt.rot);
@@ -2343,7 +2343,7 @@ export function isarKlar(s: State, p: Person, tk: Task) {
   // tillbehören (brännpannan på bryggkaret, steg 16.1.161) lyfts av och ställs i förrådet: krukan och materialet
   for (const k of t.med ?? []) { const td = tillbehorDef(k); if (!td) continue; if (td.kar) newTing(s, td.kar, 1, t.ag ?? 0); for (const [m, n] of Object.entries(td.av)) put(s, m, n); }
   t.med = undefined;
-  if (d.forvar) { const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const); rivStation(s, t, ''); for (const [k, x, y] of kvar) { k.x = x; k.y = y; } }
+  if (d.forvar) { const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const); rivStation(s, t, ''); for (const [k, x, y] of kvar) stallTing(s, k, x!, y!); }
   else rivStation(s, t, '');
   s.log.pop(); // rivStation loggar texten; här skrivs den med namnet
   count(s, 'stationIsar'); if (t.isar === 'rum') count(s, 'stationFelRum');
@@ -2355,7 +2355,7 @@ export function taBortStation(s: State, t: Station) {
   // det som låg i en kista eller på en hylla blir liggande på rutan (steg 4.5.7.8)
   const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const);
   taBort(s, t);
-  for (const [k, x, y] of kvar) { k.x = x; k.y = y; }
+  for (const [k, x, y] of kvar) stallTing(s, k, x!, y!);
   log(s, `${stationDef(t.k)?.namn ?? 'En station'} togs bort i testläget.`, 'world');
 }
 // spelaren flyttar den så att hörnet uppe till vänster hamnar på rutan (x, y): på golv i ett hus eller på mark där saker

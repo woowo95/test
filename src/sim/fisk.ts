@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { forstaGang, count, living, log } from './folk';
 import { Lager, richness, takeFrom } from './fynd';
-import { tingNas, isStored, laggPaRutan } from './lager';
+import { stallTing, tingNas, isStored, laggPaRutan } from './lager';
 import { ingenHar, newTing, tingOf, type Ting } from './agande';
 import { BYN } from './egendom';
 import { laggRedskap, usesTool } from './handlingar';
@@ -202,7 +202,7 @@ export function slitLossFallor(s: State, rutor: Set<number>): Mjarde[] {
 export function fallaTillSak(s: State, m: Mjarde) {
   if (!trasig(m)) {
     const t = newTing(s, m.k ?? 'mjarde', m.c ?? 1, living(s).some(p => p.id === m.ag) ? m.ag : BYN);
-    t.x = m.x; t.y = m.y; if (m.q !== undefined) t.q = m.q; if (m.ber) t.ber = m.ber;
+    stallTing(s, t, m.x, m.y); if (m.q !== undefined) t.q = m.q; if (m.ber) t.ber = m.ber;
   }
   for (const k in m.fisk) laggPaRutan(s, k, m.fisk[k], m.x, m.y);
 }
