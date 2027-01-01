@@ -1073,9 +1073,14 @@ SCENARIER.barnhjalp = {
     const prov = (ved: number) => {
       const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); tandOchFlinta(s);
       for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); // också utsädet räcker, lagt in medan lagret har plats: annars hjälper barnet till med de vilda fröna (steg 16.3.262)
-      setFood(s, 3000); SIM.setAmount(s, 'ved', ved);
+      SIM.setAmount(s, 'ved', ved); setFood(s, 600); // så mycket att allt får plats, med veden först. Det som hamnar utanför förrådet räknas inte (steg 16.3.661)
       if (!ved) SIM.setAmount(s, 'grenar', Math.ceil(SIM.materialBuffert(s, 'grenar') - 1e-9)); // när veden är slut är grenarna det byn eldar med: de räknas i sitt eget tak (steg 15.1.45), så att 60 grenar räcker länge
       const barn = nyInvanare(s, 'k', SIM.ALDER.vuxen - 2);
+      if (ved) { // förråden räcker: också barnets egen ved och mat (bufferten per jag, steg 16.3.91), och byns sten och flinta, som barn också hjälper till med
+        egenVedDel(s, [barn]); SIM.put(s, 'bar', 30, { [barn.id]: 30 });
+        for (const k of ['sten', 'flinta'] as const) SIM.setAmount(s, k, Math.ceil(SIM.materialBuffert(s, k) - 1e-9));
+        SIM.touch(s);
+      }
       const varv: string[] = [];
       for (let i = 0; i < 200; i++) {
         Object.assign(barn, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, task: undefined });
@@ -1086,7 +1091,7 @@ SCENARIER.barnhjalp = {
       }
       return varv;
     };
-    const full = prov(3000), tom = prov(0);
+    const full = prov(300), tom = prov(0);
     const vedFull = full.filter(r => r.includes('Hjälper till') && r.includes('ved')), vedTom = tom.filter(r => r.includes('Hjälper till. Byn behöver ved'));
     const lekFull = full.filter(r => r.startsWith('leka|')).length, hjalpFull = full.filter(r => r.includes('Hjälper till') && /mat|ved/.test(r)); // med maten och veden: fröna följer fältens behov (steg 13.8.6)
     return [

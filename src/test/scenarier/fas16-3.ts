@@ -4637,11 +4637,11 @@ SCENARIER.tanddon = {
     const { IGNITERS, ELD, SAKER, tryLight, igniterOf, newTing, nTools, amountOf, setAmount, BYN } = SIM;
     const ny = () => {
       const s = SIM.createState(1, START); klockan(s, 10); tandEld(s, 6);
-      setAmount(s, 'torrgras', 4000); setAmount(s, 'grenar', 4000); setAmount(s, 'ved', 400); setAmount(s, 'naver', 0); setAmount(s, 'flinta', 2000);
+      setAmount(s, 'naver', 0); setAmount(s, 'flinta', 500); setAmount(s, 'ved', 50); // det som inte får plats räknas inte (steg 16.3.661)
       const p = vuxna(s)[0]; s.people = [p]; // bara hen, så att ingen annan tar hö och grenar
       return { s, p };
     };
-    const forsok = (s: SIM.State, p: SIM.Person) => { s.fire.lit = false; s.fire.tries = 0; return tryLight(s, p); };
+    const forsok = (s: SIM.State, p: SIM.Person) => { for (const k of ['torrgras', 'grenar']) setAmount(s, k, 50); s.fire.lit = false; s.fire.tries = 0; return tryLight(s, p); };
     // bågborren: fältet slits på sin rad, och den går sönder efter sina försök
     const bo = IGNITERS.find(i => i.id === 'bagborr')!, st = IGNITERS.find(i => i.id === 'eldstal')!;
     const b = ny(); newTing(b.s, 'bagborr', 1, BYN); b.p.tek = { ...b.p.tek, bagborr: 1 };
@@ -4685,10 +4685,10 @@ SCENARIER.tandovning = {
   text: 'Steg 16.3.139: ett misslyckat försök att tända gör inte nästa lättare. Med samma skicklighet lyckas det tionde försöket sedan elden brann lika ofta som det första (förut nästan dubbelt så ofta), och den väntade tiden för försöken är tiden för ett försök delad med chansen. Varje försök övar hantverket som andra handlingar: den som försöker tända många gånger blir skickligare, får större chans och kortare väntad tid, medan den som inte tänder står still',
   kor: () => {
     const { IGNITERS, ELD, tryLight, igniterOf, forsokTid, setAmount } = SIM;
+    const tunder = (s: SIM.State) => { for (const k of ['torrgras', 'grenar']) setAmount(s, k, 50); }; // fylls på före varje försök: det som inte får plats räknas inte (steg 16.3.661)
     const ny = () => {
       const s = SIM.createState(1, START); klockan(s, 10); tandEld(s, 6);
-      for (const k of ['torrgras', 'grenar', 'ved', 'flinta']) setAmount(s, k, 40000);
-      setAmount(s, 'naver', 0);
+      setAmount(s, 'naver', 0); for (const k of ['flinta', 'ved']) setAmount(s, k, 50); tunder(s);
       const v = vuxna(s), p = v[0]!, q = v[1]!; s.people = [p, q]; // bara de två, så att ingen annan tar hö och grenar
       return { s, p, q };
     };
@@ -4699,7 +4699,7 @@ SCENARIER.tandovning = {
       const c1 = ig.minutes * 60 / forsokTid(s, p, s.fire); // chansen för ett försök (forsokTid = försökets tid / chansen)
       ig.chance = c0 * 0.3 / c1; // runt 0,3 så att skillnaden syns på några tusen försök
       let ja = 0;
-      for (let i = 0; i < N; i++) { p.skill.hantverk = sk; s.fire.lit = false; s.fire.tries = fore; if (tryLight(s, p)) ja++; }
+      for (let i = 0; i < N; i++) { tunder(s); p.skill.hantverk = sk; s.fire.lit = false; s.fire.tries = fore; if (tryLight(s, p)) ja++; }
       ig.chance = c0;
       return ja / N;
     };
@@ -4709,9 +4709,9 @@ SCENARIER.tandovning = {
     s.fire.lit = false; s.fire.tries = 0;
     const p0 = p.skill.hantverk, q0 = q.skill.hantverk, t0 = forsokTid(s, p, s.fire);
     ig.chance = 0;
-    for (let i = 0; i < 400; i++) { s.fire.lit = false; tryLight(s, p); }
+    for (let i = 0; i < 400; i++) { tunder(s); s.fire.lit = false; tryLight(s, p); }
     ig.chance = c0;
-    const t1 = forsokTid(s, p, s.fire), p1 = p.skill.hantverk, q1 = q.skill.hantverk;
+    tunder(s); const t1 = forsokTid(s, p, s.fire), p1 = p.skill.hantverk, q1 = q.skill.hantverk;
     const gammal = 'forsokLara' in (ELD as Record<string, unknown>);
     return [
       [`balanstalet för lärandet av försöken finns inte (ELD.forsokLara) och tänddonen är kvar (${IGNITERS.length})`, !gammal && IGNITERS.length > 0],
@@ -23207,7 +23207,7 @@ SCENARIER.varanArvs = {
       const eget = (id: number, k: string) => SIM.stacksOf(s).reduce((n, a) => n + (a.k === k ? id === SIM.BYN ? a.n - Object.values(a.ag ?? {}).reduce((m, d) => m + d, 0) : a.ag?.[id] ?? 0 : 0), 0);
       const lista = [p.id, a1, a2, SIM.BYN], fore = Object.keys(last).map(k => lista.map(id => eget(id, k)));
       let lagt = true;
-      if (var_ === 'bordet') lagt = SIM.stallaFramme(s, t);
+      if (var_ === 'bordet') { lagt = SIM.stallaFramme(s, t); if (!lagt) { const z = SIM.zoneOf(s); SIM.storeLoad(s, t, z.x, z.y, b.id); } } // det som inte får plats på bordet bärs till förrådet
       else if (var_ === 'förrådet') { const z = SIM.zoneOf(s); SIM.storeLoad(s, t, z.x, z.y, b.id); }
       else { const i = [...Array(SIM.W * SIM.H).keys()].find(j => { const x = j % SIM.W, y = Math.floor(j / SIM.W); return SIM.getMap(s.seed).tiles[j] === SIM.T.Gras && !SIM.isStored(s, x, y) && !SIM.stacksOf(s).some(a => Math.abs(a.x - x) < 5 && Math.abs(a.y - y) < 5); })!; SIM.dropLoad(s, t, i % SIM.W + 0.5, Math.floor(i / SIM.W) + 0.5, b.id); }
       b.task = undefined;
@@ -23224,10 +23224,11 @@ SCENARIER.varanArvs = {
     const hog = prov('bordet', 'dod', 'partner', { [ANNAN]: 2 }, 2);
     ut.push([`... också när den läggs i en hög som redan står framme, där den andras del är kvar (${text(hog)})`, hog.lagt && hog.fick[0].join() === '0,2,0,0' && !hog.borta]);
     // två barn: delat efter värdet, hela saker, över allt som bars
-    for (const var_ of PLATSER) {
-      const last: Record<string, number> = { [VARA]: 3, [ANNAN]: 1 }, r = prov(var_, 'dod', 'barn', last), ks = Object.keys(last);
+    // (på bordet ett slag, för en ruta rymmer en sak: två slag ställs inte där utan bärs till förrådet och delas där, steg 16.3.662)
+    for (const [var_, last, framme] of [['bordet', { [VARA]: 4 }, true], ['bordet', { [VARA]: 3, [ANNAN]: 1 }, false], ['förrådet', { [VARA]: 3, [ANNAN]: 1 }, true], ['marken', { [VARA]: 3, [ANNAN]: 1 }, true]] as [Var, Record<string, number>, boolean][]) {
+      const r = prov(var_, 'dod', 'barn', last), ks = Object.keys(last);
       const varde = [1, 2].map(i => ks.reduce((n, k, j) => n + r.fick[j][i] * SIM.grundvarde(k), 0)), dyrast = Math.max(...ks.map(k => SIM.grundvarde(k)));
-      ut.push([`två barn delar på det som bars, hela saker och jämnt efter värdet, på ${var_} (${text(r)}; värde ${varde.map(x => x.toFixed(1)).join(' och ')})`, r.lagt && !r.borta && r.fick.every((x, j) => x[1] + x[2] === last[ks[j]] && x.every(Number.isInteger)) && varde.every(x => x > 0) && Math.abs(varde[0] - varde[1]) <= dyrast + 1e-9]);
+      ut.push([`två barn delar på det som bars, hela saker och jämnt efter värdet, på ${var_}${framme ? '' : ', där två slag inte får plats, så de bärs till förrådet'} (${text(r)}; värde ${varde.map(x => x.toFixed(1)).join(' och ')})`, r.lagt === framme && !r.borta && r.fick.every((x, j) => x[1] + x[2] === last[ks[j]] && x.every(Number.isInteger)) && varde.every(x => x > 0) && Math.abs(varde[0] - varde[1]) <= dyrast + 1e-9]);
     }
     for (const var_ of PLATSER) {
       const r = prov(var_, 'dod', 'ingen'), k = prov(var_, 'kvar', 'partner');

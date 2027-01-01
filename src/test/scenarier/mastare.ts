@@ -42,7 +42,7 @@ SCENARIER.forsok = {
     const timmar = (b: SIM.State, q: SIM.Person) => Array.from({ length: 6 }, () => { b.now += 3600; SIM.touch(b); const k = SIM.forbattraKandidater(b, q); return (id: string) => k.find(x => x.id === id)?.sc ?? -1; });
     const va = experten(); va.p.pot.nyfikenhet = 10; va.p.tek!.bikupa = 1; va.s.seder.v.nyfikenhet = 0;
     const tekForst = timmar(va.s, va.p).every(sc => sc('tekArbete') > sc('forsok') && sc('forsok') > 0);
-    const fr = experten(); fr.p.pot.nyfikenhet = 10; fr.p.tek!.bikupa = 1; fr.s.seder.v.nyfikenhet = 0; setFood(fr.s, 5000); SIM.setAmount(fr.s, 'ved', 3000); SIM.touch(fr.s);
+    const fr = experten(); fr.p.pot.nyfikenhet = 10; fr.p.tek!.bikupa = 1; fr.s.seder.v.nyfikenhet = 0; SIM.setAmount(fr.s, 'ved', 300); setFood(fr.s, 600); SIM.touch(fr.s); // så mycket att allt får plats: det som hamnar utanför förrådet räknas inte (steg 16.3.661)
     const fritidSist = timmar(fr.s, fr.p).every(sc => sc('forsok') > sc('fritidHellre') && sc('fritidHellre') > 0);
     const { VAL } = SIM, bMin = VAL.brusMin, bMax = VAL.brusMin + VAL.brusSpann;
     const vikter = VAL.forbTek * bMin > VAL.forbForsok * bMax && VAL.forbForsok * bMin > VAL.forbFritid * bMax;
