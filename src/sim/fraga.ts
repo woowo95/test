@@ -6,9 +6,9 @@
 import type { State } from './typer';
 
 // läget frågan ställs i, som en del av nyckeln; undefined = i det läget sparas inget
-export const LAGET: (() => string | undefined)[] = [];
+export const LAGET: ((s: State) => string | undefined)[] = [];
 // hela läget som en text, för den som sparar något över slagen med en egen nyckel; undefined = spara inget
-export function laget() { let k = ''; for (const l of LAGET) { const v = l(); if (v === undefined) return undefined; k += v; } return k; }
+export function laget(s: State) { let k = ''; for (const l of LAGET) { const v = l(s); if (v === undefined) return undefined; k += v; } return k; }
 let by: State | undefined, svar = new Map<string, unknown>();
 // numret på frågan som pågår för byn s, eller 0: samma nummer betyder att inget i byn har ändrats sedan sist. byggV = byggversionen
 // svaren gäller för: den ökas på många ställen, så den jämförs vid varje fråga
@@ -32,7 +32,7 @@ const text = (v: unknown) => JSON.stringify(v, (_k, q) => q instanceof Map ? [..
 export function fragaKoll<T>(namn: string, v: T, ny: () => T, lika = false) { if (FRAGEKOLL.pa && ++FRAGEKOLL.n % FRAGEKOLL.var === 0) { const n = ny(); if (n !== v && !(lika && text(n) === text(v))) FRAGEKOLL.fel.push(`${namn}: ett gammalt svar i minnet${lika ? `, ${text(v)} mot ${text(n)}`.slice(0, 200) : ''}`); } return v; }
 export function iFraga<T>(s: State, q: string, f: () => T): T {
   if (!pagar(s)) return f();
-  const l = laget(); if (l === undefined) return f();
+  const l = laget(s); if (l === undefined) return f();
   const k = q + l;
   if (!svar.has(k)) { const nr0 = nr, v = f(); if (nr === nr0 && by === s) svar.set(k, v); return v; } // ändrades något medan svaret räknades sparas det inte
   const v = svar.get(k) as T;

@@ -1156,7 +1156,7 @@ const narForst = (s: State, k: string) => { const l = avenUnderVattnet(() => sto
 // Inget svävar: den som tar något ur förrådet tar det ur en stack hen står vid. Under iRackhall är förrådet bara stackarna inom
 // LAGER.rackvidd rutor från platsen: det som räknas, tas och byter ägare där. Den som hämtar material går därför till stacken
 // ok: stacken går att nå därifrån (rövaren når inget bakom en stängd dörr, steg 16.3.377)
-let nara: { x: number; y: number; ok?: (a: { x: number; y: number }) => boolean; slag?: Set<string>; v?: number; st?: Stack[]; aven?: boolean } | undefined;
+let nara: { x: number; y: number; ok?: (a: { x: number; y: number }) => boolean; slag?: Set<string>; v?: number; st?: Stack[]; aven?: boolean; lage?: string; lageAv?: { v: number; st: Stack[]; karta: Uint8Array } } | undefined;
 export function iRackhall<T>(x: number, y: number, f: () => T, ok?: (a: { x: number; y: number }) => boolean): T { const f0 = nara; nara = { x, y, ok }; try { return f(); } finally { nara = f0; } }
 // kan det finnas något av slaget k (steg 12.1.184)? false bara när ingen stack av slaget ligger där frågan gäller: i räckhåll
 // slagen i stackarna inom räckhåll, annars i alla stackar. Redskapen räknas på tingen och ger alltid true. Det någon bär räknas
@@ -1182,7 +1182,15 @@ export function slagSomFinns(s: State, slag: readonly string[]): readonly string
 // det som väljs och planeras (valet av arbete, vad som ska hämtas och var) ser hela förrådet, också mitt i ett arbete
 // (vid: platsen för arbetet, där det som burits dit i flera vändor ligger utanför lagret: det räknas med, hamtning.ts)
 let vidPlats: { x: number; y: number } | undefined;
-LAGET.push(() => nara || vidPlats || aven ? undefined : ''); // i räckhåll, vid ett arbete och med det under vattnet är en annan fråga (fraga.ts)
+// i räckhåll är en annan fråga: den skiljs ut av vilka stackar som ligger där (fraga.ts), så att alla som inte når någon stack delar svar. Vid ett arbete, med
+// det under vattnet och när räckhållet har en egen regel (ok) sparas inget
+LAGET.push(s => vidPlats || aven || nara?.ok ? undefined : nara ? iRackhallNu(s, nara) : '');
+function iRackhallNu(s: State, r: NonNullable<typeof nara>) {
+  const st = stacksOf(s), v = narKarta(s); if (r.lage !== undefined && r.lageAv!.v === lagerV && r.lageAv!.st === st && r.lageAv!.karta === v) return r.lage;
+  let n = '@'; for (let i = 0; i < st.length; i++) { const a = st[i]!; if (iRackvidd(r, a) && v[key(Math.floor(a.x), Math.floor(a.y))]! > 0) n += `${i},`; }
+  r.lageAv = { v: lagerV, st, karta: v };
+  return r.lage = n;
+}
 export function iHelaForradet<T>(f: () => T, vid?: { x: number; y: number }): T { const f0 = nara, v0 = vidPlats; nara = undefined; vidPlats = vid; try { return f(); } finally { nara = f0; vidPlats = v0; } }
 const vidArbetetStackar = (s: State, k: string) => { const g = lagerRutor(s); return stackarAv(s, k).filter(a => !lagradI(s, g, a.x, a.y) && iRackvidd(vidPlats!, a) && na(s, a)); };
 const vidArbetet = (s: State, k: string) => { let n = 0; for (const a of vidArbetetStackar(s, k)) n += a.n; return n; };
@@ -1358,7 +1366,8 @@ function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fra
       if (bs.n <= 1e-9) { delete it[k]; if (tk!.ag) delete tk!.ag[k]; } else { it[k] = bs.n; for (const o in bs.ag) if (bs.ag[o] <= 1e-9) delete bs.ag[o]; const r = bs.n - sumOf(bs.ag); if (r > 1e-9) bs.ag![BYN] = r; (tk!.ag ??= {})[k] = bs.ag!; } // byns del står med, så att den förblir byns
       if (!Object.keys(it).length) { tk!.items = undefined; tk!.ag = undefined; tk!.cond = undefined; }
     }
-    if (!baraBordan) tidy(s);
+    // togs allt ur händerna eller ur det påbörjade har ingen stack ändrats, och svaren som sparas med stackarnas nummer gäller än (steg 16.3.674)
+    if (!baraBordan) { if (tagna > urB) tidy(s); else fragaAndrad(s); }
     if (tk) actForbrukat(s, tk.act, k, got - urB); // vad arbetet tar, för stationens hyllor (steg 16.1.171)
     forbrukat(s, k, got - urB); // materialens förbrukning (forradsmal.ts, steg 6.2.14); det i händerna räknades när det hämtades
   }
@@ -2330,18 +2339,16 @@ function tillBygge(s: State) {
 // och som går att nå (garAttNa, och inte i sjön eller i en vägg), utom det som hör till ett arbete eller ett bygge och det en jägare är på väg att hämta (kastHamtar, som räknas hos hen)
 // Svaret sparas över slagen (steg 16.3.652) och är samma objekt så länge det gäller: det räknas om när förrådet, det som går att nå, bygget eller arbetena
 // ändras (attNyckel) och, för förrådsmålen som följer förbrukningen, varje ny minut
-const attSparat = new WeakMap<State, { nyckel: string; sum: Summa; v: Record<string, number> }>();
+const attSparat = new WeakMap<State, { nyckel: string; sum: Summa; m: Map<string, Record<string, number>> }>(); // m: ett svar för varje läge frågan ställs i (laget)
 export function attBaraIn(s: State): Record<string, number> {
   return iFraga(s, 'attBaraIn', () => {
-    const l = laget(); if (l === undefined) return attBaraInNu(s);
-    const sum = narSumma(s), nyckel = attNyckel(s) + l, c = attSparat.get(s);
-    if (c && c.sum === sum && c.nyckel === nyckel) return fragaKoll('attBaraIn', c.v, () => attBaraInNu(s), true);
-    let v = attBaraInNu(s); if (c && likaMangder(c.v, v)) v = c.v; // samma svar är samma objekt, också när det räknats om
-    attSparat.set(s, { nyckel, sum, v });
+    const l = laget(s); if (l === undefined) return attBaraInNu(s);
+    const sum = narSumma(s), nyckel = attNyckel(s); let c = attSparat.get(s); if (!c || c.sum !== sum || c.nyckel !== nyckel) attSparat.set(s, c = { nyckel, sum, m: new Map() });
+    const f = c.m.get(l); if (f) return fragaKoll('attBaraIn', f, () => attBaraInNu(s), true);
+    const v = attBaraInNu(s); c.m.set(l, v);
     return v;
   });
 }
-const likaMangder = (a: Record<string, number>, b: Record<string, number>) => { const k = Object.keys(a), l = Object.keys(b); return k.length === l.length && k.every((q, i) => q === l[i] && a[q] === b[q]); };
 const platsText = (a: { x: number; y: number }) => `${a.x},${a.y}`;
 // det svaret räknas av utöver stackarna: platserna där någon arbetar och det arbetet behöver där (tillArbete, behovsVidPlats), och det en jägare ska hämta
 function attNyckel(s: State) {
@@ -2357,13 +2364,14 @@ function attNyckel(s: State) {
 // det i lagret, bygget och målen som avgör vad byn vill ha in och har plats för
 const platsNyckel = (s: State) => `${lagerVersion(s)} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${living(s).length} ${Math.floor(s.now / MIN)}`;
 // vad förrådet har plats för och vill ha, per slag: samma svar vem som än arbetar var, så det räknas om bara när platsNyckel eller stackarna ändrats
-interface Mottar { nyckel: string; sum: Summa; ryms: (k: string) => boolean; byt: (k: string, n: number) => boolean; svar: Map<string, boolean> }
-const mottar = new WeakMap<State, Mottar>();
+interface Mottar { ryms: (k: string) => boolean; byt: (k: string, n: number) => boolean; svar: Map<string, boolean> }
+const mottar = new WeakMap<State, { nyckel: string; sum: Summa; m: Map<string, Mottar> }>(); // m: som i attSparat
 function mottarNu(s: State, sum: Summa): Mottar {
-  const l = laget(), nyckel = platsNyckel(s) + l, c = mottar.get(s); if (l !== undefined && c && c.sum === sum && c.nyckel === nyckel) return c;
+  const l = laget(s), nyckel = platsNyckel(s); let c = mottar.get(s); if (!c || c.sum !== sum || c.nyckel !== nyckel) mottar.set(s, c = { nyckel, sum, m: new Map() });
+  const f = l === undefined ? undefined : c.m.get(l); if (f) return f;
   const vill = new Map<string, boolean>(); let occ: Occ | undefined; const lager = () => occ ??= occupancy(s);
-  const m: Mottar = { nyckel, sum, svar: new Map(), byt: bytProv(s, lager), ryms: k => { let v = vill.get(k); if (v === undefined) vill.set(k, v = rymsInne(s, k, lager())); return v; } };
-  if (l !== undefined && !FRAGEKOLL.pa) mottar.set(s, m); // vakten räknar om från början
+  const m: Mottar = { svar: new Map(), byt: bytProv(s, lager), ryms: k => { let v = vill.get(k); if (v === undefined) vill.set(k, v = rymsInne(s, k, lager())); return v; } };
+  if (l !== undefined && !FRAGEKOLL.pa) c.m.set(l, m); // vakten räknar om från början
   return m;
 }
 const attBaraInNu = (s: State) => medFragor(s, () => raknaAttBaraIn(s));

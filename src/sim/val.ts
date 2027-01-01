@@ -107,7 +107,7 @@ import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, State, T, Task, W, inMap, SEC, fragMinne } from './typer';
-import { fragaAndrad, fragaKoll, iFraga, medFragor } from './fraga';
+import { fragaAndrad, fragaKoll, iFraga, laget, medFragor } from './fraga';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
@@ -1937,17 +1937,18 @@ const fyllda = new WeakMap<Task, { by: State; nyckel: string; v: boolean }>();
 export function turenFyllt(s: State, p: Person, t: Task) {
   if (!t.fyller) return false;
   const nyckel = fyllNyckel(s, p, t), c = fyllda.get(t); if (FYLLKOLL.pa) FYLLKOLL.fragor++;
-  if (c && c.by === s && c.nyckel === nyckel) return fragaKoll(`turenFyllt för ${p.name}`, c.v, () => turenFylltNu(s, p, t));
+  if (nyckel !== undefined && c && c.by === s && c.nyckel === nyckel) return fragaKoll(`turenFyllt för ${p.name}`, c.v, () => turenFylltNu(s, p, t));
   const v = turenFylltNu(s, p, t); if (FYLLKOLL.pa) FYLLKOLL.n++;
-  fyllda.set(t, { by: s, nyckel, v });
+  if (nyckel !== undefined) fyllda.set(t, { by: s, nyckel, v });
   return v;
 }
 export const FYLLKOLL = { pa: false, fragor: 0, n: 0 }; // så många gånger det frågats och svaret räknats från början när pa är på (scenariot fyllminne)
 const bordan = (t: Task) => { let n = `${t.act}`; for (const k in t.items) n += ` ${k}${t.items[k]}`; n += ` ${t.carry || 0}`; for (const h of kastHamtar(t)) n += ` ${h.k}${h.n}`; return n; };
-const attNr = new WeakMap<object, number>(); let attN = 0; // svaret om högarna är samma objekt så länge det gäller (attBaraIn): numret säger vilket
-function fyllNyckel(s: State, p: Person, t: Task) {
-  const hog = attBaraIn(s); let h = attNr.get(hog); if (!h) attNr.set(hog, h = ++attN);
-  let n = `${lagerVersion(s)} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${p.varsel ? 1 : 0} ${t.hamtar ?? ''} ${Math.floor(s.now / MIN)} ${h} ${living(s).length} ${bordan(t)}`;
+const hogText = new WeakMap<object, string>(); // högarna som text, en gång per svar (attBaraIn)
+function fyllNyckel(s: State, p: Person, t: Task) { // undefined: i det läget sparas inget (laget)
+  const l = laget(s); if (l === undefined) return undefined;
+  const hog = attBaraIn(s); let h = hogText.get(hog); if (h === undefined) { h = ''; for (const k in hog) h += `${k}${hog[k]},`; hogText.set(hog, h); }
+  let n = `${lagerVersion(s)} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${p.varsel ? 1 : 0} ${t.hamtar ?? ''} ${Math.floor(s.now / MIN)} ${h}${l} ${living(s).length} ${bordan(t)}`;
   for (const q of living(s)) if (q !== p && q.task && barIn(q.task)) n += `|${bordan(q.task)}${q.task.urForradet ? 'u' : ''}`; // bara det de andra bär in räknas (pavagHos)
   return n;
 }

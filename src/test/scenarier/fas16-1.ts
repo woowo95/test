@@ -2171,17 +2171,26 @@ SCENARIER.hogruta = {
 // steg 16.1.168: lagrens sorter. Det som saknar plats får lagerplatser med sin sort, och maten hamnar inte bland veden eller materialet
 SCENARIER.lagersort = {
   lang: true,
-  text: 'Steg 16.1.168: en by med mat, ved, material och redskap utan plats får lagerplatser med olika sorter (LAGERSORT), och efter två timmar (30 dygn i spelet) ligger ingen mat i ett vedlager eller ett materiallager',
+  text: 'Steg 16.1.168: en by med mat, ved, material och redskap utan plats får lagerplatser med olika sorter (LAGERSORT), och efter två timmar (30 dygn i spelet) ligger ingen mat i ett vedlager eller ett materiallager. Steg 16.3.674: dygn 21 räknas på högst tre gånger mediandygnet, och turens fyllnad räknas bara om när den kan ha ändrats',
   kor: () => {
     const s = SIM.createState(9, START);
     setFood(s, 700); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'grenar', 200); SIM.setAmount(s, 'sten', 120); SIM.setAmount(s, 'lera', 60); SIM.setAmount(s, 'flinta', 30); s.fire.ring = true;
-    kor(s, 720);
+    // varje dygn mäts i processortid (steg 16.3.674): många högar ute ska inte göra ett dygn dyrt, för turens fyllnad räknas bara om när den kan ha ändrats
+    const FK = SIM.FYLLKOLL, spara = { ...FK }, tid: number[] = []; let fragor = 0, raknade = 0;
+    try {
+      Object.assign(FK, { pa: true, fragor: 0, n: 0 });
+      for (let d = 0; d < 30; d++) { const c = process.cpuUsage(); kor(s, 24); const u = process.cpuUsage(c); tid.push((u.user + u.system) / 1e6); }
+      fragor = FK.fragor; raknade = FK.n;
+    } finally { Object.assign(FK, spara); }
+    const median = [...tid].sort((a, b) => a - b)[15]!, sek = (n: number) => n.toFixed(1).replace('.', ',');
     const zs = SIM.zonesOf(s), sorter = new Set(zs.map(z => z.slag).filter(Boolean));
     const fel = SIM.pilesOf(s).filter(p => p.zone >= 0 && (zs[p.zone].slag === 'bransle' || zs[p.zone].slag === 'material') && SIM.isFood(p.k)).length;
     return [
       [`lagerplatserna har olika sorter (${zs.map(z => `${z.namn}${z.slag ? '' : ' (allt)'}`).join(', ')})`, sorter.size >= 2],
       [`ingen mat ligger i ett vedlager eller materiallager (${fel} högar)`, fel === 0],
       [`varje hög i en lagerplats med sort är av den sorten (${SIM.pilesOf(s).filter(p => p.zone >= 0 && !SIM.allows(zs[p.zone], p.k)).length} fel)`, SIM.pilesOf(s).filter(p => p.zone >= 0 && !SIM.allows(zs[p.zone], p.k)).length <= 4],
+      [`dygn 21 räknas på högst tre gånger mediandygnet (${sek(tid[20]!)} mot ${sek(median)} sekunder; dygnen: ${tid.map(sek).join(' ')})`, tid[20]! <= 3 * median],
+      [`samlarna får oftast svaret om turens fyllnad ur minnet (${raknade} av ${fragor} räknades från början)`, fragor > 0 && raknade < 0.5 * fragor],
     ];
   },
 };

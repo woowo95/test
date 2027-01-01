@@ -23015,6 +23015,10 @@ SCENARIER.fyllminne = {
     const om = efter.map(([namn, f]) => { f(); return { namn, n: rutor() }; });
     rader.push([`svaret räknas om, en gång för 40 rutor, när ${om.map(o => `${o.namn} (${o.n})`).join(', ')}`, om.every(o => o.n === 1)]);
     rader.push([`varje svar är detsamma som ett nyräknat (${fel} fel), och turen är full bara med fullt förråd (${svar.map(v => v ? 'full' : 'inte').join(', ')})`, !fel && !svar[0] && svar[3] === true && !svar[4]]);
+    // någon tar lite i taget (steg 16.3.674): den första biten bryter en hel sten ur högen, och de nästa ur den påbörjade rör ingen hög
+    SIM.put(s, 'sten', 5); rutor();
+    const bitar = [0, 1, 2].map(() => { const v = SIM.lagerVersion(s); SIM.use(s, q, 'sten', 0.3); return { hog: SIM.lagerVersion(s) !== v, n: rutor() }; });
+    rader.push([`när någon tar 0,3 sten tre gånger räknas svaret om bara när en hög ändrats (${bitar.map(b => `${b.hog ? 'högen' : 'påbörjad'}: ${b.n}`).join(', ')}), och är detsamma som ett nyräknat (${fel} fel)`, !fel && bitar.map(b => b.n).join() === '1,0,0' && bitar[0]!.hog]);
     // jägarna: två som står på samma plats
     const j = SIM.createState(3, START), [a, c] = vuxna(j) as [SIM.Person, SIM.Person], hare = SIM.djurOf(j)[0]!;
     for (const x of living(j)) { x.task = undefined; x.x = 2; x.y = 2; } // byn är långt bort, så att den inte skrämmer haren
