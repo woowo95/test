@@ -23604,9 +23604,15 @@ SCENARIER.trettextfel = {
         const a = vuxna(s).find(p => p.intryck?.some(e => e.om === fram.id && e.bev?.[0]?.h === (ja ? 'fickMed' : 'fickInteMed')));
         const e = a?.intryck!.find(x => x.om === fram.id), b = vuxna(s).find(p => p !== a && p !== fram);
         if (!a || !e || !b) continue;
-        b.intryck = []; bevis.add(SIM.handelseText(e.bev![0]!));
+        bevis.add(SIM.handelseText(e.bev![0]!));
         TEXTLYSS.f = (mall, _i, text) => { if (mall === 'l_rykte') rykten.add(text); };
-        SIM.beratta(s, a, b, e, SIM.getRel(s, a, b)); TEXTLYSS.f = undefined;
+        // raden skrivs bara första gången ett rykte går, och mallens variant väljs efter timmen: samma by vid olika timmar
+        for (let h = 0; h < 12; h++) {
+          const t = SIM.cloneState(s), hos = (p: SIM.Person) => t.people.find(q => q.id === p.id)!, ta = hos(a), tb = hos(b);
+          t.now += h * SIM.HOUR; tb.intryck = [];
+          SIM.beratta(t, ta, tb, ta.intryck!.find(x => x.om === fram.id)!, SIM.getRel(t, ta, tb));
+        }
+        TEXTLYSS.f = undefined;
       }
     } finally { d.rost = rost; TEXTLYSS.f = lyss; }
     const medBy = [...rykten].filter(t => /ygkels by/i.test(t)), litet = [...bevis, ...rykten].flatMap(t => fel(bas, t, 'litetNamn'));
@@ -23635,7 +23641,8 @@ SCENARIER.trettextfel = {
     rader.push([`ett uppdrag med eget namn nämns: "${eget[0] ?? ''}"`, eget.length >= 2 && eget.every(t => t.includes('uppdraget hjälp på en plats var tom'))]);
     rader.push(['vakten slår på "uppdraget uppdraget"', fel(s, 'Platsen för uppdraget uppdraget var tom.', 'dubbelord').length === 1]);
     // 3. beskrivningen av den som överlevt många eldsvådor
-    const besk = (n: number) => { const ut: string[] = []; for (const p of vuxna(s)) { p.liv = { 'mg:brand': n, svalt: n }; const t = SIM.beskrivning(s, p); if (/eldsvåd/.test(t)) ut.push(t.split(/(?<=\.) /).find(m => /eldsvåd/.test(m))!); } return ut; };
+    const nu = s.now; // vilka delar beskrivningen har växlar från dygn till dygn
+    const besk = (n: number) => { const ut: string[] = []; for (const p of vuxna(s)) for (let dygn = 0; dygn < 10; dygn++) { s.now = nu + dygn * SIM.DAY; p.liv = { 'mg:brand': n, svalt: n }; const t = SIM.beskrivning(s, p); if (/eldsvåd/.test(t)) ut.push(t.split(/(?<=\.) /).find(m => /eldsvåd/.test(m))!); } s.now = nu; return ut; };
     for (const [n, ord] of [[22, 'tjugotvå eldsvådor'], [140, 'många eldsvådor']] as const) {
       const b = besk(n), siffror = b.flatMap(t => fel(s, t, 'siffra'));
       rader.push([`${n} eldsvådor: "${b[0] ?? ''}" (${b.length} beskrivningar); siffra är tyst (${siffror.length})`, b.length > 0 && b.every(t => t.includes(ord)) && !siffror.length]);
