@@ -255,6 +255,7 @@ export interface Task {
   hot?: 'rovare' | 'varg' | 'bjorn'; // hotet den som gömmer sig, väntar med vapen, hjälper eller springer som bud gör det mot (taskName, steg 12.1.56 och 16.3.128)
   fara?: number; // faran på platsen när den valdes (hotKrok.plats, steg 15.1.58): har den vuxit mycket väljer man om
   tandmat?: true; // samlar tändmaterial åt en släckt eld: blir platsen tom på bär fortsätter man tills tändmaterialet räcker (steg.ts, workStep)
+  bransleTill?: number; // hämtar bränsle till den släckta elden med det id:t, som hen fryser utan (raden ved i VARMA, steg 16.3.682)
   bar?: number; // vården: den skadade som bärs hem (halsa.ts, steg 2.5.2)
   gava?: true; // gravbesöket: en gåva läggs på graven (steg 12.1.61, gravGava i grav.ts)
   ho?: true; // vattnet bärs till vattenhon ref (steg 10.10.31, djurtorst.ts)

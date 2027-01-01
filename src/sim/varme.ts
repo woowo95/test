@@ -45,7 +45,7 @@ export const teVarme = { kan: (_s: State, _p: Person) => false, varm: 0 };
 
 // det valet behöver för att göra ett sätt (val.ts fyller i det): uppdraget v, skälet, och valets egna sätt att sätta det
 export interface VarmeGor {
-  v: { spot?: { x: number; y: number }; dur: number; ref?: number; brand?: unknown; kalla?: number; tandmat?: true; tool?: string };
+  v: { spot?: { x: number; y: number }; dur: number; ref?: number; brand?: unknown; kalla?: number; tandmat?: true; bransleTill?: number; tool?: string };
   why: string;
   satt: (act: Act, why: string) => boolean; // set(v, act, why)
   vidEld: (f: Fire) => { x: number; y: number }; // platsen i ringen runt elden
@@ -120,8 +120,8 @@ export const VARMA: { id: string; satt: (l: VarmeLage) => (VarmeSatt | undefined
   // dricka örtte hemma: värmen det ger på en gång, utslagen över horisonten
   { id: 'te', satt: l => teVarme.kan(l.s, l.p) ? [{ satt: 'te', g: l.har + teVarme.varm / l.H, gor: h => { h.v.spot = { x: l.p.x, y: l.p.y }; h.v.dur = 0; h.v.tool = 'te'; return h.satt('dryck', `${h.why} och dricker örtte`); } }] : [] },
   // hämta den ved en eld hen hör till behöver nu (en vuxen); veden till förrådet hämtas under Försörjning
-  { id: 'ved', satt: l => !l.vuxen ? [] : tillElden(l, VARME.ved + VARME.tanda, f => fuelStock(l.s) < hearthOf(f).maxFuel).map(({ g }) => ({ satt: 'ved', g,
-    gor: h => h.mjuk('ved') && h.arbeta('ved', `${h.why}, men utan ved blir det ingen eld`) })) },
+  { id: 'ved', satt: l => !l.vuxen ? [] : tillElden(l, VARME.ved + VARME.tanda, f => fuelStock(l.s) < hearthOf(f).maxFuel).map(({ f, g }) => ({ satt: 'ved', g,
+    gor: h => { if (!h.mjuk('ved') || !h.arbeta('ved', `${h.why}, men utan ved blir det ingen eld`)) return false; h.v.bransleTill = f.id; return true; } })) },
 ];
 
 // horisonten för den som har värmen w: kort för den som är extremt kall, lång för den som just börjat frysa

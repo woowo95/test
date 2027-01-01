@@ -463,7 +463,7 @@ export function andraVid(s: State, p: Person, act: Act): (x: number, y: number) 
 }
 // rundans tal (RUNDA i steg.ts, som sätter kroken: filen läses efter minne.ts)
 // gar: blir det något av rundan om p letar från platsen at (rundaGar i steg.ts, steg 16.3.494)?
-export const turKrok: { runda?: { plock: number; syn: number }; gar: (s: State, p: Person, v: Pick<Task, 'act' | 'sok'>, at: { x: number; y: number }) => boolean } = { gar: () => true };
+export const turKrok: { runda?: { plock: number; syn: number }; gar: (s: State, p: Person, v: Pick<Task, 'act' | 'sok' | 'bransleTill'>, at: { x: number; y: number }) => boolean } = { gar: () => true };
 // det som är detsamma för alla platser personen väger (turFor i val.ts): bördan i saker och farten
 export interface Tur { borda: number; fart: number }
 // den plats personen väljer: det hen tror ger mest och inte är för långt bort; för samlaren det turen ger per timme med gången

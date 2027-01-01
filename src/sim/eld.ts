@@ -296,7 +296,7 @@ export const tinderShort = (s: State, tk?: Task) => tandSlag().some(k => amountO
 // De och stenfötterna under väggarna (steg 16.3.404) är förrådsmålet för stenen (steg 10.11.4). Stenarna som någon bär hem räknas, så att ingen samlar fler än ringen behöver
 // och de som ligger på marken utanför lagret (burna till eldplatsen i flera vändor, eller från en lägereld som tagits isär)
 // Det som hämtats ur förrådet till ett arbete är inte på väg hem (steg 13.10.10), utom till elden (tillEld i handlingar.ts), där stenarna blir ringen
-const pavag = (s: State, k: LetaSak) => living(s).reduce((n, q) => { const t = q.task, v = t?.items?.[k]; return v && (!(t.hamta || t.hamtad || t.site) || ACTS[t.act].tillEld) ? n + v : n; }, 0);
+const pavag = (s: State, k: string) => living(s).reduce((n, q) => { const t = q.task, v = t?.items?.[k]; return v && (!(t.hamta || t.hamtad || t.site) || ACTS[t.act].tillEld) ? n + v : n; }, 0);
 // det den som är på väg till elden har i handen är eldens tills den brinner, och ingen bär hem det till något annat (steg 16.3.646)
 const iTandning = (s: State, k: LetaSak) => living(s).reduce((n, q) => n + (q.task && ACTS[q.task.act].tillEld ? q.task.items?.[k] ?? 0 : 0), 0);
 const barsNu = (s: State, k: LetaSak) => pavag(s, k) - iTandning(s, k);
@@ -319,6 +319,12 @@ export const TANDSOK: Record<LetaSak, { fattas: (s: State, f?: Fire) => boolean;
 // saknar tändningen k, och fattas det enligt samma fråga som den som letar ställer framme (letarNu)? Bär någon hem det, eller tänder med
 // det nu, är det inget att leta efter (steg 16.3.565)
 export const tandSaknar = (s: State, k: LetaSak, f?: Fire) => TANDSOK[k].fattas(s, f) && letaFattas(s, k) > 0;
+// hämtar turen t det en släckt elds tändning eller full låga saknar (steg 16.3.682)? Den som letar: det tandSaknar säger. Den som hämtar
+// bränsle till elden t.bransleTill: så länge den är släckt och bränslet, med det som bärs hem, inte fyller den. Dit ligger vägen till värmen (drag i steg.ts)
+export function eldenSaknar(s: State, t: Task) {
+  const k = t.sok ? letarNu(s, t) : undefined, f = t.bransleTill === undefined ? undefined : eldarOf(s).find(e => e.id === t.bransleTill);
+  return !!k && tandSaknar(s, k) || !!f && !f.lit && bransle(q => amountOf(s, q) + pavag(s, q)) < hearthOf(f).maxFuel;
+}
 // det den som vill få eld letar efter
 export const tandLeta = (s: State, f?: Fire) => (Object.keys(TANDSOK) as LetaSak[]).find(k => tandSaknar(s, k, f));
 const letaDel = (s: State, k: LetaSak) => { const n = letaFattas(s, k); return n <= 0 ? 0 : k === 'sten' && ringenSaknas(s) ? 1 : clamp(n / materialBuffert(s, k), 0, 1); };

@@ -71,7 +71,7 @@ import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flin
 import { genomIsenVid, pimpelSkal, halMin, halVakt, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { garTill } from './nabar';
-import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, tandSaknar, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, hemMedStenen, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
+import { ELD, VED, brinnerNara, type Tand, turMal, tinderShort, eldenSaknar, brandTand, vidEld, tandFattas, tandPaRutan, tandPlocka, addFuel, canLight, eldById, eldXY, giveBack, letaSkal, letaVid, letarNu, hemMedStenen, onskanPa, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
@@ -1718,10 +1718,11 @@ function drag(s: State, p: Person, tk: Task) {
   const hunger = under(p.hunger), mat = hunger > 0 && (harMat(s, p) || kanStjalaMat(s, p));
   ut -= RUNDA.borda * Math.min(1, load(tk, s) / Math.max(1, bordPlats(s, p))) + RUNDA.behov * ((mat ? hunger : 0) + under(p.torst) + under(p.rest));
   ut -= RUNDA.mork * (isLight(now) ? clamp(1 - (19 - h) / RUNDA.morkTim, 0, 1) : 1);
-  // kylan drar dit värmen finns: hem till elden, men för den som letar just det elden saknar för att tändas ligger vägen till värmen vid
-  // stenarna, och inte hemma (tandSaknar i eld.ts, steg 16.3.565). För alla andra, också den som letar sten till ett bygge, drar den hem
+  // kylan drar dit värmen finns: hem till elden, men för den som hämtar just det elden saknar (stenarna, flintan eller veden) ligger vägen
+  // till värmen där det finns, och inte hemma (eldenSaknar i eld.ts, steg 16.3.565 och 16.3.682). För alla andra, också den som letar sten
+  // till ett bygge eller hämtar ved till förrådet, drar den hem
   const letar = tk.sok ? letarNu(s, tk) : undefined;
-  if (!letar || !tandSaknar(s, letar)) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
+  if (!eldenSaknar(s, tk)) ut -= RUNDA.kyla * (Math.min(1, coldOf(temperature(s))) + (p.warm < KROPP.kallt ? 1 : 0));
   // letar hen vidare väntar det hemma en sträcka till; vänder hen väntar nästa sten vägen hem och hit igen (steg 16.3.646)
   if (letar) { const h = bynsMitt(s); ut -= RUNDA.vantar * hemMedStenen(s, tk, letar, 2 * Math.hypot(tk.tx - h.x, tk.ty - h.y) / RUNDA.stracka); }
   const mod = clamp(MINNE.radslaMax - stat(p, 'mod', now) / 20, MINNE.radslaMin, MINNE.radslaMax);
@@ -1772,7 +1773,7 @@ jaktKrok.hem = (s, p, tk) => {
 // blir det något av en runda från platsen at, för den som kommer dit med tomma händer? Rundans egna frågor (rundaRutaIn): saker på rutan,
 // eller en ruta att gå vidare till och inget som drar hem genast. Valet frågar det innan hen går (letaPlats i val.ts, steg 16.3.494)
 turKrok.gar = (s, p, v, at) => {
-  const tk = { act: v.act, sok: v.sok, phase: 'do', tx: at.x, ty: at.y, until: Infinity, carry: 0 } as Task, x = Math.floor(at.x), y = Math.floor(at.y);
+  const tk = { act: v.act, sok: v.sok, bransleTill: v.bransleTill, phase: 'do', tx: at.x, ty: at.y, until: Infinity, carry: 0 } as Task, x = Math.floor(at.x), y = Math.floor(at.y);
   if (sakerPa(s, tk, x, y) > 0) return true;
   const dr = drag(s, p, tk);
   return !dragHem(s, tk, dr.ut) && (strackaFran(s, p, tk, x, y, RUNDA.syn).length > 0 || !!nastaMal(s, p, tk, x, y, dr.radsla, dr.ut > 0, Math.max(0, -dr.ut), false));

@@ -9950,7 +9950,8 @@ SCENARIER.facklaeld = {
 };
 
 SCENARIER.egenvarme = {
-  text: 'Steg 16.3.207: värmen räknas från den egna elden. Den som sover vid en härd långt från den första elden räknar värmen i raderna tandmat och ved (VARMA) från härden, var den första elden än ligger. Veden jämförs med vad härden rymmer, och stenarna letas efter när det är härdens ring som saknas. Utan ved i förrådet, med den första elden släckt, hämtar hen ved, och härden brinner och hen blir varm. Det är den egna eldens glöd som avgör om något behövs till tändningen, inte en annan elds',
+  text: 'Steg 16.3.207: värmen räknas från den egna elden. Den som sover vid en härd långt från den första elden räknar värmen i raderna tandmat och ved (VARMA) från härden, var den första elden än ligger. Veden jämförs med vad härden rymmer, och stenarna letas efter när det är härdens ring som saknas. Utan ved i förrådet, med den första elden släckt, hämtar hen ved, och härden brinner och hen blir varm. Det är den egna eldens glöd som avgör om något behövs till tändningen, inte en annan elds. Steg 16.3.682: den som fryser och hämtar ved till sin egen släckta eld dras inte hem av kylan, bara av mörkret, och går ut också på natten; den som hämtar ved till något annat vänder hem i kylan som förut',
+  lang: true,
   kor: () => {
     const LANGT = 38; // rutor mellan den första elden och härden
     // istid. Härden ligger intill lägret, där förrådet är, och den första elden langt rutor bort. Båda är släckta, och p står sju rutor
@@ -10002,7 +10003,28 @@ SCENARIER.egenvarme = {
     SIM.chooseTask(s, p); const vald = p.task as SIM.Task | undefined, why = vald?.why, act = vald?.act, fran = p.warm, t0 = s.now;
     let tand = Infinity, varm = 0;
     for (let h = 0; h < 12 && !(varm > SIM.KROPP.fryser); h++) kor(s, 1, () => { alla(); if (hard.lit && tand === Infinity) tand = (s.now - t0) / HOUR; if (tand < Infinity) varm = Math.max(varm, p.warm); });
+    // steg 16.3.682: kylan drar inte hem den som hämtar ved till sin egen släckta eld, men den som hämtar den till något annat. Turen är den
+    // valet gav när härden glöder, och hen står där valet skickade hen: till = turen gäller härden som valet sa, annars förrådet, och and
+    // ändrar läget. ut = draget, gar = valets fråga om turen, min = så länge hen plockar innan hen vänder (med plocka; högst 30 minuter, och de
+    // andra behoven hålls borta), och bar = det hen då bär. Hen hör till härden hela tiden, som nedan
+    const tur = (till: boolean, and?: (m: ReturnType<typeof med>) => void, tim = 12, plocka = false) => {
+      const m = med(true); klockan(m.s, tim); m.hard.emberUntil = m.s.now + SIM.ELD.glodTim * HOUR;
+      const q = m.p; SIM.chooseTask(m.s, q);
+      const valt = q.task as SIM.Task, skog = { x: valt.tx, y: valt.ty }, satt = valt.act === 'ved' && valt.bransleTill === m.hard.id, pigg = () => Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, health: 1, torst: 1, warm: 0.3 }) && (m.hard.folk = [q.id]);
+      for (const o of living(m.s)) if (o !== q) o.task = { act: 'sova', phase: 'do', tx: o.x, ty: o.y, until: m.s.now + 9 * HOUR, carry: 0, why: '' } as SIM.Task;
+      Object.assign(q, { x: skog.x, y: skog.y }); pigg(); and?.(m);
+      const t = q.task = { ...valt, phase: 'do', until: m.s.now + HOUR, bransleTill: till ? valt.bransleTill : undefined } as SIM.Task;
+      const ut = SIM.rundDrag(m.s, q, t).ut, gar = turKrok.gar(m.s, q, t, skog), fran = m.s.now;
+      while (plocka && q.task === t && t.phase === 'do' && m.s.now - fran < 30 * SIM.MIN) { SIM.step(m.s, 10); pigg(); }
+      return { satt, ut, gar, bar: t.carry, min: (m.s.now - fran) / SIM.MIN };
+    };
+    const egen = tur(true), annat = tur(false), brinner = tur(true, m => Object.assign(m.hard, { lit: true, fuel: 5 })), full = tur(true, m => SIM.setAmount(m.s, 'ved', 60));
+    const natt = [tur(true, undefined, 23, true), tur(false, undefined, 23, true)], u = (x: { ut: number }) => x.ut.toFixed(3), dra = (x: { min: number; bar: number }) => `plockar ${x.min.toFixed(1)} min och bär ${x.bar.toFixed(0)}`;
     return [
+      [`kylan drar inte hem den frusna som hämtar ved till sin egen släckta härd (${u(egen)}), men den som hämtar den till något annat (${u(annat)})`, egen.satt && egen.ut > annat.ut + 1e-6],
+      [`brinner härden (${u(brinner)}) eller finns veden hemma (${u(full)}) drar kylan hem också den som hämtade till den`, [brinner, full].every(x => Math.abs(x.ut - annat.ut) < 1e-6)],
+      [`mörkret drar som förut i den som hämtar till härden (${u(egen)} på dagen, ${u(natt[0])} på natten), och turen går att göra också då`, Math.abs(egen.ut - natt[0].ut - SIM.RUNDA.mork) < 1e-6 && natt[0].gar],
+      [`den som på natten hämtar till härden ${dra(natt[0])}; den som hämtar till något annat (${u(natt[1])}) får nej av valet, och är hen redan där vänder hen hem i kylan (${dra(natt[1])})`, natt[0].bar > 0 && !natt[1].gar && natt[1].bar < natt[0].bar && natt[1].min < natt[0].min],
       [`den som sover vid härden räknar samma värme när den första elden ligger 14 rutor från härden (${visa(flyttad)}) som när den ligger ${LANGT} rutor bort (${visa(hemma)})`, hemma.every((x, i) => x !== undefined && Math.abs(x - flyttad[i]) < 1e-9)],
       [`längre från härden är den mindre, fast hen då är närmare den första elden (${visa(langre)})`, langre.every((x, i) => x < hemma[i] - 1e-6)],
       [`för den som sover vid den första elden är det tvärtom (${visa(forsta)}, närmare ${visa(forstaNara)})`, forstaNara.every((x, i) => x > forsta[i] + 1e-6)],
