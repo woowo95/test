@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.664, 16.3.675).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.661, 16.3.664, 16.3.675).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -22568,6 +22568,123 @@ SCENARIER.lagerensak = {
       [`en vara ställs på en tom ruta (${v(flojt)}), och mer av samma slag i högen (${v(grenar)})`, flojt.stallt && ok(flojt, ['benflojt']) && grenar.stallt && ok(grenar, ['grenar'])],
       ...slappt.map(q => [`${q.namn}: ligger grenar på rutan får det en egen plats (${v(q.full)})`, ok(q.full, [...q.saker, 'grenar'])] as [string, boolean]),
       ...slappt.map(q => [`${q.namn}: är rutan ledig ligger det kvar där (${v(q.tom)})`, ok(q.tom, q.saker) && q.kvar] as [string, boolean]),
+    ];
+  },
+};
+
+// steg 16.3.661 (Lagerplatserna, i fliken Bygga, odla och äta): hela kartan är full
+SCENARIER.fullkarta = {
+  text: 'Steg 16.3.661: ligger det något på varje ruta på hela kartan läggs det man bär på marken nära en själv, inte ovanpå det som ligger i lagret (Lagerplatserna, i fliken Bygga, odla och äta)',
+  kor: () => {
+    type S = SIM.State; type XY = { x: number; y: number };
+    // full: varje ruta har en full hög: i lagret det som förlorar mest på att ligga ute, så att inget av det byts ut mot det som
+    // bärs, och annars sten. ledig: lagerrutan där grenarna skulle hamna i ett tomt lager är fri
+    const forlust = (k: string) => SIM.forlustUte(k, SIM.rutaOf(k)), dyr = Object.keys(SIM.SAKER).filter(k => !SIM.isTool(k) && !SIM.SAKER[k]!.i).sort((a, b) => forlust(b) - forlust(a))[0]!;
+    const by = (ledig = false) => {
+      const s = SIM.createState(3, START); s.uppsatta = undefined; s.ljus = undefined; s.handlare = undefined; klockan(s, 12);
+      s.stackar = []; s.ting = []; SIM.touch(s); SIM.changed(s);
+      const r0 = SIM.dropSpot(s, 'grenar'), ruta = { x: Math.floor(r0.x), y: Math.floor(r0.y) };
+      const st = SIM.stacksOf(s), inne = SIM.zonesOf(s);
+      for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) if (!(ledig && x === ruta.x && y === ruta.y)) { const k = inne.some(z => SIM.inZone(z, x, y)) ? dyr : 'sten'; st.push({ k, n: SIM.rutaOf(k), c: 1, ag: {}, x, y }); }
+      SIM.changed(s);
+      // bäraren står på vanlig mark långt från lagret
+      const z = SIM.zonesOf(s)[0]!; let at: XY | undefined, bd = Infinity;
+      for (let y = 2; y < SIM.H - 2; y++) for (let x = 2; x < SIM.W - 2; x++) { const d = Math.abs(Math.hypot(x - z.x, y - z.y) - 20); if (d < bd && SIM.usable(s, x, y) && SIM.garAttNa(s, x, y) && !SIM.isStored(s, x, y)) { bd = d; at = { x, y }; } }
+      const p = vuxna(s)[0]!; p.x = at!.x + 0.5; p.y = at!.y + 0.5;
+      return { s, p, at: at!, ruta };
+    };
+    const borda = (p: SIM.Person, ts: SIM.Ting[], items?: Record<string, number>, mal: XY = p) => { for (const t of ts) t.lass = p.id; return p.task = { act: 'samla', phase: 'do', tx: mal.x, ty: mal.y, until: 0, carry: 0, items, ting: ts.map(t => t.id) } as unknown as SIM.Task; };
+    const dubbla = (s: S) => { const m = new Map<string, Set<string>>(); for (const a of [...SIM.stacksOf(s).filter(q => q.n > 0), ...SIM.tingOf(s).filter(t => t.x !== undefined)]) if (SIM.isStored(s, a.x!, a.y!)) { const i = `${a.x},${a.y}`; m.set(i, (m.get(i) ?? new Set()).add(a.k)); } return [...m.values()].filter(q => q.size > 1).map(q => [...q].join(' och ')); };
+    const bort = (q: { x?: number; y?: number } | undefined, at: XY) => q?.x === undefined ? Infinity : Math.hypot(q.x - at.x, q.y! - at.y);
+    // bördan läggs ner: platsen hen går till (backSpot), och det som då läggs (storeLoad)
+    const tur = (k: string, sak: boolean, ledig = false) => {
+      const { s, p, at, ruta } = by(ledig), t = borda(p, sak ? [SIM.newTing(s, k, 1, SIM.BYN)] : [], sak ? undefined : { [k]: 3 }), d = SIM.backSpot(s, t);
+      SIM.storeLoad(s, t, d.x, d.y); p.task = undefined; SIM.placeTools(s);
+      const lagt = [...SIM.stacksOf(s), ...SIM.tingOf(s)].filter(a => a.k === k);
+      return { dit: bort({ x: Math.floor(d.x), y: Math.floor(d.y) }, at), ligger: Math.max(...lagt.map(a => bort(a, at))), hel: sak ? lagt.length === 1 : lagt.reduce((m, a) => m + (a as SIM.Stack).n, 0) === 3, dubbla: dubbla(s), iLagret: lagt.every(a => a.x === ruta.x && a.y === ruta.y) };
+    };
+    const ved = tur('grenar', false), yxa = tur('yxa', true), plats = tur('grenar', false, true);
+    // en ny hög sten: varje hög av samma slag är full, och inget av slaget försvinner
+    const sten = (() => { const { s, p } = by(), n = SIM.amountOf(s, 'sten'), a = SIM.stacksOf(s).reduce((m, q) => m + q.n, 0), t = borda(p, [], { sten: 2 }); SIM.storeLoad(s, t, p.x, p.y); return { n, fler: SIM.stacksOf(s).reduce((m, q) => m + q.n, 0) - a }; })();
+    const nara = SIM.LAGER.rackvidd, m = (n: number) => n.toFixed(1).replace('.', ',');
+    return [
+      [`den som bär grenar går ${m(ved.dit)} rutor bort för att lägga dem, inte till lagret`, ved.dit <= nara],
+      [`och där ligger de (${m(ved.ligger)} rutor från där hen stod)`, ved.ligger <= nara && ved.hel],
+      [`yxan läggs också nära den som bär (${m(yxa.ligger)} rutor)`, yxa.ligger <= nara && yxa.hel],
+      [`inget läggs ovanpå något annat i lagret (${[...ved.dubbla, ...yxa.dubbla].join(', ') || 'inget'})`, !ved.dubbla.length && !yxa.dubbla.length],
+      [`är en enda ruta i lagret ledig bärs grenarna dit`, plats.iLagret && plats.hel && !plats.dubbla.length],
+      [`stenen som bärs till en by där alla stenhögar är fulla försvinner inte (${sten.fler} fler)`, sten.fler === 2],
+    ];
+  },
+};
+
+// steg 16.3.661: rutan där stationens redskap ligger är stationens, också för ett redskap ur en börda (tingRuta)
+SCENARIER.redskapsrutating = {
+  text: 'Steg 16.3.661: den som släpper ett redskap ur sin börda bredvid en station lägger det aldrig på rutan där stationens eget redskap hör hemma, vare sig det ligger där eller är ute på lån (Lagerplatserna, i fliken Bygga, odla och äta)',
+  kor: () => {
+    const prov = (trumma: boolean, runt: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 11); tandEld(s);
+      const b = medBank(s, 'scen');
+      // scenen står på öppen mark utanför lagret, och dess egen lagerruta har flyttats undan, som när den låg i vägen för ett bygge
+      const fri = (x: number, y: number) => { for (let j = -3; j <= 4; j++) for (let i = -3; i <= 4; i++) if (!SIM.usable(s, x + i, y + j) || SIM.isStored(s, x + i, y + j) || !SIM.garAttNa(s, x + i, y + j)) return false; return true; };
+      for (let i = 0, bd = Infinity; i < SIM.W * SIM.H; i++) { const x = i % SIM.W, y = Math.floor(i / SIM.W), z = SIM.zonesOf(s)[0]!, d = Math.hypot(x - z.x, y - z.y); if (d < bd && fri(x, y)) { bd = d; b.x = x; b.y = y; } }
+      SIM.touch(s); b.klar = s.now; SIM.stepByggnader(s);
+      const zs = SIM.zonesOf(s), egen = zs.find(z => z.stn === b.id); if (egen) { egen.x = zs[0]!.x + 4; egen.y = zs[0]!.y; }
+      s.ting = []; s.stackar = []; SIM.changed(s);
+      const p = vuxna(s)[0]!, kn = SIM.addTool(s, 'trumma', p); kn.agare = SIM.BYN; SIM.nyttVid(s, kn); SIM.changed(s);
+      const r = { x: kn.x!, y: kn.y! }, iLager = SIM.isStored(s, r.x, r.y); if (!trumma) { kn.x = kn.y = undefined; kn.hos = vuxna(s)[1]!.id; SIM.changed(s); }
+      // runt: marken runt scenen är upptagen, så att redskapsrutan är det enda lediga
+      if (runt) for (let y = r.y - 4; y <= r.y + 4; y++) for (let x = r.x - 4; x <= r.x + 4; x++) if ((x !== r.x || y !== r.y) && SIM.inMap(x, y)) SIM.stacksOf(s).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, ag: {}, x, y });
+      SIM.changed(s);
+      const yxa = SIM.newTing(s, 'yxa', 1, SIM.BYN); yxa.lass = p.id;
+      SIM.dropLoad(s, { act: 'samla', phase: 'do', tx: r.x + 0.5, ty: r.y + 0.5, until: 0, carry: 0, ting: [yxa.id] } as unknown as SIM.Task, r.x + 0.5, r.y + 0.5);
+      SIM.placeTools(s);
+      return { iLager, pa: yxa.x === r.x && yxa.y === r.y, ligger: yxa.x !== undefined && yxa.lass === undefined, d: yxa.x === undefined ? Infinity : Math.hypot(yxa.x - r.x, yxa.y! - r.y) };
+    };
+    const med = prov(true, false), utan = prov(false, false), fullt = prov(false, true);
+    return [
+      ['scenen står utanför lagret', !med.iLager && !utan.iLager && !fullt.iLager],
+      ['yxan läggs inte på trumman på scenen', !med.pa && med.ligger],
+      ['inte heller på trummans tomma ruta medan någon har trumman', !utan.pa && utan.ligger],
+      [`utan på en ruta intill (${med.d.toFixed(1)} och ${utan.d.toFixed(1)} rutor bort)`, med.d <= 4 * Math.SQRT2 && utan.d <= 4 * Math.SQRT2],
+      ['är marken runt scenen full får yxan en plats någon annanstans, inte på redskapsrutan', !fullt.pa && fullt.ligger],
+    ];
+  },
+};
+
+// steg 16.3.661: högen på ett varubord som flera äger
+SCENARIER.delatvarubord = {
+  text: 'Steg 16.3.661: äger flera en hög på ett varubord bär den som bär in saker bara bort de andras del, och ägarens varor står kvar framme. Äger ägaren hela högen, eller är de andras del mindre än en hel sak, rörs den inte',
+  kor: () => {
+    const { s: s0, p: p0, f: f0, vux } = foretagBy(['affar']), v = SIM.stationSite(s0, 'varubord')!, annan = vux.find(q => q.id !== p0.id && !SIM.agarFamilj(s0, { [p0.id]: 1, [q.id]: 1 }, 2))!;
+    s0.stationer!.push({ id: s0.nextStation = (s0.nextStation ?? 0) + 1, k: 'varubord', x: v.x, y: v.y, rot: v.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s0);
+    const k = 'sten', n = (a: { n: number } | undefined) => a?.n ?? 0;
+    const prov = (agare: 'person' | 'byn', del: Record<string, number>, tot: number) => {
+      const s = SIM.cloneState(s0), f = s.foretag!.find(q => q.id === f0.id)!; if (agare === 'byn') f.ag = SIM.BYN;
+      for (const q of s.people) q.task = undefined;
+      // bara högen på varubordet ligger i byn, och lagret har gott om plats
+      s.stackar = [{ k, n: tot, c: 1, x: v.x, y: v.y, ag: { ...del } }]; s.ting = []; SIM.touch(s); SIM.changed(s);
+      const h = SIM.haulJob(s), vald = !!h && Math.floor(h.x) === v.x && Math.floor(h.y) === v.y, b = SIM.living(s).find(q => q.id === vux[vux.length - 1]!.id)!;
+      let buret = 0, avAgaren = 0;
+      if (vald) {
+        const t = b.task = { act: 'bara', phase: 'do', tx: h!.x, ty: h!.y, until: s.now, carry: 0, why: '' } as SIM.Task;
+        SIM.pickUp(s, b, t, () => true, SIM.barSlag(s, v.x, v.y));
+        buret = t.items?.[k] ?? 0; avAgaren = agare === 'byn' ? buret - Object.values(t.ag?.[k] ?? {}).reduce((m, q) => m + q, 0) : t.ag?.[k]?.[p0.id] ?? 0;
+        const d = SIM.backSpot(s, t); SIM.storeLoad(s, t, d.x, d.y); b.task = undefined;
+      }
+      const pa = SIM.stacksOf(s).find(a => a.x === v.x && a.y === v.y && a.k === k);
+      return { vald, buret, avAgaren, kvar: n(pa), agarens: pa ? SIM.arAgd(pa, agare === 'byn' ? SIM.BYN : p0.id) : 0, alla: SIM.stacksOf(s).filter(a => a.k === k).reduce((m, a) => m + a.n, 0), annans: SIM.ownsAmount(s, annan, k) };
+    };
+    const delad = prov('person', { [p0.id]: 3, [annan.id]: 2 }, 5), byns = prov('person', { [p0.id]: 3 }, 5), byaffar = prov('byn', { [annan.id]: 2 }, 5), hel = prov('person', { [p0.id]: 5 }, 5), smul = prov('person', { [p0.id]: 4.5, [annan.id]: 0.5 }, 5), andras = prov('person', { [annan.id]: 5 }, 5);
+    const r = (q: typeof delad) => `${q.buret} bärs bort, ${q.kvar} står kvar`;
+    return [
+      [`ägaren har tre stenar framme och en annan två i samma hög: bara de två bärs bort (${r(delad)})`, delad.buret === 2 && delad.avAgaren === 0 && delad.kvar === 3 && delad.agarens === 3],
+      ['de två är fortfarande den andras, och ingen sten försvinner', delad.annans === 2 && delad.alla === 5],
+      [`likadant när resten är byns (${r(byns)})`, byns.buret === 2 && byns.avAgaren === 0 && byns.agarens === 3 && byns.alla === 5],
+      [`och i byns affär när en person äger två av fem (${r(byaffar)})`, byaffar.buret === 2 && byaffar.avAgaren === 0 && byaffar.agarens === 3 && byaffar.alla === 5],
+      [`äger ägaren hela högen står den kvar (${r(hel)})`, !hel.vald && hel.kvar === 5],
+      [`är de andras del mindre än en hel sten står den kvar (${r(smul)})`, !smul.vald && smul.kvar === 5],
+      [`det bara andra äger bärs bort helt (${r(andras)})`, andras.buret === 5 && andras.kvar === 0 && andras.alla === 5],
     ];
   },
 };
