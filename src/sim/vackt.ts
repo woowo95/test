@@ -627,18 +627,24 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   };
   const mat = minns.filter(([k]) => isFood(k)), saker = ovriga.map(g => ({ g, l: minns.filter(([k]) => !isFood(k) && gruppen(k) === g) }));
   const { n: matDa, varde: matVardeDa } = minnetsMat(minne), maten = radMaten(r), billigast = Math.min(...maten.sorter.map(grundvarde));
-  // fröna från fälten läggs i högarna byn minns av dem, hos den som odlar, och de högarna har resten. Hade byn inga frön kvar till en gröda har den
-  // det inte nu heller: hushållet skaffar dem som i en by som lever
-  const fron = b.stackar ?? [];
-  b.stackar = []; changed(b);
-  for (const q of minns) for (const f of fron) if (f.k === q[0]) { const n = Math.min(f.n, q[1]); hog(q, n, f.ag); f.n -= n; q[1] -= n; }
-  const vardeDa = saker.map(({ l }) => summan(l, varde)), sum = vardeDa.reduce((a, n) => a + n, 0); // utöver fröna, som odlarna fått
   // har raden ändrats sedan dess har byn radens mat och silver, annars är maten den som låg där
   const dHus = minne.husV !== undefined ? m.hus - minne.husV : 0;
   const radMatDa = minne.husV !== undefined ? tal.rikedom - minne.husV - Object.values(minne.varor ?? {}).reduce<number>((a, n) => a + n!, 0) : 0; // radens mat när byn somnade, i dess värde då
   const andrad = dHus !== 0 || radMatDa > 0 && radMatVarde(r) !== radMatDa || (['mat', 'silver'] as const).some(k => Math.floor(r.tal[k]) !== Math.floor(tal[k]))
     || ovriga.some(g => (varor[g] ?? 0) !== (minne.varor?.[g] ?? varor[g] ?? 0)); // (ett byte kan vara lika mycket värt åt båda hållen)
   const matNu = andrad ? Math.floor(r.tal.mat) : Math.min(matDa, Math.floor(r.tal.mat));
+  // fröna från fälten läggs i högarna byn minns av dem, hos den som odlar, och de högarna har resten. Hade byn inga frön kvar till en gröda har den
+  // det inte nu heller: hushållet skaffar dem som i en by som lever.
+  // Det ätbara utsädet är en del av radens portioner (steg 16.3.675): har raden färre kvar än så är resten uppätet
+  const fron = b.stackar ?? [];
+  b.stackar = []; changed(b);
+  let atbart = matNu;
+  for (const q of minns) for (const f of fron) if (f.k === q[0]) {
+    const n = Math.min(f.n, q[1], isFood(f.k) ? atbart : Infinity);
+    hog(q, n, f.ag); f.n -= n; q[1] -= n;
+    if (isFood(f.k)) atbart -= n;
+  }
+  const vardeDa = saker.map(({ l }) => summan(l, varde)), sum = vardeDa.reduce((a, n) => a + n, 0); // utöver fröna, som odlarna fått
   // de andra sakerna ändras så mycket som radens ändrats. dVaror = ändringen av radens tillgång i en varugrupp, dHus = av dess hus och
   // dRik = av båda; maten räknas för sig (steg 16.3.455). egna = så mycket mer det som byggts om (djuren, husen och fröna) är värt nu än när byn somnade
   const dVaror = (g: VarugruppId) => (varor[g] ?? 0) - (minne.varor?.[g] ?? varor[g] ?? 0);
@@ -656,11 +662,13 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   // räcker det inte att de andra sakerna försvinner har byn bytt en del av maten den har kvar mot den billigaste
   nyFoljd(b, 'vackt', 'minnet mat');
   const nya = Math.max(0, matNu - matDa), borta = Math.max(0, matDa - matNu);
-  const matKvar = matDa - borta, bytbar = matDa > 0 ? matKvar * (matVardeDa / matDa - billigast) : 0, brist = Math.max(0, -rum - sum);
+  // utsädet odlarna fått byts aldrig: det som tas bort och byts är maten utöver det, som är värd perUt i snitt (steg 16.3.675)
+  const utover = summan(mat, ett), perUt = utover > 0 ? summan(mat, varde) / utover : 0;
+  const matKvar = utover - borta, bytbar = matKvar * (perUt - billigast), brist = Math.max(0, -rum - sum);
   // maten byn har kvar ska ha ändrats lika mycket i värde som radens: har en portion av den blivit värd mer (byn har lärt sig laga den) eller
   // var byns billigare än radens har byn bytt så många av portionerna den har kvar mot bättre eller sämre (steg 16.3.455)
-  const perDa = matDa > 0 ? matVardeDa / matDa : 0, dMat = andrad && radMatDa > 0 ? radMatVarde(r) - radMatDa - radMatVarde(r, nya) + borta * perDa : 0;
-  const netto = (Math.abs(dMat) > maten.pris ? dMat : 0) - brist, battre = netto > 0 && maten.pris > perDa ? Math.min(matKvar, Math.round(netto / (maten.pris - perDa))) : 0;
+  const dMat = andrad && radMatDa > 0 ? radMatVarde(r) - radMatDa - radMatVarde(r, nya) + borta * perUt : 0;
+  const netto = (Math.abs(dMat) > maten.pris ? dMat : 0) - brist, battre = netto > 0 && maten.pris > perUt ? Math.min(matKvar, Math.round(netto / (maten.pris - perUt))) : 0;
   const bytt = netto < 0 && bytbar > 0 ? Math.min(matKvar, Math.ceil(matKvar * -netto / bytbar)) : 0;
   if (netto < 0) slitHusen(b, -netto - Math.max(0, bytbar)); // räcker inte det heller är husen slitna
   const byts = Math.max(bytt, battre);
@@ -713,8 +721,10 @@ function gorPlats(b: State) {
     if (!ute.some(a => !isStored(b, a.x, a.y))) break;
     if (!lagerStorre(b, true) && !lagerNy(b, true)) break;
     rojLagren(b);
-    b.stackar = (b.stackar ?? []).filter(a => !ute.includes(a));
-    for (const a of ute) put(b, a.k, a.n, a.ag, a.c);
+    // högar som växte ihop med den nya kanten har redan fått en ny plats i lagret (enPerRuta): bara de som ligger kvar där de låg läggs in (steg 16.3.675)
+    const flyttas = (b.stackar ?? []).filter(a => ute.includes(a));
+    b.stackar = (b.stackar ?? []).filter(a => !flyttas.includes(a));
+    for (const a of flyttas) put(b, a.k, a.n, a.ag, a.c);
   }
 }
 // testknappen Väck: den närmaste levande grannbyn till huvudbyn väcks, eller somnar om den redan är väckt

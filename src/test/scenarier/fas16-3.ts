@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.675).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -23097,6 +23097,63 @@ SCENARIER.bynservera = {
     // den som arbetar åt ett företag som byn äger får ta ur högarna där byn har en del, och bara dem (farTaUr)
     const far = SIM.iTjanst(p, { ag: BYN, f: -1, namn: '', arbeten: [] }, () => s.stackar!.map(SIM.farTaUr(s, p)));
     ut.push([`den som arbetar åt byns företag får ta där byn har en del (${far.map(v => v ? 'ja' : 'nej').join(', ')})`, !far[0] && far[1] === true]);
+    return ut;
+  },
+};
+SCENARIER.vacktportioner = {
+  lang: true,
+  text: 'Steg 16.3.675: en väckt by har exakt så många portioner mat som sin rad, också när en del av maten är ätbart utsäde och byn har bytt all annan mat mot bättre eller sämre: utsädet byts aldrig. Detsamma gäller när byn väcks första gången och lagret växer över det som ligger bredvid, och när raden har färre portioner än utsädet',
+  kor: () => {
+    const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
+    const r = vl.rader!.filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
+    const niva = (n: number) => Object.values(SIM.TEK).filter(t => t.niva <= n).map(t => t.id), pris = (n: number) => SIM.radMaten({ ...r, tek: niva(n) }).pris;
+    const FRO = 'bonor', UTSADE = 150, MAT = 3000, samre = 3, battre = [4, 5, 6].find(n => pris(n) > pris(samre) * 1.05) ?? 6;
+    const ut: Koll[] = [], hord: string[] = [], lyss0 = SIM.vacktLarm.lyss;
+    const antal = (b: SIM.State, vilka: (k: string) => boolean) => SIM.stacksOf(b).reduce((a, q) => a + (vilka(q.k) ? q.n : 0), 0);
+    const mat = (b: SIM.State) => antal(b, SIM.isFood);
+    // saker = radens hus och varor, som inte ändras; maten är värd det den är med radens tekniker
+    const rad = (tek: number, portioner: number) => { const saker = SIM.radSaker(r), hus = r.hus, varor = r.varor; r.tek = niva(tek); r.tal.mat = portioner; r.tal.rikedom = saker + SIM.radMatVarde(r); r.hus = hus; r.varor = varor; };
+    const vack = () => { hord.length = 0; const b = SIM.vackBy(s, r.nr)!; return { b, larm: hord.filter(t => t.includes('mat')) }; };
+    // fälten ger samma ätbara utsäde i varje väckning
+    const utsadet = { namn: 'prov: utsädet', bygg: (b: SIM.State) => {
+      const odlare = SIM.living(b).find(p => SIM.knows(p, 'odling'))!;
+      b.stackar = (b.stackar ?? []).filter(a => !SIM.isFood(a.k)); SIM.changed(b);
+      SIM.laggIn(b, FRO, UTSADE, odlare.id);
+    } };
+    // byn somnar med utsädet och resten av maten i ett slag, k
+    const somnaMed = (b: SIM.State, k: string) => {
+      SIM.useMap(b);
+      b.stackar = (b.stackar ?? []).filter(a => !SIM.isFood(a.k)); SIM.changed(b);
+      SIM.laggIn(b, FRO, UTSADE, SIM.living(b)[0].id); SIM.laggIn(b, k, MAT - UTSADE, SIM.living(b)[0].id); SIM.changed(b);
+      const n = mat(b);
+      SIM.useMap(s); SIM.somna(s, b);
+      return n;
+    };
+    SIM.vacktLarm.lyss = typ => { hord.push(typ); };
+    try {
+      r.tal.folk = 24; r.tek = niva(samre); delete r.minne; sattSaker(r, 6000, MAT);
+      const forst = vack();
+      SIM.BYGGARE.splice(SIM.BYGGARE.findIndex(g => g.namn === 'förråden'), 0, utsadet);
+      ut.push([`första väckningen: byn har ${mat(forst.b)} portioner och raden ${r.tal.mat}`, mat(forst.b) === MAT && !forst.larm.length]);
+      const slag = SIM.SAK_LIST.filter(k => SIM.isFood(k) && !Object.values(SIM.GRODOR).some(g => g.fro === k)).sort((a, b) => SIM.grundvarde(a) - SIM.grundvarde(b));
+      const prova = (namn: string, fran: number, till: number, portioner: number, k: string, b0: SIM.State) => {
+        rad(fran, MAT);
+        const n0 = somnaMed(b0, k), radN = Math.floor(r.tal.mat);
+        rad(till, portioner);
+        const { b, larm } = vack(), kvar = antal(b, q => q === k), fro = antal(b, q => q === FRO);
+        ut.push(
+          [`${namn}: byn somnade med ${n0} portioner (raden ${radN}), varav ${UTSADE} ätbart utsäde och resten ${k}`, n0 === MAT && radN === MAT],
+          [`${namn}: byn har ${mat(b)} portioner och raden ${portioner}, varav ${fro} ${FRO} och ${kvar} ${k}; vakten: ${larm.join(', ') || 'tyst'}`, mat(b) === portioner && !larm.length && fro >= Math.min(UTSADE, portioner)],
+        );
+        return { b, kvar };
+      };
+      const p = (a: number, c: number) => slag.find(k => SIM.grundvarde(k) >= a && SIM.grundvarde(k) < c)!;
+      const upp = prova('all mat byts mot bättre', samre, battre, MAT, p(pris(samre) * 1.02, pris(battre)), forst.b);
+      ut.push([`all mat utöver utsädet byttes (${upp.kvar} kvar av slaget)`, upp.kvar < MAT * 0.1]);
+      const ner = prova('mat byts mot sämre', battre, samre, MAT, p(pris(samre) * 0.9, pris(battre) * 1.1), upp.b);
+      ut.push([`mat byttes mot sämre (${ner.kvar} kvar av slaget)`, ner.kvar < MAT - UTSADE]);
+      prova('raden har färre portioner än utsädet', samre, samre, 100, p(pris(samre) * 0.9, pris(battre) * 1.1), ner.b);
+    } finally { SIM.vacktLarm.lyss = lyss0; const i = SIM.BYGGARE.indexOf(utsadet); if (i >= 0) SIM.BYGGARE.splice(i, 1); }
     return ut;
   },
 };
