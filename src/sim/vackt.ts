@@ -532,7 +532,23 @@ export function byggForrad(b: State, r: VarldRad) {
   const draMat = (n: number, varde: number) => dra('mat', n, () => 1, (k, kvar) => Math.min(kvar, grundvarde(k) > billigast ? (varde - kvar * billigast) / (grundvarde(k) - billigast) : kvar),
     (l, kvar) => matVikt(l, maten.vikt, varde / kvar), (k, m) => { varde -= m * grundvarde(k); });
   const silver = () => { if (r.tal.silver >= 1) laggIn(b, 'silver', Math.floor(r.tal.silver), agare()); }; // silvret är en del av rikedomen
-  if (r.minne?.saker) { iForradet(() => minnetsForrad(b, r, r.minne!, { varor, hus: kopia.hus!, ovriga, agare, dra, draMat, silver })); return; }
+  // det som lagts ut tas tillbaka och läggs ut en gång till om hus byggdes åt det (lagg svarar true), så att huset är en del av det byn är värd
+  const medHusen = (lagg: () => boolean) => {
+    const stackar = structuredClone(stacksOf(b)), ting = new Set(tingOf(b).map(t => t.id));
+    if (!lagg()) return;
+    b.stackar = []; b.ting = tingOf(b).filter(t => ting.has(t.id)); changed(b);
+    for (const a of stackar) put(b, a.k, a.n, a.ag, a.c);
+    lagg();
+  };
+  if (r.minne?.saker) {
+    const minne = r.minne;
+    iForradet(() => { minnetsRutor(b, minne); medHusen(() => {
+      const hus = housesOf(b).length;
+      minnetsForrad(b, r, minne, { varor, hus: kopia.hus!, ovriga, agare, dra, draMat, silver });
+      return housesOf(b).length > hus;
+    }); }); // (hus byggda åt sakerna tar av dem också här, steg 16.3.660)
+    return;
+  }
   iLagret(b); // fröna från fälten in i lagret innan de räknas: vid nästa väckning finns lagerplatserna redan, och förråden ska bli desamma (steg 16.3.453)
   silver();
   const redan = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n : 0), 0); // fröna som är mat (fälten, steg 11.13.20)
@@ -547,11 +563,7 @@ export function byggForrad(b: State, r: VarldRad) {
     for (const g of ovriga) dra(g, radSum > 0 ? kvar * (varor[g] ?? 0) / radSum : 0, grundvarde, (k, v) => v / grundvarde(k), () => () => 1);
     return iLagret(b);
   };
-  const stackar = structuredClone(stacksOf(b)), ting = new Set(tingOf(b).map(t => t.id));
-  if (!laggUt()) return;
-  b.stackar = []; b.ting = tingOf(b).filter(t => ting.has(t.id)); changed(b);
-  for (const a of stackar) put(b, a.k, a.n, a.ag, a.c);
-  laggUt();
+  medHusen(laggUt);
 }
 // en by som är fattigare än sina hus har slitna hus: skicket i alla väggar och golv sjunker lika mycket, tills husen är värda bort mindre (steg 16.3.455)
 function slitHusen(b: State, bort: number) {
@@ -587,13 +599,12 @@ function husPlatsLedig(b: State, h: Hus, z: Zone) {
 }
 // förrådet ur minnesbilden (steg 16.3.482): allt byn minns läggs ut, varje hög där den låg och före allt annat, och bara det raden själv
 // ändrats sedan dess (r.tal och r.varor nu mot minnesbildens, som saknar det världen gjort mot byn medan den var väckt) tas bort eller dras nytt. Byns egna värden (djuren, husen och fröna) byggs
-// om ur raden och blir inte exakt desamma. Den skillnaden är ingen förbrukning och tas aldrig ur de andra sakerna: bara den del av radens ändring som djuren och husen själva följt med i räknas dem till godo
+// om ur raden och blir inte exakt desamma. Den skillnaden är ingen förbrukning och tas aldrig ur de andra sakerna: bara den del av radens ändring som djuren och husen själva följt med i räknas dem till godo, och hus byn byggt sedan dess (nyaHus)
 function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   varor: Partial<Record<string, number>>; hus: number; ovriga: VarugruppId[]; agare: () => number | undefined; silver: () => void; draMat: (n: number, varde: number) => void;
   dra: (g: VarugruppId, budget: number, per: (k: string) => number, ryms: (k: string, kvar: number) => number, vikt: (l: string[], kvar: number) => (k: string) => number) => void;
 }) {
   const { varor, ovriga, agare } = m, tal = minne.tal ?? r.tal, gruppen = (k: string) => ovriga.find(g => g === sakGrupp(k)) ?? 'redskap';
-  minnetsRutor(b, minne);
   stationensHyllor(b); // lagerplatserna vid stationerna som byn inte minns, som den annars gör inom en timme: där låg en del av högarna
   rojLagren(b); // buskarna som marken får på nytt vid väckningen hade byn röjt under sina lagerplatser: annars får högen inte ligga där den låg
   // tingen byn redan har är en del av dem den minns
@@ -652,13 +663,15 @@ function minnetsForrad(b: State, r: VarldRad, minne: VacktMinne, m: {
   // husen är i det skick de var när byn somnade: värda det de var då och det radens hus ändrats sedan dess
   const husenSom = () => { if (minne.egnaHus !== undefined) slitHusen(b, rikedomDelar(b).hus - Math.max(0, minne.egnaHus + dHus)); };
   husenSom();
-  const d = rikedomDelar(b), fronMat = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n * q.c * grundvarde(q.k) : 0), 0);
-  const egna = d.hus + d.redskap + d.forrad - fronMat - (tal.rikedom + (minne.over ?? 0) - matVardeDa - Math.floor(tal.silver) * grundvarde('silver') - sum);
+  const d = rikedomDelar(b), nyaHus = minne.egnaHus !== undefined ? Math.max(0, d.hus - Math.max(0, minne.egnaHus + dHus)) : 0, fronMat = stacksOf(b).reduce((a, q) => a + (isFood(q.k) ? q.n * q.c * grundvarde(q.k) : 0), 0);
+  // nyaHus = det husen ändå är värda mer än så: byn har byggt hus sedan den somnade (den har lärt sig timra eller vuxit), och slitna hus har en gräns
+  // (husSlitna). De är byggda av det byn hade, så det tas ur de andra sakerna, som i en by som väcks första gången (steg 16.3.660)
+  const egna = d.hus - nyaHus + d.redskap + d.forrad - fronMat - (tal.rikedom + (minne.over ?? 0) - matVardeDa - Math.floor(tal.silver) * grundvarde('silver') - sum);
   // djuren är en andel av radens rikedom, och husen har en egen del i den: så stor del av ändringen kan de ha följt med i, aldrig mer
   const djurDel = dRik ? clamp(egna / dRik, 0, VACKTDJUR.andel) : 0, husKvar = dHus * (1 - djurDel);
   const husTog = clamp(egna - djurDel * dRik, Math.min(0, husKvar), Math.max(0, husKvar));
   // rum = så mycket mer de andra sakerna ska vara värda tillsammans än de byn minns
-  const rum = dRik * (1 - djurDel) - husTog - minnsUtover(r).krympt;
+  const rum = dRik * (1 - djurDel) - husTog - nyaHus - minnsUtover(r).krympt;
   // räcker det inte att de andra sakerna försvinner har byn bytt en del av maten den har kvar mot den billigaste
   nyFoljd(b, 'vackt', 'minnet mat');
   const nya = Math.max(0, matNu - matDa), borta = Math.max(0, matDa - matNu);

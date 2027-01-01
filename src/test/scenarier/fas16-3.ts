@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.675).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.675).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -23154,6 +23154,44 @@ SCENARIER.vacktportioner = {
       ut.push([`mat byttes mot sämre (${ner.kvar} kvar av slaget)`, ner.kvar < MAT - UTSADE]);
       prova('raden har färre portioner än utsädet', samre, samre, 100, p(pris(samre) * 0.9, pris(battre) * 1.1), ner.b);
     } finally { SIM.vacktLarm.lyss = lyss0; const i = SIM.BYGGARE.indexOf(utsadet); if (i >= 0) SIM.BYGGARE.splice(i, 1); }
+    return ut;
+  },
+};
+SCENARIER.vacktlikarik = {
+  lang: true,
+  text: 'Steg 16.3.660: en fattig grannby som väcks har samma rikedom som sin rad, också när den fått hus sedan den somnade (den har lärt sig timra eller vuxit): husen är byggda av det byn hade och kommer inte utöver det',
+  kor: () => {
+    const ut: Koll[] = [], lyss0 = SIM.vacktLarm.lyss, hord: string[] = [], NARA = 0.06;
+    SIM.vacktLarm.lyss = typ => { hord.push(typ); };
+    try {
+      for (const fro of [1, 3, 6]) {
+        const s = SIM.createState(fro, Date.UTC(2026, 0, 1)), vl = s.varld!;
+        const r = vl.rader!.filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q)).sort((a, b) => a.nr - b.nr)[0];
+        const utanHus = Object.values(SIM.TEK).filter(t => t.niva <= 3 && t.id !== 'timmervagg').map(t => t.id);
+        const vack = (namn: string, medHus: boolean) => {
+          hord.length = 0;
+          const b = SIM.vackBy(s, r.nr)!, d = SIM.rikedomDelar(b), vard = SIM.rikedom(b), rad = r.tal.rikedom;
+          ut.push([`frö ${fro}, ${namn}: värd ${vard.toFixed(0)} och raden ${rad.toFixed(0)} (husen ${d.hus.toFixed(0)}); vakten: ${hord.join(', ') || 'tyst'}`,
+            Math.abs(vard - rad) <= rad * NARA && !hord.some(t => t.includes('rikedom')) && d.hus > 0 === medHus]);
+          SIM.useMap(s); SIM.somna(s, b);
+        };
+        // en by som raden säger har så här många invånare, tekniker och saker, utan något minne av att ha varit väckt
+        const ny = (folk: number, rikedom: number) => {
+          r.tal.folk = folk; r.tek = utanHus; r.tal.silver = 0; r.tal.mat = 110;
+          delete r.minne; delete r.hus; delete r.varor; r.tal.rikedom = rikedom;
+        };
+        ny(1, 408);
+        vack('en ensam i skydd', false);
+        vack('ingenting har hänt', false);
+        r.tek = [...utanHus, 'timmervagg'];
+        vack('den har lärt sig timra', true);
+        vack('den minns sina hus', true);
+        ny(2, 600);
+        vack('två i skydd', false);
+        r.tek = [...utanHus, 'timmervagg']; r.tal.folk = 5;
+        vack('de är fem och timrar', true);
+      }
+    } finally { SIM.vacktLarm.lyss = lyss0; }
     return ut;
   },
 };
