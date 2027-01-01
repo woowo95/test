@@ -453,19 +453,30 @@ function boende(s: State): Boende {
     for (const [n, { q }] of sjuka.entries()) { if (n >= sjukbaddar.length) break; plats.set(q.id, sjukbaddar[n]); stugBadd.add(sjukbaddar[n]); }
   }
   const vaggor = stationerOf(s).filter(t => isKlar(t) && stationDef(t.k)?.vagga).map(t => ({ i: t.y * W + t.x, r: roomAt(s, t.x, t.y) })), iVagga = new Set<number>(); // vaggorna (steg 12.4.5)
+  const rumMed = (i: number) => roomAt(s, i % W, Math.floor(i / W)), liten = (q: Person) => ageOf(q, s.now) < ALDER.smabarn;
+  // ett litet barn som har sin sovplats i rummet r sover i en ledig vagga där (steg 12.4.5 och 16.3.664): det som sover hos sin mor
+  // eller far, det som har en egen plats på golvet och det som äger en bädd. Platsen det annars hade tagit är då kvar åt någon annan
+  const iVaggaI = (q: Person, r: Rum | undefined) => {
+    const v = r && liten(q) ? vaggor.find(x => x.r === r && !iVagga.has(x.i)) : undefined;
+    if (v) { iVagga.add(v.i); plats.set(q.id, v.i); }
+    return !!v;
+  };
   const fordela = (tiles: number[], folk: Person[]) => {
-    const tagna = new Set(plats.values()), ids = new Set(folk.map(q => q.id)), fria = tiles.filter(i => !agd.has(i) && !tagna.has(i)), rest: Person[] = [], utan: Person[] = []; // en bädd som en sjuk tagit (steg 13.1.14)
-    for (const i of tiles) { const o = agd.get(i); if (o !== undefined && ids.has(o) && !plats.has(o) && !tagna.has(i)) plats.set(o, i); }
+    const tagna = new Set(plats.values()), egen = new Map(folk.map(q => [q.id, q])), rest: Person[] = [], utan: Person[] = []; // tagna: en bädd som en sjuk tagit (steg 13.1.14)
+    for (const i of tiles) {
+      const o = agd.get(i), q = o === undefined ? undefined : egen.get(o);
+      if (!q || plats.has(q.id) || tagna.has(i)) continue;
+      if (iVaggaI(q, rumMed(i))) agd.delete(i); else plats.set(q.id, i);
+    }
+    const fria = tiles.filter(i => !agd.has(i) && !tagna.has(i));
     for (const q of folk) if (!plats.has(q.id)) (egenSovplats(s, q, lever) ? rest : utan).push(q);
-    rest.forEach((q, n) => { if (n < fria.length) plats.set(q.id, fria[n]); });
+    let n = 0;
+    for (const q of rest) if (n < fria.length && !iVaggaI(q, rumMed(fria[n]))) plats.set(q.id, fria[n++]);
     for (const q of utan) {
       const f = [q.mother, q.father].map(id => id === undefined ? undefined : plats.get(id)).find(i => i !== undefined);
-      if (f === undefined) continue;
-      // i en ledig vagga i rummet där föräldern sover, annars hos föräldern (steg 12.4.5)
-      const r = roomAt(s, f % W, Math.floor(f / W)), v = r && vaggor.find(x => x.r === r && !iVagga.has(x.i));
-      if (v) iVagga.add(v.i);
-      plats.set(q.id, v ? v.i : f);
+      if (f !== undefined && !iVaggaI(q, rumMed(f))) plats.set(q.id, f); // i en ledig vagga i rummet där föräldern sover, annars hos föräldern
     }
+    for (const q of rest) if (!plats.has(q.id)) [...new Set(tiles.map(rumMed))].some(r => iVaggaI(q, r)); // golvet är fullt, men en vagga är ledig
     return folk.filter(q => !plats.has(q.id));
   };
   const overblivna: Person[] = [];

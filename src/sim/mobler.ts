@@ -166,9 +166,9 @@ finareKrok.sate = sateMal;
 moblerKrok.vilPlats = vilPlats; moblerKrok.sittGlad = sittGlad; moblerKrok.sattaPlats = sattaPlats;
 
 // ---------- vaggan (steg 12.4.5) ----------
-// Spädbarnet (under ALDER.smabarn) sover i en ledig vagga i rummet där föräldern sover, i stället för hos föräldern (boende i
-// byggnader.ts), och sover bättre där (vila i raden). Ett hem med ett spädbarn vill ha en vagga: rummen där ett spädbarn sover
-// hos föräldern utan en vagga
+// Spädbarnet (under ALDER.smabarn) sover i en ledig vagga i rummet där föräldern sover, i stället för hos föräldern, eller i
+// rummet där det har sin egen plats när det inte har någon förälder i byn (boende i byggnader.ts), och sover bättre där (vila i
+// raden). Ett hem med ett spädbarn vill ha en vagga: rummen där ett spädbarn sover utan en vagga
 function vaggaRummen(s: State) {
   const ut: Rum[] = [];
   for (const q of living(s)) {

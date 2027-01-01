@@ -23197,7 +23197,7 @@ SCENARIER.vacktlikarik = {
 };
 
 SCENARIER.vackthemlos = {
-  text: 'Steg 16.3.664: när en grannby väcks får alla ett hem (boende i byggnader.ts, sovsalar i vackt.ts). En by med 31 personer väcks, en besökare pratar med ett barn på ett år och byn somnar: barnet är då en fast person, utan sin mor och far i byn. När byn väcks igen, med lika många hus och lika mycket folk, har alla en egen sovplats, också barnet, och vakten är tyst. Det minsta barn som har sin mor i byn sover hos henne, också när familjens hus är fullt och hon sover i byns hus.',
+  text: 'Steg 16.3.664: när en grannby väcks får alla ett hem (boende i byggnader.ts, sovsalar i vackt.ts). En by med 31 personer väcks, en besökare pratar med ett barn på ett år och byn somnar: barnet är då en fast person, utan sin mor och far i byn. När byn väcks igen, med lika många hus och lika mycket folk, har alla en egen sovplats, också barnet, och vakten är tyst. Det minsta barn som har sin mor i byn sover hos henne, också när familjens hus är fullt och hon sover i byns hus. Barnet utan mor och far sover i en vagga när en står i rummet, också när det äger en bädd, och då vill byn inte ha fler.',
   kor: () => {
     const ut: Koll[] = [], lyss0 = SIM.vacktLarm.lyss, hord: string[] = [];
     SIM.vacktLarm.lyss = (typ, text) => { hord.push(`${typ}: ${text}`); };
@@ -23244,6 +23244,33 @@ SCENARIER.vackthemlos = {
       ut.push([`alla har ett hem (utan: ${borta.map(p => p.name).join(', ') || 'ingen'}); vakten: ${hord.join(', ') || 'tyst'}`, !borta.length && !hord.length]);
       const plats = igen && SIM.sovPlats(b2, igen);
       ut.push([`${barn.name} har en egen plats, som ingen annan sover på`, plats !== undefined && !living(b2).some(p => p !== igen && SIM.sovPlats(b2, p) === plats)]);
+
+      // vaggan: barnet utan mor och far vill ha en, och sover i den när den står där, också när det äger en bädd
+      for (const agerBadd of [false, true]) {
+        const v = SIM.cloneState(b2), vb = living(v).find(p => p.id === igen!.id)!, rumI = (i: number) => SIM.roomAt(v, i % SIM.W, Math.floor(i / SIM.W));
+        SIM.useMap(v);
+        const nyStation = (k: string, at: { x: number; y: number; rot?: 1 }, ag?: number) => { const t: SIM.Station = { id: (v.nextStation = (v.nextStation ?? 0) + 1), k, x: at.x, y: at.y, ...(at.rot ? { rot: 1 as const } : {}), kvar: 0, inne: 1, ...(ag === undefined ? {} : { ag }) }; (v.stationer ??= []).push(t); SIM.touch(v); return t; };
+        // de andra spädbarnen får sina vaggor, så att bara barnet utan mor och far kan sakna en
+        for (const p of living(v)) if (p !== vb && ageOf(p, v.now) < ALDER.smabarn) p.born = v.now - ALDER.smabarn * SIM.DAY;
+        SIM.touch(v);
+        const over: string[] = [];
+        if (agerBadd) {
+          const at = SIM.siteInne(v, 'halmbadd', rumI(SIM.sovPlats(v, vb)!)), egen = at && nyStation('halmbadd', at, vb.id);
+          over.push(egen && SIM.sovPlats(v, vb) === egen.y * SIM.W + egen.x ? 'i sin egen bädd' : 'inte i en egen bädd');
+        }
+        const fore = SIM.sovPlats(v, vb)!, brist0 = SIM.stationBrist(v, 'vagga'), rum = rumI(fore), site = SIM.siteInne(v, 'vagga', rum);
+        const utan0 = utan(v).length, vagga = site && nyStation('vagga', site), plats1 = SIM.sovPlats(v, vb), brist1 = SIM.stationBrist(v, 'vagga');
+        ut.push([`${barn.name} ${agerBadd ? `sover ${over[0]} och` : 'har en golvplats och'} vill ha en vagga (brist ${brist0}); när den står i rummet sover barnet ${vagga && plats1 === vagga.y * SIM.W + vagga.x ? 'i den' : 'inte i den'} och bristen är ${brist1}, ${utan(v).length} utan hem`,
+          (!agerBadd || over[0] === 'i sin egen bädd') && brist0 === 1 && !!vagga && plats1 === vagga.y * SIM.W + vagga.x && brist1 === 0 && utan0 === 0 && !utan(v).length]);
+        if (agerBadd || !vagga) continue;
+        // fullt golv: fler vuxna flyttar in tills barnet, som kom sist, inte får någon plats på golvet; då sover det ändå i vaggan
+        const bort = v.stationer!.splice(v.stationer!.indexOf(vagga), 1);
+        while (living(v).every(p => p === vb || SIM.sovPlats(v, p) !== undefined)) { nyInvanare(v, 'm', 25); SIM.touch(v); }
+        vb.id = Math.max(...v.people.map(p => p.id)) + 1; SIM.touch(v);
+        const full = SIM.sovPlats(v, vb);
+        v.stationer!.push(...bort); SIM.touch(v);
+        ut.push([`när golvet är fullt (${living(v).length} personer) har barnet ${full === undefined ? 'ingen plats' : 'en plats'} utan vaggan, och sover i den när den står där`, full === undefined && SIM.sovPlats(v, vb) === vagga.y * SIM.W + vagga.x]);
+      }
       SIM.useMap(s); SIM.somna(s, b2);
     } finally { SIM.vacktLarm.lyss = lyss0; }
     return ut;
