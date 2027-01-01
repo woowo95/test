@@ -23586,7 +23586,7 @@ SCENARIER.delatval = {
 };
 
 SCENARIER.trettextfel = {
-  text: 'Steg 16.3.663: ett bynamn skrivs med stor bokstav också när ryktet berättar om omröstningen (Ygkels by), ett uppdrag som inte finns längre ger inte "uppdraget uppdraget", och antalet överlevda olyckor skrivs med bokstäver. Textvakterna litetNamn, dubbelord och siffra är tysta',
+  text: 'Steg 16.3.663: ett bynamn skrivs med stor bokstav också när ryktet berättar om omröstningen (Ygkels by), ett uppdrag som inte finns längre ger inte "uppdraget uppdraget", och antalet överlevda olyckor skrivs med bokstäver. En skrifts titel står med liten bokstav mitt i en mening och med egennamnen kvar (boken om Ygkels by). Textvakterna litetNamn, dubbelord och siffra är tysta',
   kor: () => {
     const rader: [string, boolean][] = [];
     const fel = (s: SIM.State, t: string, id: string) => kollaText(t, {}, konI(s)).filter(x => x.id === id).map(x => x.vad);
@@ -23648,6 +23648,42 @@ SCENARIER.trettextfel = {
       rader.push([`${n} eldsvådor: "${b[0] ?? ''}" (${b.length} beskrivningar); siffra är tyst (${siffror.length})`, b.length > 0 && b.every(t => t.includes(ord)) && !siffror.length]);
     }
     rader.push(['vakten slår på "22 eldsvådor"', fel(s, 'Hon har överlevt 22 eldsvådor.', 'siffra').length === 1]);
+    // 4. skrifterna som skrivs genom skrivKlar: titeln står med liten bokstav mitt i en mening, och egennamnen i den som de skrivs
+    const skrivet = (rigga: (b: SIM.State, p: SIM.Person) => void, tim = 0, skick = 15) => {
+      const b = SIM.cloneState(testBy(3)), p = vuxna(b)[0]!, texter: string[] = [], forr = TEXTLYSS.f;
+      for (const q of vuxna(b)) { q.sorg = []; q.bedrift = undefined; q.intryck = []; q.lardomar = []; }
+      b.ting = SIM.tingOf(b).filter(t => !t.skrift && !t.delar && t.k !== 'bok');
+      if (b.styre) b.styre.lagar = [];
+      while (SIM.lightLevel(b.now) < 1) b.now += SIM.HOUR;
+      b.now += tim * SIM.HOUR / 4; // mallens variant väljs efter tiden
+      p.name = 'Bo'; p.skill.berattande = skick; rigga(b, p);
+      SIM.setAmount(b, 'pergament', 0); SIM.newTing(b, 'bok', 1, p.id);
+      medVatska(b, p, 'lerkruka_liten', 'black', 2); SIM.placeTools(b);
+      p.task = { act: 'skriva', phase: 'do', tx: p.x, ty: p.y, until: b.now, carry: 0, why: '' };
+      const n = b.hist?.kronika.length ?? 0, l = b.log.length;
+      TEXTLYSS.f = (_m, _i, t) => texter.push(t);
+      try {
+        SIM.skrivKlar(b, p);
+        const k = SIM.tingOf(b).map(t => t.skrift ?? t.delar?.[0]).find(x => x?.av.id === p.id);
+        return { titel: k?.titel ?? '', kronika: (b.hist?.kronika ?? []).slice(n).map(x => x[1]), logg: b.log.slice(l).map(x => x.text), texter, bev: vuxna(b).flatMap(q => q.intryck ?? []).filter(e => e.om === p.id).flatMap(e => e.bev ?? []).map(e => SIM.handelseText(e)) };
+      } finally { TEXTLYSS.f = forr; }
+    };
+    const omBy = (b: SIM.State, p: SIM.Person) => { const v = b.varld!, h = SIM.byPlats(v, v.huvud!)!, g = h.grannar!.map(x => SIM.varldPlatsNr(v, x.nr)!).find(x => x.k === 'by')!; g.namn = 'Ygkels by'; SIM.larOrt(b, p, g.nr, SIM.O_BESOKT, 1, { t: b.now - SIM.DAY }); };
+    const alla = (x: ReturnType<typeof skrivet>) => [...x.kronika, ...x.logg, ...x.bev, ...x.texter];
+    const vakt = (x: ReturnType<typeof skrivet>[], namn: string) => { const v = SIM.cloneState(testBy(3)); vuxna(v)[0]!.name = namn; return x.flatMap(alla).flatMap(t => fel(v, t, 'litetNamn')); };
+    const bocker = Array.from({ length: 12 }, (_, i) => skrivet(omBy, i)), kron = new Set(bocker.flatMap(b => b.kronika)), tyst = vakt(bocker, 'Ygkel');
+    const medTitel = (t: string) => t.includes('boken om Ygkels by');
+    rader.push([`krönikan om bokens första del, ${kron.size} varianter: "${[...kron][0] ?? ''}"`, kron.size > 1 && bocker.every(b => b.titel === 'Boken om Ygkels by' && b.kronika.length > 0 && b.kronika.every(medTitel))]);
+    rader.push([`loggen: "${bocker[0]!.logg.join(' / ')}"`, bocker.every(b => b.logg.some(t => /första delen i en bok/.test(t)) && b.logg.some(t => /byns första blad/.test(t)) && b.logg.every(medTitel))]);
+    rader.push([`den som såg skrivaren: "${bocker[0]!.bev[0] ?? ''}"; litetNamn är tyst i allt om boken (${tyst.length})`, bocker.every(b => b.bev.length > 0 && b.bev.every(medTitel)) && !tyst.length]);
+    // kvaliteten på skriften i ryktet, loggen och krönikan: samma titel
+    const usla = Array.from({ length: 40 }, (_, i) => skrivet(omBy, i, 0.5)).filter(b => b.titel === 'Boken om Ygkels by').flatMap(b => b.bev).filter(t => /usel/.test(t)), perfekt = skrivet(omBy, 0, 100);
+    rader.push([`den usla boken i ryktet: "${usla[0] ?? ''}"`, usla.length > 0 && usla.every(medTitel)]);
+    const mast = [...perfekt.bev, ...perfekt.logg, ...perfekt.kronika].filter(t => /mästerverk/.test(t));
+    rader.push([`mästerverket i ryktet, loggen och krönikan: "${mast.join(' / ')}"`, mast.length > 2 && mast.every(medTitel)]);
+    // en titel som börjar med skrivarens eget namn behåller sin stora bokstav
+    const dad = skrivet((b, p) => { p.bedrift = { h: 'perfekt', t: b.now, sak: 'en yxa' }; p.tek = {}; }), fore = alla(dad).filter(t => /bedrift/i.test(t));
+    rader.push([`titeln "${dad.titel}": "${fore[0] ?? ''}"`, dad.titel === 'Bos bedrift' && fore.length > 0 && fore.every(t => t.includes('Bos bedrift'))]);
     return rader;
   },
 };

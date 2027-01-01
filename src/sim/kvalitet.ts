@@ -82,7 +82,7 @@ export function rullaKvalitet(s: State, p: Person, station: number, skill: Skill
   return q;
 }
 // saken t blev klar och fick sin kvalitet: görarens humör, byns statistik, loggen och krönikan för mästerverken och berättelsen.
-// namn = så som det står mitt i en mening: en sak med gemener, en skrifts titel med sina egennamn (Boken om Ygkels by, steg 16.3.663).
+// namn = så som det står mitt i en mening: en sak med gemener, en skrifts titel med sina egennamn (boken om Ygkels by, titelIMening i skrift.ts, steg 16.3.663).
 // text = det är texten i en skrift som får kvaliteten, inte ett ting: den har titeln som namn och inget sakminne (ingen ristad bild)
 export function nyKvalitet(s: State, p: Person, t: { id: number; k: string; q?: number; ber?: SakMinne; text?: true }, station: number, namn: string, skill: Skill = 'hantverk', vikt = 1) {
   const q = t.q = rullaKvalitet(s, p, station, skill, vikt), k = KVALITET[q];

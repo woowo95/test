@@ -15,7 +15,7 @@ import { lightLevel } from './tid';
 import { NORMAL, nyKvalitet } from './kvalitet';
 import { clamp, rnd } from './slump';
 import { ljusAt } from './ljus';
-import { lista, gen, goraUtan, han, slaktOrd } from './ord';
+import { lista, gen, goraUtan, han, liten, slaktOrd } from './ord';
 import { notis } from './notiser';
 import { kronikaBer } from './historik';
 import { ARBETE, varuVarde } from './varde';
@@ -497,7 +497,7 @@ export function lasVal(s: State, q: Person) {
     if (ljus >= SKRIFT.ljusMin && (!best || w > best.w)) best = { w, t, spot: at };
   }
   const k = best && basta(s, q, best.t)!.k;
-  return best && k && { w: best.w, ref: best.t.id, spot: best.spot, dur: lasTid(s, q, k), why: `Vill läsa ${k.titel.charAt(0).toLowerCase() + k.titel.slice(1)}${best.t.delar ? ' i boken' : ''}` };
+  return best && k && { w: best.w, ref: best.t.id, spot: best.spot, dur: lasTid(s, q, k), why: `Vill läsa ${titelIMening(k)}${best.t.delar ? ' i boken' : ''}` };
 }
 // den skrift på bladet eller i boken som är mest till nytta för q
 function basta(s: State, q: Person, t: Ting) {
@@ -514,6 +514,9 @@ export function lasVarde(s: State, p: Person, t: Ting) {
   const andel = by.length ? by.filter(q => nytta(q) > 0).length / by.length : 0;
   return clamp(Math.max(...nara.map(nytta), omtanke(s, p) * andel), 0, 1);
 }
+// skriftens titel mitt i en mening: liten begynnelsebokstav och egennamnen som de skrivs (boken om Ygkels by), också när titeln
+// börjar med skrivarens namn (Bos bedrift), steg 16.3.663
+export const titelIMening = (k: { titel: string; av: { namn: string } }) => k.titel.startsWith(gen(k.av.namn)) ? k.titel : liten(k.titel);
 // rubriken och texten på bladet
 function skriv(s: State, p: Person, l: SkrivLust): { titel: string; text: string } {
   const om = l.om?.namn ?? '', vad = l.bev?.[0] ? bevisText(l.bev[0], '').trim() : '';
@@ -526,7 +529,7 @@ function skriv(s: State, p: Person, l: SkrivLust): { titel: string; text: string
   if (l.slag === 'karta' && l.fran) return { titel: `${l.fran.titel.replace(/ \(avskrift\)$/, '')} (avskrift)`, text: `${p.name} skrev av ${gen(l.fran.av.namn)} karta: ${l.platser!.map(x => platsText(s, x.nr)).join(', ')}.` };
   if (l.slag === 'byn') return { titel: `Boken om ${platsText(s, l.platser![0]!.nr)}`, text: byText(s, p, l.platser![0]!) };
   if (l.slag === 'karta') return { titel: `Kartan över ${kartNamn(s, l.platser!)}`, text: `${p.name} ritade ${l.platser!.map(x => platsText(s, x.nr)).join(', ')}.` };
-  if (l.slag === 'helig') return { titel: `De heliga kvädena (${om.toLowerCase()})`, text: troOf(s, l.tro!)?.kvade?.text ?? '' };
+  if (l.slag === 'helig') return { titel: `De heliga kvädena (${liten(om)})`, text: troOf(s, l.tro!)?.kvade?.text ?? '' };
   return { titel: `Berättelsen om ${om}`, text: `${om} ${vad}.` };
 }
 // kön vid skrivpulpeten (KO, steg 16.3.159 och 16.3.521): alla blad och delar i böckerna som byns folk vill skriva, det starkaste
@@ -562,10 +565,10 @@ export function skrivKlar(s: State, p: Person) {
   const l = skrivLust(s, p);
   if (!l || !harAtt(s) || skrivLjus(s, p.x, p.y) < SKRIFT.ljusMin) return;
   taVatska(s, 'black', 1);
-  const tx = skriv(s, p, l), kv = { id: l.bok?.id ?? 0, k: l.bok ? 'bok' : 'blad', q: undefined as number | undefined, text: true as const };
+  const tx = skriv(s, p, l), titel = titelIMening({ titel: tx.titel, av: { namn: p.name } }), kv = { id: l.bok?.id ?? 0, k: l.bok ? 'bok' : 'blad', q: undefined as number | undefined, text: true as const };
   const penna = nTools(s, 'penna') > 0; // med en fjäderpenna, vid pulpeten eller vid elden (steg 12.4.14)
   if (penna) { wearTool(s, p, 'penna', 1 / SKRIFT.pennaBlad); count(s, 'skrivetMedPenna'); }
-  nyKvalitet(s, p, kv, kvVid(s, p, 'skriva') + (penna ? SKRIFT.pennaKv : 0), tx.titel, SKRIFTER[l.slag].skill); // vid skrivpulpeten med stationens tillägg (steg 10.6.11) // kvaliteten ligger på skriften och rör inte bladets eller bokens hållbarhet (steg 10.6.7)
+  nyKvalitet(s, p, kv, kvVid(s, p, 'skriva') + (penna ? SKRIFT.pennaKv : 0), titel, SKRIFTER[l.slag].skill); // vid skrivpulpeten med stationens tillägg (steg 10.6.11) // kvaliteten ligger på skriften och rör inte bladets eller bokens hållbarhet (steg 10.6.7)
   const q = kv.q ?? NORMAL, fc = SKRIFT.felChans[q] ?? 0;
   const fel = fc > 0 && rnd(s, 'kunskap', p) < fc ? (rnd(s, 'kunskap', p) < 0.5 ? SKRIFT.felOver : SKRIFT.felUnder) : undefined; // slås en gång och står kvar i texten
   if (fel && l.lar) l.lar = { ...l.lar, v: clamp(l.lar.v * fel, 0, lardomMax(l.lar.k)) };
@@ -575,16 +578,16 @@ export function skrivKlar(s: State, p: Person) {
   if (l.bok) {
     (l.bok.delar ??= []).push(k); count(s, 'bokdel');
     if (l.bok.delar.length === 1) count(s, 'bocker'); // böckerna sedan byns början (steg 12.1.138, grafen i Byns tal)
-    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${tx.titel}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronikaBer(s, 'k_bokBorjad', l.bok.id, { namn: p.name, titel: tx.titel.toLowerCase(), forsta: s.stat!.bocker === 1, penna }); } // steg 10.6.8
+    if (l.bok.delar.length === 1) { const rad = `${p.name} skrev den första delen i en bok: ${titel}.`, at = tingXY(s, l.bok); log(s, rad, 'skill', [p.id]); notis(s, 'skrift', rad, [p.id], at ? { x: Math.floor(at.x), y: Math.floor(at.y) } : undefined); kronikaBer(s, 'k_bokBorjad', l.bok.id, { namn: p.name, titel, forsta: s.stat!.bocker === 1, penna }); } // steg 10.6.8
   }
   else {
     takeMaterial(s, p, 'pergament', 1, true, {}); const t = newTing(s, 'blad', 1, p.id); t.skrift = k; t.av = p.id; t.gjord = s.now;
     if (l.fran) { const o = tingOf(s).find(x => x.skrift && x.skrift.kid === undefined && x.id === l.fran!.kid); if (o) o.skrift!.kid = o.id; count(s, 'kartKopia'); } // originalet får sitt nummer när det skrivs av första gången
   }
   count(s, 'skrivet_' + l.slag);
-  tanke(p, 'skrev', s.now, { titel: tx.titel.charAt(0).toLowerCase() + tx.titel.slice(1) });
-  handelse(s, p, 'skrev', undefined, tx.titel.charAt(0).toLowerCase() + tx.titel.slice(1)); // (steg 12.1.134)
-  if (forstaGang(s, 'skrivet')) log(s, `${p.name} skrev byns första blad: ${tx.titel.toLowerCase()}.`, 'skill', [p.id]);
+  tanke(p, 'skrev', s.now, { titel });
+  handelse(s, p, 'skrev', undefined, titel); // (steg 12.1.134)
+  if (forstaGang(s, 'skrivet')) log(s, `${p.name} skrev byns första blad: ${titel}.`, 'skill', [p.id]);
 }
 // när bladet är läst: lärdomen med skrivaren som källa, intrycket i andra hand och glädjen av kvädet och berättelsen
 export function lasKlar(s: State, q: Person, t: Task) {
