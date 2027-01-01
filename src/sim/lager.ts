@@ -264,10 +264,11 @@ export const tidy = (s: State) => { s.stackar = stacksOf(s).filter(harNagot); ch
 // ---------- summorna ----------
 // Summorna räknas om när en stack ändrats. Allt som ändrar en stack anropar changed (bygg.ts när ett hus flyttar en stack),
 // som glömmer summorna
-export const changed = (s: State) => { summor.delete(s); lagerV++; fragaAndrad(s); };
+export const changed = (s: State) => { summor.delete(s); lagerV++; byLagerV.set(s, lagerVersion(s) + 1); fragaAndrad(s); };
 let lagerV = 0; // ökar varje gång en stack ändrats (slagen inom räckhåll, slagFinns)
 // talet som ökar varje gång en stack ändrats, för den som sparar något ur stackarna (rövarens platser, steg 15.1.176)
-export const lagerVersion = () => lagerV;
+const byLagerV = new WeakMap<State, number>(); // per by: en grannby som vaknat eller den tänkta byn (teknikvarde.ts) ändrar inte svaren här
+export const lagerVersion = (s: State) => byLagerV.get(s) ?? 0;
 // testläget (steg 4.5.7.8): lagerplatsen tas bort. Det som låg där blir liggande som högar på marken, och byn bär det till
 // de andra lagerplatserna. Den sista lagerplatsen tas inte bort (lagerHinder). false = den togs inte bort
 export const lagerHinder = (s: State) => zonesOf(s).length <= 1 ? 'Byn har bara den här lagerplatsen' : undefined;
@@ -2350,7 +2351,7 @@ function attNyckel(s: State) {
   return n;
 }
 // det i lagret, bygget och målen som avgör vad byn vill ha in och har plats för
-const platsNyckel = (s: State) => `${lagerV} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${living(s).length} ${Math.floor(s.now / MIN)}`;
+const platsNyckel = (s: State) => `${lagerVersion(s)} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${living(s).length} ${Math.floor(s.now / MIN)}`;
 // vad förrådet har plats för och vill ha, per slag: samma svar vem som än arbetar var, så det räknas om bara när platsNyckel eller stackarna ändrats
 interface Mottar { nyckel: string; sum: Summa; ryms: (k: string) => boolean; byt: (k: string, n: number) => boolean; svar: Map<string, boolean> }
 const mottar = new WeakMap<State, Mottar>();

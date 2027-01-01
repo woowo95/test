@@ -417,7 +417,8 @@ function boende(s: State): Boende {
   const hs = housesOf(s), egna = new Map<number, { tiles: number[]; folk: Person[]; hus: number }>(), gemensamt: number[] = [];
   const egnaTiles = new Map<number, number[]>();
   // de äldsta husen fylls först, så att det är ett nytt hus som står tomt när det blir för många sovplatser
-  const ordning = (r: Rum) => { const i = hs.findIndex(h => h.id === r.hus); return i < 0 ? hs.length : i; };
+  const nummer = new Map<number, number>(); hs.forEach((h, i) => { if (!nummer.has(h.id)) nummer.set(h.id, i); });
+  const ordning = (r: Rum) => nummer.get(r.hus as number) ?? hs.length;
   const baddar: number[] = [];
   for (const r of [...gridOf(s).rooms].sort((a, c) => ordning(a) - ordning(c))) {
     const h = husById(s, r.hus);

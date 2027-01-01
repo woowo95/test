@@ -112,9 +112,9 @@ function dragRuta(vikt: (i: number) => number, salt: number, andra: readonly { x
     const v = vikt(i);
     if (!(v > 0)) continue;
     const x = (i % W) + 0.5, y = Math.floor(i / W) + 0.5;
-    if (andra.some(a => Math.abs(a.x - x) < avst && Math.abs(a.y - y) < avst && Math.hypot(a.x - x, a.y - y) < avst)) continue;
     const sc = Math.log(hash(salt, i, 7) || 1e-9) / v;
-    if (sc > bs) { bs = sc; bi = i; }
+    if (!(sc > bs) || andra.some(a => Math.abs(a.x - x) < avst && Math.abs(a.y - y) < avst && Math.hypot(a.x - x, a.y - y) < avst)) continue; // avståndet räknas bara för rutan som annars vore bäst
+    bs = sc; bi = i;
   }
   return bi;
 }

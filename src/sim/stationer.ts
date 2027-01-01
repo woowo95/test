@@ -7,7 +7,7 @@ import { bynsMitt, omrade, utanforByn } from './omrade';
 import { RECEPT, type ReceptRad } from './recept';
 import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap, fragMinne } from './typer';
-import { LAGET, iFraga, medFragor } from './fraga';
+import { LAGET, fragaKoll, iFraga, medFragor } from './fraga';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows, tekStorlek } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, minnasFor, upptagen } from './folk';
@@ -1447,15 +1447,37 @@ function nadda(s: State, extra = -1, utan = -1) {
   if (!r) c.m.set(k, r = naddaNu(s, extra, utan));
   return r;
 }
-function naddaNu(s: State, extra: number, utan: number) {
+let alltIgen = false; // vakten (FRAGEKOLL) räknar från elden i stället för ur det som redan är räknat
+function naddaNu(s: State, extra: number, utan: number): { sedd: Uint8Array; n: number } {
   gridOf(s); // väggarna som de är nu
-  const g = groundOf(s), hinder = stationRutor(s).hinder, f = eldPlats(s), sedd = new Uint8Array(W * H), ko: number[] = [];
+  const g = groundOf(s), hinder = stationRutor(s).hinder, f = eldPlats(s);
+  if (extra >= 0 && utan < 0 && !alltIgen) { const r = naddaUtom(nadda(s), extra, f); if (r) return fragaKoll('det som nås med ett hinder till', r, () => { alltIgen = true; try { return naddaNu(s, extra, utan); } finally { alltIgen = false; } }, true); }
+  const sedd = new Uint8Array(W * H), ko = new Int32Array(W * H);
+  let n = 0;
   const fri = (i: number) => g.tiles[i] !== T.Vatten && !g.solid?.[i] && (!hinder[i] || i === utan) && i !== extra;
-  const lagg = (x: number, y: number) => { const i = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && !sedd[i] && fri(i)) { sedd[i] = 1; ko.push(i); } };
-  lagg(f.x, f.y);
-  for (const [dx, dy] of GRANNAR4) lagg(f.x + dx, f.y + dy);
-  for (let k = 0; k < ko.length; k++) { const x = ko[k] % W, y = (ko[k] - x) / W; for (const [dx, dy] of GRANNAR4) lagg(x + dx, y + dy); }
-  return { sedd, n: ko.length };
+  const lagg = (i: number) => { if (fri(i)) { sedd[i] = 1; ko[n++] = i; } };
+  if (inMap(f.x, f.y)) lagg(f.y * W + f.x);
+  for (const [dx, dy] of GRANNAR4) if (inMap(f.x + dx, f.y + dy) && !sedd[(f.y + dy) * W + f.x + dx]) lagg((f.y + dy) * W + f.x + dx);
+  for (let k = 0; k < n; k++) {
+    const i = ko[k]!, x = i % W;
+    if (x < W - 1 && !sedd[i + 1]) lagg(i + 1); if (x > 0 && !sedd[i - 1]) lagg(i - 1); if (i < W * H - W && !sedd[i + W]) lagg(i + W); if (i >= W && !sedd[i - W]) lagg(i - W);
+  }
+  return { sedd, n };
+}
+// ett hinder på en enda ruta (steg 16.3.678): en ruta som inte nåddes ändrar inget, och hänger de nådda rutorna bredvid den
+// ihop runt den (åtta grannar) faller bara rutan själv bort. Annars, och intill elden där det som nås räknas ifrån, ges inget
+// svar och allt räknas om
+const RUNT8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const; // varannan är en ruta rakt bredvid
+function naddaUtom(alla: { sedd: Uint8Array; n: number }, extra: number, f: { x: number; y: number }) {
+  if (!alla.sedd[extra]) return alla;
+  const x = extra % W, y = (extra - x) / W;
+  if (Math.abs(x - f.x) + Math.abs(y - f.y) <= 1) return undefined;
+  const nas = (k: number) => { const [dx, dy] = RUNT8[k & 7]!; return inMap(x + dx, y + dy) && alla.sedd[(y + dy) * W + x + dx] === 1; };
+  let bredvid = 0, band = 0; // de nådda rutorna rakt bredvid, och hur många av dem som hänger ihop med nästa runt hörnet
+  for (let k = 0; k < 8; k += 2) if (nas(k)) { bredvid++; if (nas(k + 1) && nas(k + 2)) band++; }
+  if (bredvid - band > 1) return undefined;
+  const sedd = alla.sedd.slice(); sedd[extra] = 0;
+  return { sedd, n: alla.n - 1 };
 }
 // stänger ett hus med yttermåtten w×h på platsen (x, y) in något som nåddes från elden? En vägg vid stranden kan lämna en
 // remsa mellan sig och vattnet som ingen kommer ut från: den som fiskade där när väggen blev klar gick rakt över sjön (v135).

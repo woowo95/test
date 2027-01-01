@@ -2018,7 +2018,10 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
     const narmast = (rutor: number[], r: number) => {
       let b: { x: number; y: number } | undefined, bk = Infinity;
       for (let i = 0; i < W * H; i++) {
-        const x = i % W, y = Math.floor(i / W), k = Math.hypot(x - x0, y - y0) * RUNDA.ut + (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
+        const x = i % W, y = Math.floor(i / W);
+        if (Math.abs(y - y0) * RUNDA.ut >= bk) { i += W - 1 - x; continue; } // hela raden ligger längre bort än den bästa
+        if (Math.abs(x - x0) * RUNDA.ut >= bk) continue;
+        const k = Math.hypot(x - x0, y - y0) * RUNDA.ut + (hemat > 0 ? hemat * Math.max(0, Math.hypot(x + 0.5 - bm.x, y + 0.5 - bm.y) - bort0) : 0);
         if (k >= bk || vt[i] === T.Vatten || tiles[i] === T.Vatten && !grid.brygga[i] || grid.solid[i] === 1 || !(varde(x, y) >= 1)) continue;
         const kostar = k + radsla(x, y);
         if (kostar < bk && !rutor.some(j => Math.hypot(j % W - x, Math.floor(j / W) - y) <= r)) { bk = kostar; b = { x, y }; }

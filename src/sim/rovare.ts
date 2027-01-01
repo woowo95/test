@@ -869,7 +869,7 @@ export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? [
 // värdet av det som ligger på varje lagerplats och går att nå, räknat en gång per slag och när stackarna eller lagerplatserna ändrats (steg 15.1.176)
 const platsMinne = fragMinne<{ t: number; v: number; z: Zone[]; varden: number[] }>();
 function platsVarden(s: State, zs: Zone[]) {
-  const m = platsMinne.get(s), v = lagerVersion();
+  const m = platsMinne.get(s), v = lagerVersion(s);
   if (m && m.t === s.now && m.v === v && m.z === zs) return m.varden;
   const varden = zs.map(z => { let n = 0; for (const a of s.stackar ?? []) if (a.n >= 1 && a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h && garAttNa(s, a.x, a.y)) n += grundvarde(a.k) * a.n; return n; });
   platsMinne.set(s, { t: s.now, v, z: zs, varden });

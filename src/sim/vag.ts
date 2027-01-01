@@ -155,13 +155,13 @@ export function nasbara(g: Ground, x0: number, y0: number, is?: number, stop: Ui
   const N = W * H, ut = new Uint8Array(N), st = new Int32Array(N);
   let n = 0; const s0 = clampI(y0, H) * W + clampI(x0, W);
   ut[s0] = 1; st[n++] = s0;
-  const ta = (i: number) => { if (ut[i]) return; if (stop[i]) ut[i] = 2; else { ut[i] = 1; st[n++] = i; } };
+  const ta = (i: number) => { if (stop[i]) ut[i] = 2; else { ut[i] = 1; st[n++] = i; } }; // frågas bara för rutor som inte är märkta (nästan alla är det)
   while (n) {
     const i = st[--n]!, x = i % W, v = x > 0, h = x < W - 1, u = i >= W, d = i < N - W;
     const sv = v && stop[i - 1] === 0, sh = h && stop[i + 1] === 0, su = u && stop[i - W] === 0, sd = d && stop[i + W] === 0;
-    if (v) ta(i - 1); if (h) ta(i + 1); if (u) ta(i - W); if (d) ta(i + W);
+    if (v && !ut[i - 1]) ta(i - 1); if (h && !ut[i + 1]) ta(i + 1); if (u && !ut[i - W]) ta(i - W); if (d && !ut[i + W]) ta(i + W);
     // snett bara när båda rutorna bredvid är fria, som i vägsökningen
-    if (sv && su) ta(i - W - 1); if (sh && su) ta(i - W + 1); if (sv && sd) ta(i + W - 1); if (sh && sd) ta(i + W + 1);
+    if (sv && su && !ut[i - W - 1]) ta(i - W - 1); if (sh && su && !ut[i - W + 1]) ta(i - W + 1); if (sv && sd && !ut[i + W - 1]) ta(i + W - 1); if (sh && sd && !ut[i + W + 1]) ta(i + W + 1);
   }
   return ut;
 }

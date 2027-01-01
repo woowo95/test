@@ -23,6 +23,16 @@ export function vnoise(seed: number, x: number, y: number) {
   const a = hash(seed, x0, y0), b = hash(seed, x0 + 1, y0), c = hash(seed, x0, y0 + 1), d = hash(seed, x0 + 1, y0 + 1);
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
+// samma brus när man går ruta för ruta: hörnens tal räknas bara när man kommit till en ny cell i mönstret (steg 16.3.678)
+export function brusLangs(seed: number) {
+  let cx = NaN, cy = NaN, a = 0, b = 0, c = 0, d = 0;
+  return (x: number, y: number) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    if (x0 !== cx || y0 !== cy) { cx = x0; cy = y0; a = hash(seed, x0, y0); b = hash(seed, x0 + 1, y0); c = hash(seed, x0, y0 + 1); d = hash(seed, x0 + 1, y0 + 1); }
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+}
 export function fbm(seed: number, x: number, y: number) {
   return vnoise(seed, x / 12, y / 12) * 0.55 + vnoise(seed + 7, x / 6, y / 6) * 0.3 + vnoise(seed + 13, x / 3, y / 3) * 0.15;
 }

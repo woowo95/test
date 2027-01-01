@@ -171,7 +171,7 @@ export function gridOf(s: State): Grid {
   for (let y = 0; y < H; y++) { lagg(y * W); lagg(y * W + W - 1); }
   while (n) {
     const i = q[--n], x = i % W;
-    if (x > 0) lagg(i - 1); if (x < W - 1) lagg(i + 1); if (i >= W) lagg(i - W); if (i < W * H - W) lagg(i + W);
+    if (x > 0 && !out[i - 1]) lagg(i - 1); if (x < W - 1 && !out[i + 1]) lagg(i + 1); if (i >= W && !out[i - W]) lagg(i - W); if (i < W * H - W && !out[i + W]) lagg(i + W);
   }
   // det inneslutna delas upp i rum; golvrutorna i ett rum är under tak
   const tak = new Int32Array(W * H).fill(-1), seen = new Uint8Array(W * H), rooms: Rum[] = [];

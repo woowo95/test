@@ -7,7 +7,7 @@ import { Avst, bynsAvstand, bynsMitt, utanforByn } from './omrade';
 import { upplev } from './uppvaxt';
 import { PLATS, rektAvstand } from './plats';
 import { count, forstaGang, franMitt, gjort, stat, log } from './folk';
-import { getMap, hash, perKarta, vnoise } from './karta';
+import { brusLangs, getMap, hash, perKarta } from './karta';
 import { Markslag, groundOf, markslag, startGround, tileOf } from './mark';
 import { clamp, clampI, hash3, pickNarmaste, rnd } from './slump';
 import { kn, learnK, useK } from './kunskap';
@@ -377,11 +377,12 @@ function monsterOf(s: State, k: FyndId) {
 function monsterDag(fro: number, k: FyndId, dag: number) {
   const mo = FYND[k].monster!, m = new Float32Array(W * H), seed = fro + mo.salt * 101;
   const t = mo.period ? dag / mo.period : 0, t0 = Math.floor(t), ft = t - t0, st = ft * ft * (3 - 2 * ft);
+  const brusA = brusLangs(seed + t0 * 7919), brusB = brusLangs(seed + (t0 + 1) * 7919);
   let sum = 0;
   for (let i = 0; i < W * H; i++) {
     // två mönster tonas över i varandra medan de glider lite åt var sitt håll
     const gx = i % W - OX, gy = Math.floor(i / W) - OY, x = gx / mo.skala, y = gy / mo.skala; // läget på den gamla kartan (typer.ts)
-    const a = vnoise(seed + t0 * 7919, x + ft * 0.6, y), b = vnoise(seed + (t0 + 1) * 7919, x - (1 - ft) * 0.6, y);
+    const a = brusA(x + ft * 0.6, y), b = brusB(x - (1 - ft) * 0.6, y);
     let v = Math.max(0, (a + (b - a) * st - mo.troskel) / (1 - mo.troskel));
     if (mo.gles !== undefined && hash(seed + 3, gx, gy) > mo.gles) v *= 0.15;
     m[i] = Math.min(1, v * 1.6);

@@ -23470,3 +23470,56 @@ SCENARIER.vackthemlos = {
     return ut;
   },
 };
+
+SCENARIER.delatval = {
+  lang: true,
+  text: 'Steg 16.3.678: det som räknas flera gånger med samma svar i valet av arbete räknas en gång och delas, och valen blir desamma: det valda projektet är det mest värda av dem som går att göra, det som ändras i en by räknar inte om något i en annan, och kartorna över det som går att nå, fyndens mönster och avståndet till byn är desamma som när allt räknas från början',
+  kor: () => {
+    const rader: [string, boolean][] = [], F = SIM.FRAGEKOLL, K = SIM.FYLLKOLL, spara = [{ ...F }, { ...K }];
+    const hamta = (namn: string) => lasBy(fileURLToPath(new URL(`../../../test/facit-byar/${namn}.json.gz`, import.meta.url)));
+    const ga = (by: SIM.State, min: number) => { for (const slut = by.now + min * SIM.MIN; by.now < slut;) SIM.step(by, Math.min(5, SIM.nastaSteg(by))); };
+    try {
+      // bruset ruta för ruta och avståndet till höljet, mot den raka räkningen
+      let brus = 0, brusFel = 0;
+      for (const fro of [3, 1511, 90001]) { const langs = SIM.brusLangs(fro); for (let y = -30; y < 60; y++) for (let x = -30; x < 90; x++) { brus++; if (langs(x / 7 + 0.3, y / 5) !== SIM.vnoise(fro, x / 7 + 0.3, y / 5)) brusFel++; } }
+      const rakt = (x: number, y: number, h: { x: number; y: number }[]) => {
+        if (h.length >= 3 && h.every((a, i) => { const b = h[(i + 1) % h.length]!; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0; })) return 0;
+        return Math.min(...h.map((a, i) => { const b = h[(i + 1) % h.length]!, dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l)) : 0; return Math.hypot(x - a.x - t * dx, y - a.y - t * dy); }));
+      };
+      const by = hamta('1-15'), holje = SIM.omrade(by).holje; let avst = 0, avstFel = 0;
+      for (const h of [holje, holje.slice(0, 2), holje.slice(0, 1)]) for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) { avst++; if (SIM.tillHolje(x, y, h) !== rakt(x, y, h)) avstFel++; }
+      rader.push([`fyndens mönster (${brus} punkter, ${brusFel} fel) och avståndet till byns område med ${holje.length} hörn (${avst} rutor, ${avstFel} fel) är desamma som utan genvägen`, !brusFel && !avstFel && holje.length > 3]);
+
+      // möblerna: går det att ställa något på rutan? Det som nås då räknas ur det som nåddes innan
+      Object.assign(F, { pa: true, var: 1, n: 0 }); F.fel.length = 0;
+      let star = 0, inte = 0;
+      for (const namn of ['1-15', '4634-25']) { const s = hamta(namn), o = SIM.omrade(s); for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) if (o.inne[y * SIM.W + x]) { if (SIM.mobelRuta(s, x, y)) star++; else inte++; } }
+      rader.push([`i två byar går en möbel att ställa på ${star} rutor och inte på ${inte}; ${F.n} svar räknades om från elden och ${F.fel.length} var fel`, star > 50 && inte > 50 && F.n > 100 && !F.fel.length]);
+      F.pa = false;
+
+      // det som ändras i en annan by räknar inte om något här
+      const a = hamta('1-15'), b = hamta('1-5'), va = SIM.lagerVersion(a), vb = SIM.lagerVersion(b);
+      SIM.changed(b);
+      rader.push(['en hög som ändras i en annan by räknar inte om något i den här byn, men i den egna', SIM.lagerVersion(a) === va && SIM.lagerVersion(b) === vb + 1]);
+
+      // två byar som levt länge: varje sparat svar är det nyräknade, och det valda projektet är det mest värda som går att göra
+      for (const [namn, fran] of [['1-15', 60], ['1511-25', 60]] as [string, number][]) {
+        const s = hamta(namn); ga(s, fran); F.pa = K.pa = true; F.n = 0; F.fel.length = 0; ga(s, 5); F.pa = K.pa = false;
+        const fel = F.fel.slice(), n = F.n; let folk = 0, provade = 0; const battre: string[] = [], slag = new Set<string>();
+        for (let i = 0; i < 4; i++, ga(s, 15)) for (const p of vuxna(s)) {
+          const q = SIM.cloneState(s), pq = q.people.find(x => x.id === p.id)!, fara = SIM.dangers(q), val = SIM.bastaProjekt(q, pq, fara);
+          if (!val) continue;
+          folk++; slag.add(val.k);
+          const fam = SIM.familjOf(q, pq.id), om = SIM.omtanke(q, pq);
+          for (const k of SIM.PROJEKT_LIST) {
+            const v = SIM.personVarde(q, k, fam, om, pq); if (!(v > 0) || !SIM.PROJEKT[k]!.kan(q, pq, fara)) continue;
+            const u = SIM.PROJEKT[k]!.uppgift(q, pq); if (!u) continue;
+            provade++; if (v * SIM.eldLockar(q, u.act) * SIM.varnaVikt(q, pq, u.act) > val.varde) battre.push(`${p.name}: ${k} före ${val.k}`);
+          }
+        }
+        rader.push([`by ${namn}: ${n} sparade svar räknades om och ${fel.length} var gamla${fel.length ? ` (${fel.slice(0, 3).join('; ')})` : ''}; ${folk} val av projekt (${[...slag].join(', ')}) vägdes mot ${provade} andra som gick att göra, och ${battre.length} var mer värda${battre.length ? ` (${battre.slice(0, 3).join('; ')})` : ''}`, n > 1000 && !fel.length && folk > 10 && provade > folk && !battre.length]);
+      }
+    } finally { Object.assign(F, spara[0]); Object.assign(K, spara[1]); F.fel.length = 0; }
+    return rader;
+  },
+};

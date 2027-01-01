@@ -101,7 +101,7 @@ function sokData(s: State): Sok {
     kost[i] = stigKost(t, intillHus[i] ? 0 : cover[i]!);
     // vägarna dras utan hänsyn till lagerplatserna (steg 9.2.15): lagret är ett mål, men stråken till de andra målen går
     // genom det, och en lagerplats som ett stråk går igenom flyttas (lagerIStraket)
-    const lag = zs.some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
+    const lag = iRekt(zs, x, y);
     if (lag) mal[i] = LAGER;
     if (stationAt(s, x, y) || faltAt(s, x, y) || tillEld(x, y) === 0) continue;
     if (lag) { gang[i] = 1; continue; }
@@ -120,9 +120,9 @@ let sokNr = 0, franW = 0, franH = 0, franF = new Int32Array(0), sett = new Uint3
 let koH: Heap | undefined; // skapas vid första sökningen (vag.ts laddas efter den här filen)
 // den billigaste vägen (steg 16.3.312) från dörren till det närmaste av varje mål, med rektangeln hinder (ett nytt hus) i vägen
 type Rekt = { x: number; y: number; w: number; h: number };
-const iRekt = (rs: Rekt[], i: number) => { const x = i % W, y = (i / W) | 0; return rs.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); };
+const iRekt = (rs: readonly Rekt[], x: number, y: number) => { for (const r of rs) if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return true; return false; };
+const SOKGRANNAR = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const; // ordningen avgör vilken av två lika billiga vägar det blir
 function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
-  const ute = (i: number) => !!hinder && iRekt(hinder, i);
   if (franW !== W || franH !== H) { franF = new Int32Array(W * H); sett = new Uint32Array(W * H); klar = new Uint32Array(W * H); dist = new Float64Array(W * H); franW = W; franH = H; sokNr = 0; }
   if (++sokNr === 0xffffffff) { sett.fill(0); klar.fill(0); sokNr = 1; }
   const nr = sokNr, fran = franF, hittad = new Map<Mal, number>();
@@ -135,11 +135,11 @@ function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
     const mi = d.mal[i];
     if (mi >= 0 && !hittad.has(MAL[mi])) hittad.set(MAL[mi], i);
     const x = i % W, y = (i / W) | 0, di = dist[i];
-    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
-      const nx = x + dx, ny = y + dy;
+    for (let k = 0; k < SOKGRANNAR.length; k++) {
+      const nx = x + SOKGRANNAR[k]![0], ny = y + SOKGRANNAR[k]![1];
       if (nx < d.x0 || ny < d.y0 || nx > d.x1 || ny > d.y1) continue;
       const j = ny * W + nx;
-      if (klar[j] === nr || !d.gang[j] && d.mal[j] < 0 || ute(j)) continue;
+      if (klar[j] === nr || !d.gang[j] && d.mal[j] < 0 || !!hinder && iRekt(hinder, nx, ny)) continue;
       const nd = di + d.kost[j];
       if (sett[j] === nr && dist[j] <= nd) continue;
       fran[j] = i; sett[j] = nr; dist[j] = nd; ko.push(j, nd);
@@ -194,7 +194,7 @@ export function strakHindrar(s: State, x: number, y: number, w: number, h: numbe
 }
 // kan stråken som rektangeln står på dras om runt den (med högst STRAK.omvag rutors omväg, aldrig rutan framför en dörr)?
 export function omvag(s: State, x: number, y: number, w: number, h: number, reks?: Rekt[]) {
-  const rs = reks ?? [{ x, y, w, h }], st = straken(s), inne = (i: number) => iRekt(rs, i);
+  const rs = reks ?? [{ x, y, w, h }], st = straken(s), inne = (i: number) => iRekt(rs, i % W, (i / W) | 0);
   const traffade = st.vagar.filter(v => v.rutor.some(inne));
   if (traffade.some(v => inne(v.dorr))) return false;
   const d = st.sok ?? sokData(s), nya = new Map<number, Map<Mal, number[]>>(); // sökdatat sparat med stråken, samma nyckel (steg 12.1.104)

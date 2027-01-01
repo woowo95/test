@@ -857,19 +857,24 @@ export const bristNu = (s: State, k: string) => {
 const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : PROJEKT[k].ger ? [PROJEKT[k].ger.k] : []);
 // Försäljningen är ett eget tal, samma för ägaren och den anställda (steg 16.3.440): det som fattas av ägarens varor gånger det varan
 // är värd att sälja (inte byns nytta av den, som är noll när byn har nog). I arbetet åt ett företag (tjanst.ts) räknas bara den
-export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) { const d = vardeDelar(s, k, fam, om, p); return d.nytta + d.salj; }
-// värdet i sina två delar: nyttan för byn och familjen, och försäljningen
-function vardeDelar(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
-  const d = PROJEKT[k], kostnad = Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)), ks = projektGer(k), brist = p && s.foretag?.length ? foretagBrist(s, agareFor(p), ks) : 0;
-  const salj = brist > 0 ? Math.max(0, ...ks.map(grundvarde)) * (d.antal ?? 1) * brist / kostnad : 0;
-  if (p && tjanstNu(p)) return { nytta: 0, salj };
+export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) { const d = medForlust(s, k, fam, vardeDelar(s, k, fam, om, p), p); return d.nytta + d.salj; }
+// värdet i sina två delar: nyttan för byn och familjen, och försäljningen. Delarna är värdet innan det byns andra projekt förlorar
+// räknats av (medForlust): det är aldrig mindre än värdet, så den som söker det mest värda räknar förlusten bara där den avgör
+interface Delar { nytta: number; salj: number; byn?: number; eget?: number }
+// det egna väger mindre när materialet tas från byns andra projekt (steg 16.3.452); byns del och försäljningens ändras inte
+const medForlust = (s: State, k: string, fam: readonly Person[], d: Delar, p?: Person): Delar => p && d.eget! > 0 ? { nytta: d.byn! + Math.max(0, d.eget! - materialForlust(s, k, fam, p)), salj: d.salj } : d;
+const INGET: Delar = { nytta: 0, salj: 0 };
+function vardeDelar(s: State, k: string, fam: readonly Person[], om: number, p?: Person): Delar {
+  const d = PROJEKT[k], ks = projektGer(k), brist = p && s.foretag?.length ? foretagBrist(s, agareFor(p), ks) : 0;
+  const tj = !!p && tjanstNu(p);
   // det egna väger efter vad det sparar den som saknar det (steg 6.1.16 och 16.3.314): familjens brist mot det familjen äger
-  const eg = d.egen ? Math.min(1, d.egen(s, fam, p)) : 0;
+  const eg = !tj && d.egen ? Math.min(1, d.egen(s, fam, p)) : 0;
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
-  const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
-  // det egna väger mindre när materialet tas från byns andra projekt (steg 16.3.452); byns del och försäljningens ändras inte
-  const eget = eg ? viktNu(s, d, fam.map(q => q.id)) * eg / kostnad : 0, kvar = eget > 0 && p ? Math.max(0, eget - materialForlust(s, k, fam, p)) : eget;
-  return { nytta: (b * om ? viktNu(s, d) * b * om / kostnad : 0) + kvar, salj };
+  const saknas = om && !tj ? bristNu(s, k) : 0, b = saknas > 0 ? Math.max(0, saknas - paVagDel(s, d, p)) : 0;
+  if (!(brist > 0) && !eg && !(b * om)) return INGET; // det ingen saknar kostar ingen något att räkna på
+  const kostnad = Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p)), salj = brist > 0 ? Math.max(0, ...ks.map(grundvarde)) * (d.antal ?? 1) * brist / kostnad : 0;
+  const eget = eg ? viktNu(s, d, fam.map(q => q.id)) * eg / kostnad : 0, byn = b * om ? viktNu(s, d) * b * om / kostnad : 0;
+  return { nytta: byn + eget, salj, byn, eget };
 }
 // värdet av projektets sista led l (steg 16.3.496): samma vikt och samma omtanke som för en ny, delat med tiden som är kvar
 // (i sina två delar som vardeDelar: i arbetet åt ett företag räknas bara försäljningen, steg 16.3.440)
@@ -970,14 +975,16 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
 // salj: det görs mest för försäljningen, så skälet är varorna som tar slut (projektGor i val.ts, steg 16.3.440)
 export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, plats?: (act: Act, spot?: { x: number; y: number }) => { x: number; y: number } | undefined) {
   let best: { k: string; varde: number; u?: Uppgift; sak?: string; salj?: true } | undefined;
-  const fam = familjOf(s, p.id), om = omtanke(s, p); // p, partnern och de ogifta barnen
+  const fam = familjOf(s, p.id), om = omtanke(s, p), eldTak = Math.max(1, STATIONSELD.brinner); // p, partnern och de ogifta barnen
   for (const k of PROJEKT_LIST) {
     // kylan dämpar inget (steg B.74): den som fryser värmer sig först genom prioriteringen i valet, och det som skyddar mot
     // kylan väger mer ju kallare det är (kylFaktor)
     const l = PROJEKT[k].sista?.(s, p, fam); // det påbörjade som väntar på sitt sista led vägs som projektet självt (steg 16.3.496)
     if (l) { const d = sistaVarde(s, k, l, fam, egen ? 0 : om, p), vl = (d.nytta + d.salj) * eldLockar(s, l.u.act) * varnaVikt(s, p, l.u.act); if (vl > 0 && !(best && vl <= best.varde)) best = { k, varde: vl, u: l.u, ...(d.salj > d.nytta ? { salj: true as const } : {}) }; }
-    const d = PROJEKT[k], { nytta, salj } = vardeDelar(s, k, fam, egen ? 0 : om, p), v = nytta + salj, mest = salj > nytta ? { salj: true as const } : undefined;
-    if (v <= 0 || best && v * Math.max(1, STATIONSELD.brinner) <= best.varde) continue; // (en stationseld som brinner kan höja värdet efteråt, eldLockar)
+    const d = PROJEKT[k], fore = vardeDelar(s, k, fam, egen ? 0 : om, p), racker = (w: number) => w > 0 && !(best && w * eldTak <= best.varde); // (en stationseld som brinner kan höja värdet efteråt, eldLockar)
+    if (!racker(fore.nytta + fore.salj)) continue; // förlusten kan bara sänka värdet: den räknas bara för det som annars vore mest värt (steg 16.3.678)
+    const { nytta, salj } = medForlust(s, k, fam, fore, p), v = nytta + salj, mest = salj > nytta ? { salj: true as const } : undefined;
+    if (!racker(v)) continue;
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medFragor)
     const u = medFragor(s, () => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {

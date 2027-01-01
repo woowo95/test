@@ -1945,7 +1945,7 @@ const bordan = (t: Task) => { let n = `${t.act}`; for (const k in t.items) n += 
 const attNr = new WeakMap<object, number>(); let attN = 0; // svaret om högarna är samma objekt så länge det gäller (attBaraIn): numret säger vilket
 function fyllNyckel(s: State, p: Person, t: Task) {
   const hog = attBaraIn(s); let h = attNr.get(hog); if (!h) attNr.set(hog, h = ++attN);
-  let n = `${lagerVersion()} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${p.varsel ? 1 : 0} ${t.hamtar ?? ''} ${Math.floor(s.now / MIN)} ${h} ${living(s).length} ${bordan(t)}`;
+  let n = `${lagerVersion(s)} ${s.byggV ?? 0} ${s.delning?.andel ?? 1} ${p.varsel ? 1 : 0} ${t.hamtar ?? ''} ${Math.floor(s.now / MIN)} ${h} ${living(s).length} ${bordan(t)}`;
   for (const q of living(s)) if (q !== p && q.task && barIn(q.task)) n += `|${bordan(q.task)}${q.task.urForradet ? 'u' : ''}`; // bara det de andra bär in räknas (pavagHos)
   return n;
 }

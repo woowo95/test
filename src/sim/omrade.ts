@@ -86,10 +86,12 @@ function holjeAv(r: Rekt[]) {
   return ner.slice(0, -1).concat(upp.slice(0, -1));
 }
 // avståndet från punkten till sträckan a–b
-function tillStracka(x: number, y: number, a: P, b: P) {
+// det kortaste av d och avståndet från punkten till sträckan ab: roten dras bara när sträckan kan vara närmare än d (steg 16.3.678)
+function tillStracka(x: number, y: number, a: P, b: P, d: number) {
   const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
   const t = l ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l)) : 0;
-  return Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
+  const ex = x - a.x - t * dx, ey = y - a.y - t * dy;
+  return ex * ex + ey * ey > d * d * (1 + 1e-9) ? d : Math.min(d, Math.hypot(ex, ey));
 }
 // avståndet från punkten till det fyllda höljet (0 innanför)
 export function tillHolje(x: number, y: number, h: P[]) {
@@ -99,7 +101,7 @@ export function tillHolje(x: number, y: number, h: P[]) {
     if (inne) return 0;
   }
   let d = Infinity;
-  for (let i = 0; i < h.length; i++) d = Math.min(d, tillStracka(x, y, h[i], h[(i + 1) % h.length]));
+  for (let i = 0; i < h.length; i++) d = tillStracka(x, y, h[i], h[(i + 1) % h.length], d);
   return d;
 }
 function rakna(key: number, r: Rekt[]): Omrade {
