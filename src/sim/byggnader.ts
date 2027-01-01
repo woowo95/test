@@ -111,7 +111,7 @@ export interface Byggnad {
   rumstyp?: string; // rummet med den här funktionen är den här raden i RUMSTYPER (rum.ts), och dess storlek gäller (steg 16.3.81). Man sover här: en sovplats
   // byggaren i den väckta byn (namnet på raden i BYGGARE i vackt.ts) som huset prövas efter, med sitt eget behov (akut), steg 16.3.360.
   // Saknas: huset har en egen byggare (hemmen, verkstaden och förrådshuset) eller byggs inte av sig själv
-  vack?: 'husen' | 'fälten' | 'tron';
+  vack?: 'husen' | 'hemmen' | 'fälten' | 'tron';
 }
 // företagens hus (foretag.ts sätter kroken, eftersom den läses efter den här filen)
 export const foretagKrok: { akut: (s: State, hus?: Hus) => Akut; namn: (s: State, a: Akut) => string } = { akut: () => ({ v: 0, plats: 0 }), namn: () => 'Företaget' };
@@ -236,7 +236,7 @@ export const BYGGNADER = {
   // gäller alltid ett hus som står (Akut.hus), så det bygger ut huset och ger aldrig ett eget
   inredning: {
     namn: 'Plats för möblerna', ikon: 'kista', behov: 'En möbel eller station får inte plats i ett fullt sovrum', fara: false, vikt: 1, sover: true,
-    vack: 'husen',
+    vack: 'hemmen',
     akut: s => { const u = mobelUtanPlats(s); return u ? { v: HUS.mobelAkut * u.lust, plats: Math.ceil(u.saknas / HUS.sovPer), hus: u.hus, ag: husById(s, u.hus)?.ag } : { v: 0, plats: 0 }; },
   },
   // ett rum i ett hus, aldrig ett eget hus: bygget ger rummet funktionen när huset är klart (Hus.rumNy, steg 16.3.5)

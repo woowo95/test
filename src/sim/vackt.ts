@@ -84,7 +84,7 @@ export const BYGGARE: Byggare[] = [
   { namn: 'relationerna', bygg: (b, _s, r) => byggRelationer(b, r) }, // vänner, ovänner och par som i en by i samma ålder (steg 11.13.18), före husen så att hemmen byggs för paren
   { namn: 'minnet', bygg: (b, _s, r) => byggMinne(b, r.minne, byggFardigt, stallMinnets) }, // husen, stationerna, gravarna och de heliga platserna från förra besöket (steg 11.13.12)
   { namn: 'husen', bygg: (b, _s, r) => byggHus(b, r) }, // de gemensamma husen, stationerna och möblerna (steg 11.13.6)
-  { namn: 'hemmen', bygg: (b, _s, r) => { byggHem(b); stallUt(b, r); fyllPlatser(b); sovsalar(b); } }, // ett hem per hushåll runt det som redan står (steg 11.13.5), stationerna som hör hemma i dem och sovplatserna de tog (steg 16.3.453)
+  { namn: 'hemmen', bygg: (b, _s, r) => { byggHem(b); inredHem(b, r); fyllPlatser(b); sovsalar(b); } }, // ett hem per hushåll runt det som redan står (steg 11.13.5), stationerna som hör hemma i dem och sovplatserna de tog (steg 16.3.453)
   { namn: 'fälten', bygg: (b, _s, r) => { byggFalt(b, r); byggGemensamma(b, 'fälten'); } }, // fälten och djuren efter teknikerna, före förråden så att de räknas i rikedomen (steg 11.13.20)
   { namn: 'förråden', bygg: (b, _s, r) => byggForrad(b, r) }, // radens mat och rikedom i hela saker, hos ägare (steg 11.13.7)
   { namn: 'skogen', bygg: (b, _s, r) => byggSkog(b, r) }, // den röjda skogen, stubbarna och stigarna efter byns ålder och folk (steg 11.13.21)
@@ -370,6 +370,14 @@ function sovsalar(b: State) {
     byggFardigt(b, h);
   }
 }
+// stationerna som hör hemma i hemmen ställs ut, och husen som prövas efter hemmen (ett sovrum där en möbel inte får plats) byggs ut, tills
+// inget behövs: först nu har varje hem sin familj, så att sovplatserna räknas rätt, och nästa väckning hittar inget kvar att bygga (steg 16.3.685)
+function inredHem(b: State, r: VarldRad) {
+  for (let n = 0; n < 20; n++) {
+    stallUt(b, r);
+    if (!byggGemensamma(b, 'hemmen')) break;
+  }
+}
 
 // de gemensamma husen och stationerna: varje station och möbel som någon i byn kan bygga står där en gång, den billigaste först,
 // tills materialet i dem är VACKT.stationer av radens rikedom (stallUt). Sedan byggs de gemensamma hus som byn vill ha efter det som står
@@ -427,16 +435,18 @@ function stallMinnets(b: State, l: MinnesStation[]) {
   for (const { m, k, p } of utan) { const at = stationSite(b, k, p); if (at) stallStation(b, p, k, at, { q: m.q }); }
 }
 // de gemensamma husen som prövas efter byggaren (fältet vack på raden i BYGGNADER, steg 16.3.360): vart och ett byggs när dess eget
-// behov (akut) finns och någon kan bygga väggen, som när byn bygger själv
+// behov (akut) finns och någon kan bygga väggen, som när byn bygger själv. Svaret säger om något byggdes
 function byggGemensamma(b: State, efter: Byggnad['vack']) {
-  if (!kanTimra(b)) return;
+  if (!kanTimra(b)) return false;
+  let byggt = false;
   for (const fn of FN) {
     const d: Byggnad = BYGGNADER[fn];
     if (d.vack !== efter || !d.akut) continue;
     iMinnetsHus(b, fn, d);
     const a = d.akut(b), h = a.v > 0 ? planeraHus(b, fn, a) ?? runtNyPlats(b, d, () => planeraHus(b, fn, a)) : undefined;
-    if (h) byggFardigt(b, h);
+    if (h) { byggFardigt(b, h); byggt = true; }
   }
+  return byggt;
 }
 // stationen ute som huset byggs runt (omkring på raden), och rutorna huset vill ha runt den
 function stationRunt(b: State, d: Byggnad) {
