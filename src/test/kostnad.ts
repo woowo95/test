@@ -6,7 +6,7 @@ import './utc';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { nastaSteg, step } from '../sim';
-import { KOSTNAD, kostNoll } from '../sim/kostnad';
+import { KOSTNAD, VALRAD, kostNoll } from '../sim/kostnad';
 import { lasBy } from './delby';
 
 const DIR = fileURLToPath(new URL('../../test/facit-byar/', import.meta.url));
@@ -20,7 +20,7 @@ const allt = performance.now() - t0;
 KOSTNAD.pa = false;
 const per = (ms: number) => ms / minuter / byar.length;
 // systemen och aktiviteterna (raden aktiviteterna är summan av aktiviteterna och visas inte för sig)
-const rader = [...KOSTNAD.ms].filter(([k]) => k !== 'aktiviteterna').sort((a, b) => b[1] - a[1]);
+const rader = [...KOSTNAD.ms].filter(([k]) => k !== 'aktiviteterna' && k !== VALRAD).sort((a, b) => b[1] - a[1]);
 const summa = rader.reduce((a, [, v]) => a + v, 0);
 console.log(`${byar.length} byar i ${minuter} minuter i spelet, ${slag} slag (${(slag / byar.length / minuter).toFixed(1)} per minut och by). Datorns tid: ${(allt / 1000).toFixed(1)} s, ${per(allt).toFixed(1)} ms per minut i spelet och by.`);
 console.log('rad\tms per min och by\tandel\tanrop\tsumma av resten');
@@ -29,3 +29,6 @@ for (const [k, v] of rader) {
   console.log(`${k}\t${per(v).toFixed(2)}\t${(100 * v / summa).toFixed(1)} %\t${KOSTNAD.n.get(k) ?? 0}\t${(100 * kvar / summa).toFixed(0)} %`);
   kvar -= v;
 }
+// valet av aktivitet ligger i raderna ovan (stegen och aktiviteterna) och visas därför för sig, per val
+const val = KOSTNAD.ms.get(VALRAD) ?? 0, antal = KOSTNAD.n.get(VALRAD) ?? 0;
+console.log(`Valet av aktivitet, som ingår i raderna ovan: ${antal} val, ${(val / Math.max(1, antal)).toFixed(1)} ms per val, ${(100 * val / allt).toFixed(0)} % av datorns tid.`);

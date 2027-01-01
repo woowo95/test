@@ -7,7 +7,7 @@ import './utc';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DAY, living, nastaSteg, step, storStridNu } from '../sim';
-import { KOSTNAD, kostNoll } from '../sim/kostnad';
+import { KOSTNAD, VALRAD, kostNoll } from '../sim/kostnad';
 import { lasBy } from './delby';
 
 const DIR = fileURLToPath(new URL('../../test/facit-byar/', import.meta.url));
@@ -29,7 +29,7 @@ while (s.now < mal) {
 KOSTNAD.pa = false;
 const ms = performance.now() - t0, vecka = ms * VECKA / dygn;
 console.log(`Datorns tid: ${(ms / 1000).toFixed(0)} s för ${dygn} dygn; en vecka borta tar ${(vecka / 60000).toFixed(1)} min (gränsen ${GRANS_MIN} min).${strid ? ` (${strid} slag med en stor strid)` : ''}`);
-const rader = [...KOSTNAD.ms].sort((a, b) => b[1] - a[1]), sum = rader.reduce((a, r) => a + r[1], 0);
+const rader = [...KOSTNAD.ms].filter(([k]) => k !== VALRAD).sort((a, b) => b[1] - a[1]), sum = rader.reduce((a, r) => a + r[1], 0);
 console.log('De dyraste delarna:');
 for (const [namn, t] of rader.slice(0, 12)) console.log(`  ${namn}\t${(t / 1000).toFixed(1)} s\t${(t / sum * 100).toFixed(1)} %`);
 if (vecka > GRANS_MIN * 60000) { console.log(`IKAPP: en vecka tar ${(vecka / 60000).toFixed(1)} min, mer än gränsen ${GRANS_MIN} min (datorns tid).`); process.exitCode = 1; }

@@ -1033,13 +1033,17 @@ function flyttGrans(s: State, occ: () => Occ) {
     }
     return v;
   };
+  const granser = new Map<string, { har: number; grans: number; nara: boolean }>(); // en gång per lagerplats och slag
   return (a: Lagd): number => {
     const z = zs[zoneAt(s, a.x, a.y)];
     if (!z || !allows(z, a.k)) return -Infinity;
-    const har = zonVarde(s, z, a.k), grans = har + LAGER.flyttMarg;
-    // bara när en lagerplats är bättre men inte tydligt bättre kan den andra högens vinst avgöra
-    if (z.ag !== undefined || !zs.some(q => { if (q.ag !== undefined || !allows(q, a.k)) return false; const v = zonVarde(s, q, a.k); return v > har && v <= grans; })) return grans;
-    return Math.max(har, grans - sparad(z, a));
+    const id = `${zs.indexOf(z)}|${a.k}`; let g = granser.get(id);
+    // bara när en lagerplats är bättre men inte tydligt bättre kan den andra högens vinst avgöra (nara)
+    if (!g) {
+      const har = zonVarde(s, z, a.k), grans = har + LAGER.flyttMarg;
+      granser.set(id, g = { har, grans, nara: z.ag === undefined && zs.some(q => { if (q.ag !== undefined || !allows(q, a.k)) return false; const v = zonVarde(s, q, a.k); return v > har && v <= grans; }) });
+    }
+    return g.nara ? Math.max(g.har, g.grans - sparad(z, a)) : g.grans;
   };
 }
 // dit högen a ska bäras, när den är lyft (steg 16.3.494): samma svar när den väljs (haulJob), när den lyfts (pickUp) och när den läggs

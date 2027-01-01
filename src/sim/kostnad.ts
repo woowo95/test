@@ -10,3 +10,5 @@ export function kost(namn: string, t0: number) {
   return t;
 }
 export function kostNoll() { KOSTNAD.ms.clear(); KOSTNAD.n.clear(); }
+// raden för valet av aktivitet (chooseTask i val.ts): den ligger inom raderna för stegen och aktiviteterna och räknas inte in i summan
+export const VALRAD = 'valet av aktivitet';

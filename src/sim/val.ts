@@ -1,3 +1,4 @@
+import { kost, kostStart, VALRAD } from './kostnad';
 import { agareFor, arbetarAt, egenDel, iEget, iTjanst, type Tjanst, tjanstKrok, tjanstNu } from './tjanst';
 import { HIRD, hirdMatKrok } from './hird';
 import { orkarTrana, TRANA, tranaFull, tranaLust, tranaPass, tranaStationer, tranaVal } from './trana';
@@ -1371,12 +1372,13 @@ function gorsInte({ s, p, v, light }: Ctx, r: Arbete, tj?: Tjanst) {
 }
 // den som väljer om medan hen bär en möbel (nöden, svimningen) ställer ner den först, som när hen avbryts (steg 16.1.159)
 export function chooseTask(s: State, p: Person) { // valet ser hela förrådet (steg 11.1.74)
-  const fore = p.task;
+  const fore = p.task, k = kostStart();
   if (p.task?.station) avbryt(s, p);
   iTjanst(p, undefined, () => iHelaForradet(() => {
     if (!s.arbBehov) arbetsTimme(s); // ett val före timmens första räkning (bara i proven: spelets klocka har räknat den före valen, steg 16.3.492)
     valjTask(s, p);
   }));
+  kost(VALRAD, k);
   valVakt.lyss?.(s, p, fore);
 }
 // vakten i testerna för den som väljer samma sak om och om igen (src/test/valvakt.ts). fore = uppgiften hen hade innan
