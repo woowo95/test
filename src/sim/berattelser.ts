@@ -2816,8 +2816,8 @@ const MDEF = {
     'Byarna fick släkt hos varandra: {namn} gifte sig i {by} och flyttade dit{barn}.',
   ],
   k_giftIn: [
-    '{ny} från {by} gifte sig med {namn} och flyttade till byn.',
-    'Byn blev en större när {ny} lämnade {by} för att gifta sig med {namn}.',
+    '{ny} från {by} gifte sig med {namn} och flyttade till byn{barn}.',
+    'Byn växte när {ny} lämnade {by}{barn} för att gifta sig med {namn}.',
   ],
   k_undergang: [
     '{by} fanns inte längre. Byn hade gått under och var en ruin.',

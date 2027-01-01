@@ -33,6 +33,7 @@ import { drag, glomArv, skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { type BildSteg, bildSteg, figurLage, garNu, stalle, vidArbetet } from '../../ui/stalle';
 import { foljdKrok } from '../../sim/foljdkrok';
+import { platsHos } from '../../sim/byggnader';
 import { medTro, rikDag, satLedare, spela } from './kultur';
 import { nyFlock } from './natur';
 import { DJUPNATT, FARGER, MORKARE, PALETT } from '../../palett';
@@ -11416,7 +11417,7 @@ SCENARIER.kronikamallar = {
 const P = { namn: 'Bo', hen: 'han', honom: 'honom', hans: 'hans' }, AR = { arstid: 'våren' }, TRON = { tro: 'åskans väg' };
 const KRONIKEFALT: Record<string, SIM.Fyllning> = {
   k_arv: { ...AR, arvinge: 'Ylva', arv: 'en flintyxa och saker värda tolv silver', dod: 'Bo', rel: 'far' }, k_arvsskatt: { namn: 'Bo', varde: 'tolv silver' },
-  k_giftUt: { namn: 'Bo', by: 'Hövik', barn: ' med ett barn' }, k_giftIn: { ny: 'Ylva', by: 'Hövik', namn: 'Bo' }, k_undergang: { by: 'Hövik', tid: 'två år', kvar: true },
+  k_giftUt: { namn: 'Bo', by: 'Hövik', barn: ' med ett barn' }, k_giftIn: { ny: 'Ylva', by: 'Hövik', namn: 'Bo', barn: ' med ett barn' }, k_undergang: { by: 'Hövik', tid: 'två år', kvar: true },
   k_framling: { ...P, by: 'Hövik', kunde: 'garva', vem: 'byn' }, k_fangeBybo: { ...P, ...AR, tid: 'två år' }, k_forlat: { ...P, skyldig: 'Ask', brott: 'slog', vad: 'en flintkniv' },
   k_tronkris: { a: 'Bo', b: 'Ylva' }, k_titel: { ...P, fore: 'hövding', titel: 'jarl' }, k_ledareDog: P, k_ledareFlyttade: { ...P, skal: ' Han stod inte ut.' }, k_ledareAvsatt: { ...P, tid: 'två år' }, k_ledareStortad: { ...P, tid: 'två år' }, k_ledareUtdriven: { ...P, tid: 'två år' },
   k_dodsdom: { ...P, ...AR, ledare: 'Ylva', brott: 'stal mat av henne själv', falsk: true }, k_pabudAndrat: { ...AR, pabud: 'vaktplikt', till: ' till fler vakter', lage: 'fler vakter', fore: 'färre vakter', fram: 'Bo' }, k_pabudHavt: { ...AR, pabud: 'vaktplikten', fram: 'Bo' },
@@ -23684,6 +23685,82 @@ SCENARIER.trettextfel = {
     // en titel som börjar med skrivarens eget namn behåller sin stora bokstav
     const dad = skrivet((b, p) => { p.bedrift = { h: 'perfekt', t: b.now, sak: 'en yxa' }; p.tek = {}; }), fore = alla(dad).filter(t => /bedrift/i.test(t));
     rader.push([`titeln "${dad.titel}": "${fore[0] ?? ''}"`, dad.titel === 'Bos bedrift' && fore.length > 0 && fore.every(t => t.includes('Bos bedrift'))]);
+    return rader;
+  },
+};
+SCENARIER.giftflytt = {
+  lang: true,
+  text: 'Steg 16.3.665: vid ett giftermål mellan två byar flyttar den som har minst som håller kvar (eget hem, barn, släkt, vänner) och vars nya by har plats; små barn följer sin förälder',
+  kor: () => {
+    const rader: [string, boolean][] = [], N = 60;
+    // byn med en frånskild vuxen (40 år) utan band, och en vänlig grannby med 20 personer och gott om plats
+    const grund = utanFarder(SIM.cloneState(testBy(10))), gk = SIM.klanerOf(grund).find(c => c.rad !== undefined)!;
+    const vux = vuxna(grund), radAv = (s: SIM.State) => s.varld!.rader!.find(x => x.nr === SIM.klanerOf(s).find(c => c.id === gk.id)!.rad)!;
+    // en sovsal med lediga platser, på en ledig fläck nära elden
+    const e = SIM.eldPlats(grund), flackar: { x: number; y: number; d: number }[] = [];
+    for (let y = 1; y < SIM.H - 11; y++) for (let x = 1; x < SIM.W - 11; x++) {
+      let fri = true;
+      for (let yy = y - 1; yy <= y + 9 && fri; yy++) for (let xx = x - 1; xx <= x + 9; xx++) if (!SIM.ledig(grund, xx, yy)) { fri = false; break; }
+      if (fri) flackar.push({ x, y, d: Math.hypot(x + 4 - e.x, y + 4 - e.y) });
+    }
+    const pl = flackar.sort((c, d) => c.d - d.d)[0]!, sal = husPa(grund, pl.x, pl.y, 9, 9, true);
+    const ensam = nyInvanare(grund, 'm', 40), slakting = nyInvanare(grund, 'k', 38);
+    for (const q of living(grund)) for (const x of [ensam, slakting]) if (q !== x) { delete grund.rels[SIM.relKey(q.id, x.id)]; }
+    for (const h of SIM.housesOf(grund)) if (h !== sal) h.ag ??= vux[0]!.id; // de andra husen har en ägare
+    SIM.touch(grund);
+    type Lage = { rigga?: (s: SIM.State, p: SIM.Person) => void; rad?: (r: SIM.VarldRad) => void };
+    const prova = (l: Lage, n = N) => {
+      let ut = 0, fel = 0, medIn = 0, medUt = 0, text = '';
+      const skift = SIM.slumpSkift.n;
+      for (let i = 0; i < n; i++) {
+        const s = SIM.cloneState(grund), p = s.people.find(q => q.id === ensam.id)!, r = radAv(s), k = SIM.klanerOf(s).find(c => c.id === gk.id)!;
+        r.tal.folk = 20; l.rad?.(r); l.rigga?.(s, p); SIM.touch(s);
+        SIM.slumpSkift.n = (skift + Math.imul(i + 1, 0x2545f491)) | 0;
+        const fore = new Set(living(s).map(q => q.id)), f0 = r.tal.folk, sma = living(s).filter(c => SIM.isParent(p, c) && SIM.ageOf(c, s.now) < SIM.ALDER.vuxen), stora = living(s).filter(c => SIM.isParent(p, c) && SIM.ageOf(c, s.now) >= SIM.ALDER.vuxen);
+        const q = SIM.giftermal(s, p, k), nya = living(s).filter(x => !fore.has(x.id)), borta = [...fore].filter(id => !living(s).some(x => x.id === id));
+        if (q) {
+          const barn = nya.filter(x => x !== q); medIn += barn.length ? 1 : 0;
+          if (barn.length) text = s.log.at(-1)?.text ?? '';
+          // barnen är den nyas egna, inte vuxna, och grannbyn har lika många färre som byn fick
+          if (borta.length || p.partner !== q.id || r.tal.folk !== f0 - nya.length || r.tal.folk < 1 || barn.some(c => !SIM.isParent(q, c) || SIM.isParent(p, c) || SIM.ageOf(c, s.now) >= SIM.ALDER.vuxen || c.fran !== k.id || SIM.ageOf(q, s.now) - SIM.ageOf(c, s.now) < SIM.ALDER.vuxen)) fel++;
+        } else {
+          ut++; medUt += sma.length ? 1 : 0;
+          if (nya.length || p.left === undefined || borta.length !== 1 + sma.length || sma.some(c => c.left === undefined) || stora.some(c => c.left !== undefined) || r.tal.folk !== f0 + borta.length) fel++;
+        }
+      }
+      SIM.slumpSkift.n = skift;
+      return { ut, fel, medIn, medUt, text, n };
+    };
+    const barnTill = (s: SIM.State, p: SIM.Person, alder: number) => { const c = nyInvanare(s, 'k', alder); c.father = p.id; return c; };
+    const hem = (s: SIM.State, p: SIM.Person) => { const h = SIM.housesOf(s).find(x => x.klar && x.ag !== undefined) ?? SIM.housesOf(s)[0]!; h.ag = p.id; };
+    const slakt = (s: SIM.State, p: SIM.Person) => { p.mother = -7; s.people.find(q => q.id === slakting.id)!.mother = -7; };
+    const vanner = (s: SIM.State, p: SIM.Person, n: number) => { for (const q of vuxna(s).filter(x => x !== p).slice(0, n)) { const r = SIM.getRel(s, p, q); r.op = 80; } };
+    const fast: Lage = { rigga: (s, p) => { hem(s, p); barnTill(s, p, 16); barnTill(s, p, 8); barnTill(s, p, 6); slakt(s, p); vanner(s, p, 6); }, rad: r => { r.hus = 0; } };
+    const los: Lage = {};
+    rader.push(['byn har plats för paret', platsHos(grund, ensam, 3)]);
+    const f = prova(fast), l = prova(los);
+    rader.push([`den som har hem, tre barn, en syster och vänner stannar, och partnern flyttar in (${f.n - f.ut} av ${f.n})`, f.ut <= f.n * 0.15]);
+    rader.push([`den som inget har flyttar till partnerns by (${l.ut} av ${l.n})`, l.ut >= l.n * 0.85]);
+    // varje band för sig väger: hur ofta den som bara har det bandet flyttar, mot en partner som själv har lite
+    const svag = (r: SIM.VarldRad) => { r.hus = 0; r.tal.folk = 6; };
+    const utan = prova({ rad: svag }).ut, band: [string, (s: SIM.State, p: SIM.Person) => void][] = [
+      ['eget hem', hem], ['två vuxna barn', (s, p) => { barnTill(s, p, 16); barnTill(s, p, 15); }], ['en syster', slakt], ['fyra vänner', (s, p) => vanner(s, p, 4)]];
+    for (const [namn, rigga] of band) { const m = prova({ rigga, rad: svag }).ut; rader.push([`${namn} håller kvar: ${m} av ${N} flyttar, mot ${utan} utan`, m < utan]); }
+    // den andra partens hem väger lika: i en by där var och en äger ett hus flyttar hen mer sällan än i en utan hus
+    const halv = (s: SIM.State, p: SIM.Person) => { hem(s, p); vanner(s, p, 3); };
+    const utanHus = prova({ rigga: halv, rad: r => { r.hus = 0; } }).ut, medHem = prova({ rigga: halv, rad: r => { r.hus = 1e6; } }).ut;
+    rader.push([`har partnern ett eget hus flyttar bybon oftare dit (${medHem} av ${N}, mot ${utanHus})`, medHem > utanHus]);
+    // platsen: en by utan plats för paret drar mindre, åt båda hållen
+    const trangDar = prova({ rigga: halv, rad: r => { r.hus = 0; r.tal.folk = 5000; } }).ut, stortDar = prova({ rigga: halv, rad: r => { r.hus = 0; r.tal.folk = 30; } }).ut;
+    rader.push([`har den andra byn ingen plats flyttar färre dit (${trangDar} av ${N}, mot ${stortDar})`, trangDar < stortDar]);
+    const utanGolv = (trang: boolean) => prova({ rigga: (s, p) => { vanner(s, p, 6); if (trang) for (let i = 0; i < 60; i++) nyInvanare(s, 'k', 30); }, rad: r => { r.hus = 0; } });
+    const luft = utanGolv(false), trangHar = utanGolv(true);
+    rader.push([`har byn själv ingen plats flyttar fler ut ur den (${trangHar.ut} av ${N}, mot ${luft.ut})`, trangHar.ut > luft.ut]);
+    // små barn följer sin förälder åt båda hållen, och det vuxna barnet stannar
+    const foljer = prova({ rigga: (s, p) => { barnTill(s, p, 16); barnTill(s, p, 5); } });
+    rader.push([`bybons lilla barn följer med och det vuxna stannar (${foljer.medUt} flyttar)`, foljer.medUt > 0 && foljer.fel === 0]);
+    rader.push([`den nyas små barn följer med in (${f.medIn} av ${f.n - f.ut}): "${f.text}"`, f.medIn > 0 && /med (ett|två|tre|fyra|fem|sex) barn/.test(f.text)]);
+    rader.push([`byns och grannbyns folk ändras lika mycket (${f.fel + l.fel + foljer.fel + luft.fel} fel)`, f.fel + l.fel + foljer.fel + luft.fel === 0]);
     return rader;
   },
 };

@@ -20,8 +20,8 @@ const BYNS: Record<BynsSkal, string> = { trang: 'byn hade blivit trång', missno
 // prästens ämbete (styre.ts läses senare än den här filen)
 export const ambeteKrok = { har: (_s: State, _p: Person): boolean => false };
 
-// banden till byn: hur många p har av varje. Ett nytt band är en rad
-const BAND: Record<'partner' | 'barn' | 'van' | 'hus' | 'ambete' | 'ledare', (s: State, p: Person, folk: Person[]) => number> = {
+// banden till byn: hur många p har av varje. Ett nytt band är en rad (några av dem håller också kvar vid ett giftermål, giftermal.ts)
+export const BAND: Record<'partner' | 'barn' | 'van' | 'hus' | 'ambete' | 'ledare', (s: State, p: Person, folk: Person[]) => number> = {
   partner: (_s, p, folk) => folk.some(q => q.id === p.partner) ? 1 : 0,
   barn: (_s, p, folk) => folk.filter(q => isParent(p, q)).length,
   van: (s, p, folk) => folk.filter(q => q.id !== p.partner && (s.rels[relKey(p.id, q.id)]?.op ?? 0) > REL.saknar).length,
@@ -44,10 +44,12 @@ export function sattFlyttSkal(s: State, p: Person, byn?: BynsSkal) {
   const text = tanke || b ? berattelse(s, 'k_flyttSkal', p.id, { ...personFalt(p), tanke, byn: b, Byn: b && b[0].toUpperCase() + b.slice(1) }) : undefined;
   return p.flyttSkal = { tanke, byn, text };
 }
+// barnen som följer med den som flyttar, i ord
+export const medBarn = (n: number) => n ? ` med ${n === 1 ? 'ett barn' : `${tal(n)} barn`}` : '';
 // raden om dem som gick: i krönikan och notisen, och i loggen om den inte redan står där. mal = varför de gick, i ord
 export function flyttRad(s: State, med: Person[], vuxna: number, mal: string, o: { logg?: boolean; notis?: boolean } = {}) {
   const p = med[0], n = med.length - vuxna, ids = med.map(g => g.id);
-  const vem = och(med.slice(0, vuxna).map(q => q.name)) + (n ? ` med ${n === 1 ? 'ett barn' : `${tal(n)} barn`}` : '');
+  const vem = och(med.slice(0, vuxna).map(q => q.name)) + medBarn(n);
   const text = kronikaBer(s, 'k_flytt', p.id, { ...personFalt(p), vem, mal, skal: p.flyttSkal?.text ?? '' }).trim();
   if (o.logg !== false) log(s, text, 'move', ids);
   if (o.notis !== false) notis(s, 'utflytt', text, ids);

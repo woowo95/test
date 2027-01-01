@@ -494,6 +494,15 @@ export const husFolk = (s: State) => { const m = new Map<number, Person[]>(); fo
 export const sovHus = (s: State, p: Person) => boende(s).egna.get(p.id)?.hus;
 // rutan där p sover, också om den är blöt (bedTile tar en torr), eller undefined
 export const sovPlats = (s: State, p: Person) => boende(s).plats.get(p.id);
+// finns det plats för antal till hos p, om hen bildar ett eget hushåll (steg 16.3.665): de lediga sovplatserna i huset p äger och i
+// byns hus. Den som sover i föräldrarnas hus eller ute behöver själv en av dem
+export function platsHos(s: State, p: Person, antal: number) {
+  const b = boende(s), e = b.egna.get(p.id), eget = e && husById(s, e.hus)?.ag === p.id ? e.tiles : [];
+  const rutor = new Set([...eget, ...b.gemensamt]), tagna = new Set(b.plats.values()), egen = b.plats.get(p.id);
+  let fria = 0;
+  for (const i of rutor) if (!tagna.has(i)) fria++;
+  return fria >= antal + (egen !== undefined && rutor.has(egen) ? 0 : 1);
+}
 // golvrutorna i rummet där man kan sova: där ingen station står, och halmbäddarna (rutan uppe till vänster)
 // Lagerrutorna är inget golv att sova på (steg 11.1.66)
 const lagerRuta = (s: State, i: number) => zoneAt(s, i % W, Math.floor(i / W)) >= 0;
