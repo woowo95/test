@@ -82,6 +82,7 @@ export function rullaKvalitet(s: State, p: Person, station: number, skill: Skill
   return q;
 }
 // saken t blev klar och fick sin kvalitet: görarens humör, byns statistik, loggen och krönikan för mästerverken och berättelsen.
+// namn = så som det står mitt i en mening: en sak med gemener, en skrifts titel med sina egennamn (Boken om Ygkels by, steg 16.3.663).
 // text = det är texten i en skrift som får kvaliteten, inte ett ting: den har titeln som namn och inget sakminne (ingen ristad bild)
 export function nyKvalitet(s: State, p: Person, t: { id: number; k: string; q?: number; ber?: SakMinne; text?: true }, station: number, namn: string, skill: Skill = 'hantverk', vikt = 1) {
   const q = t.q = rullaKvalitet(s, p, station, skill, vikt), k = KVALITET[q];
@@ -94,13 +95,13 @@ export function nyKvalitet(s: State, p: Person, t: { id: number; k: string; q?: 
     log(s, `${p.name} gjorde ${ett}: ${namn}${t.ber?.namn ? `, som byn kallar ${t.ber.namn}` : ''}.`, 'world', [p.id]);
     kronikaBer(s, 'k_masterverk', t.id, verkFalt(s, p, t, namn)); // byn minns det för alltid (steg 16.3.288)
     // de som ser det blir imponerade (eller avundsjuka) och skrattar åt det usla (steg 3.3.1, 3.4.3), och gudarna märker det (steg 4.1.5)
-    handelse(s, p, q === PERFEKT ? 'perfekt' : 'masterverk', undefined, namn.toLowerCase()); gudHandelse(s, 'hantverk', `mästerverket som ${p.name} gjorde`);
+    handelse(s, p, q === PERFEKT ? 'perfekt' : 'masterverk', undefined, namn); gudHandelse(s, 'hantverk', `mästerverket som ${p.name} gjorde`);
   }
   // många usla eller fina saker, eller ett mästerverk, formar den som gjorde dem (steg 4.1.1.2)
   if (q === 0) { livet(s, p, 'usla'); if (p.liv!.usla >= UPPV.manga) upplev(s, p, 'usla'); }
   if (q >= MASTERVERK) upplev(s, p, 'perfekta', q === PERFEKT ? 'ett perfekt mästerverk' : 'ett mästerverk');
   else if (q > NORMAL) { livet(s, p, 'fina'); if (p.liv!.fina >= UPPV.manga) upplev(s, p, 'perfekta', 'många fina saker'); }
-  else if (q === 0) handelse(s, p, 'usel', undefined, (arEtt(t.k) ? 'ett uselt ' : 'en usel ') + namn.toLowerCase()); // rätt genus (steg 4.5.1.2)
+  else if (q === 0) handelse(s, p, 'usel', undefined, (arEtt(t.k) ? 'ett uselt ' : 'en usel ') + namn); // rätt genus (steg 4.5.1.2)
 }
 // ett mästerverk vars görare är död blir en klenod: byn minns hen genom saken (steg 3.4.3). Ger den döda göraren, annars inget
 export function klenod(s: State, t: { q?: number; av?: number }) {

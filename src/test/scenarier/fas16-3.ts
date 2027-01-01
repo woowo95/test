@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.661, 16.3.664, 16.3.675).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198, 16.3.199, 16.3.278, 16.3.282, 16.3.288, 16.3.382–16.3.389, 16.3.408, 16.3.468, 16.3.469, 16.3.471, 16.3.472, 16.3.473, 16.3.479, 16.3.483, 16.3.496, 16.3.497, 16.3.502, 16.3.503, 16.3.515, 16.3.527, 16.3.528, 16.3.535, 16.3.557, 16.3.564 och 16.3.582, 16.3.559, 16.3.561, 16.3.612, 16.3.639, 16.3.647, 16.3.650, 16.3.654, 16.3.655, 16.3.656, 16.3.657, 16.3.660, 16.3.661, 16.3.663, 16.3.664, 16.3.675).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -19,10 +19,10 @@ import { START as VID_START } from '../../sim/paborjat';
 import { lasBy } from '../delby';
 import { husMatare } from '../hus-en';
 import { teknikUtanStart } from '../ihaligt';
-import { KONTROLLER, MALLKOLL } from '../textkoll';
+import { KONTROLLER, MALLKOLL, kollaText, konI } from '../textkoll';
 import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
-import { husIMening, sakOrd, goraUtan } from '../../sim/ord';
+import { TEXTLYSS, husIMening, sakOrd, goraUtan } from '../../sim/ord';
 import { husPa } from './byggnader';
 import { byTillFil, lasByfil } from '../../ui/byfil';
 import { foretagBy } from './fas14';
@@ -23581,6 +23581,66 @@ SCENARIER.delatval = {
         rader.push([`by ${namn}: ${n} sparade svar räknades om och ${fel.length} var gamla${fel.length ? ` (${fel.slice(0, 3).join('; ')})` : ''}; ${folk} val av projekt (${[...slag].join(', ')}) vägdes mot ${provade} andra som gick att göra, och ${battre.length} var mer värda${battre.length ? ` (${battre.slice(0, 3).join('; ')})` : ''}`, n > 1000 && !fel.length && folk > 10 && provade > folk && !battre.length]);
       }
     } finally { Object.assign(F, spara[0]); Object.assign(K, spara[1]); F.fel.length = 0; }
+    return rader;
+  },
+};
+
+SCENARIER.trettextfel = {
+  text: 'Steg 16.3.663: ett bynamn skrivs med stor bokstav också när ryktet berättar om omröstningen (Ygkels by), ett uppdrag som inte finns längre ger inte "uppdraget uppdraget", och antalet överlevda olyckor skrivs med bokstäver. Textvakterna litetNamn, dubbelord och siffra är tysta',
+  kor: () => {
+    const rader: [string, boolean][] = [];
+    const fel = (s: SIM.State, t: string, id: string) => kollaText(t, {}, konI(s)).filter(x => x.id === id).map(x => x.vad);
+    // 1. omröstningen om byns namn, och ryktet om den som lade fram det, berättat av var och en som hörde
+    const bas = SIM.cloneState(testBy(3)), ygkel = vuxna(bas)[0]!;
+    ygkel.name = 'Ygkel';
+    const fraga = { f: 'bynamn', d: { namn: 'Ygkels by', rad: 'person', om: ygkel.id } }, d = SIM.FRAGOR.bynamn!, rost = d.rost, lyss = TEXTLYSS.f;
+    const bevis = new Set<string>(), rykten = new Set<string>();
+    try {
+      for (const ja of [true, false]) for (const f0 of vuxna(bas).slice(1)) {
+        const s = SIM.cloneState(bas), fram = s.people.find(p => p.id === f0.id)!, emot = vuxna(s).find(p => p !== fram)!;
+        for (const p of SIM.living(s)) p.intryck = []; // var och en minns högst RYKTE.max intryck
+        d.rost = (_s, p) => ({ v: ja && p !== emot ? 1 : -1, why: '' });
+        SIM.rostaOm(s, { ...fraga, fram: fram.id });
+        const a = vuxna(s).find(p => p.intryck?.some(e => e.om === fram.id && e.bev?.[0]?.h === (ja ? 'fickMed' : 'fickInteMed')));
+        const e = a?.intryck!.find(x => x.om === fram.id), b = vuxna(s).find(p => p !== a && p !== fram);
+        if (!a || !e || !b) continue;
+        b.intryck = []; bevis.add(SIM.handelseText(e.bev![0]!));
+        TEXTLYSS.f = (mall, _i, text) => { if (mall === 'l_rykte') rykten.add(text); };
+        SIM.beratta(s, a, b, e, SIM.getRel(s, a, b)); TEXTLYSS.f = undefined;
+      }
+    } finally { d.rost = rost; TEXTLYSS.f = lyss; }
+    const medBy = [...rykten].filter(t => /ygkels by/i.test(t)), litet = [...bevis, ...rykten].flatMap(t => fel(bas, t, 'litetNamn'));
+    rader.push([`omröstningen om Ygkels by blir bevis i ryktet, både ja och nej: ${[...bevis].join(' / ')}`, bevis.size === 2 && [...bevis].every(t => t.includes('byns namn: Ygkels by'))]);
+    rader.push([`${rykten.size} rykten, varav ${medBy.length} nämner byn ("${medBy[0] ?? ''}"); litetNamn är tyst (${litet.length})`, medBy.length > 0 && !litet.length]);
+    rader.push(['vakten slår på "ygkels by"', fel(bas, 'fick byn med sig om byns namn: ygkels by', 'litetNamn').length === 1]);
+    // de andra frågorna med ett egennamn: en kandidat och klanen man sluter fred med (namnet står inte i frågan, bara numret)
+    const klan = SIM.klanerOf(bas)[0];
+    const fred = klan && SIM.fragaIMening(bas, { f: 'fred', d: { klan: klan.id }, fram: ygkel.id });
+    rader.push([`klanens namn behåller sin stora bokstav: ${fred}`, !!klan && !!fred?.includes(klan.namn)]);
+    const utan = SIM.fragaIMening(bas, { f: 'pabud', d: { k: 'forrad', matlager: 1 }, fram: ygkel.id });
+    rader.push([`en fråga utan egennamn skrivs med gemener: ${utan}`, utan === utan.toLowerCase()]);
+    // 2. sällskapet som kommer fram när uppdraget är borta, och redogörelsen hemma
+    const s = SIM.cloneState(testBy(3)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!, folk = vuxna(s).slice(0, 2);
+    const mal = vl.platser!.find(p => p.k === 'by' && p.nr !== hem.nr)!;
+    const hemkomst = (utfall?: SIM.Sallskap['utfall']) => {
+      const sl = { id: 9000 + Math.floor(s.stat?.['resa redogörelse'] ?? 0), skal: 'uppdrag', ledare: folk[0]!.id, medl: folk.map(p => p.id), mal: mal.nr, uppdrag: 987654, borjan: s.now - 3 * SIM.DAY, skede: 'hemma', rutt: [], pack: {}, dagbok: [], utfall } as unknown as SIM.Sallskap;
+      if (!utfall) SIM.uppdragFram(s, sl, s.now);
+      const n = s.hist?.kronika.length ?? 0, l = s.log.length;
+      SIM.redogorelse(s, sl, s.now);
+      return [...(s.hist?.kronika ?? []).slice(n).filter(k => k[2] === 'k_uppdrag').map(k => k[1]), ...s.log.slice(l).filter(x => x.resa === sl.id).map(x => x.text)];
+    };
+    const borta = hemkomst(), dubbla = borta.flatMap(t => fel(s, t, 'dubbelord'));
+    rader.push([`uppdraget som inte finns längre: "${borta[0] ?? ''}"; dubbelord är tyst (${dubbla.length})`, borta.length >= 2 && borta.every(t => /uppdraget var tom/.test(t)) && !dubbla.length]);
+    const eget = hemkomst({ namn: 'Hjälp på en plats', hur: 'tomt', fick: {} });
+    rader.push([`ett uppdrag med eget namn nämns: "${eget[0] ?? ''}"`, eget.length >= 2 && eget.every(t => t.includes('uppdraget hjälp på en plats var tom'))]);
+    rader.push(['vakten slår på "uppdraget uppdraget"', fel(s, 'Platsen för uppdraget uppdraget var tom.', 'dubbelord').length === 1]);
+    // 3. beskrivningen av den som överlevt många eldsvådor
+    const besk = (n: number) => { const ut: string[] = []; for (const p of vuxna(s)) { p.liv = { 'mg:brand': n, svalt: n }; const t = SIM.beskrivning(s, p); if (/eldsvåd/.test(t)) ut.push(t.split(/(?<=\.) /).find(m => /eldsvåd/.test(m))!); } return ut; };
+    for (const [n, ord] of [[22, 'tjugotvå eldsvådor'], [140, 'många eldsvådor']] as const) {
+      const b = besk(n), siffror = b.flatMap(t => fel(s, t, 'siffra'));
+      rader.push([`${n} eldsvådor: "${b[0] ?? ''}" (${b.length} beskrivningar); siffra är tyst (${siffror.length})`, b.length > 0 && b.every(t => t.includes(ord)) && !siffror.length]);
+    }
+    rader.push(['vakten slår på "22 eldsvådor"', fel(s, 'Hon har överlevt 22 eldsvådor.', 'siffra').length === 1]);
     return rader;
   },
 };

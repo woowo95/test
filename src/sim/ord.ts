@@ -273,6 +273,12 @@ export const heltNamn = (p: Person) => p.binamn ? `${p.name} ${p.binamn.namn}` :
 export const personFalt = (p: Person): Fyllning => ({ namn: p.name, helt: heltNamn(p), hen: han(p), honom: honom(p), hans: hans(p) });
 export const stor = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const liten = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+// en rubrik mitt i en mening: gemener, men egennamnen i den som de skrivs ("byns namn: Ygkels by", steg 16.3.663)
+export function gement(t: string, egna: string[]) {
+  let ut = t.toLowerCase();
+  for (const n of egna) if (n) for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + n.length)) ut = ut.slice(0, i) + n + ut.slice(i + n.length);
+  return ut;
+}
 
 // de svårt skadade efter en strid, utan att namnen upprepas (steg 12.1.121): "Hon skadades svårt.", "Alla tre skadades svårt."
 export function svaraText(folk: (Kon & { name: string })[], svara: string[]) {

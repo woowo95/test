@@ -377,7 +377,7 @@ FRAGOR.lagstraff = {
 // Fred med en granne (steg 15.4.8): en fråga per klan, som talsmannen lägger fram när klanen ser illa på byn. Ett ja höjer klanens
 // inställning till byn med BYREL.fredslut, en gång
 FRAGOR.fred = {
-  namn: (s, d) => `Fred med ${klanerOf(s).find(k => k.id === d.klan)?.namn ?? 'grannen'}`, om: () => 'Byn sträcker ut handen till grannen', krets: 'byn',
+  namn: (s, d) => `Fred med ${klanerOf(s).find(k => k.id === d.klan)?.namn ?? 'grannen'}`, egna: (s, d) => klanerOf(s).filter(k => k.id === d.klan).map(k => k.namn), om: () => 'Byn sträcker ut handen till grannen', krets: 'byn',
   rost: (_s, p) => { const v = dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.4 + 0.1; return { v, why: v > 0 ? 'Vill ha fred' : 'Litar inte på grannen' }; },
   // det egna intresset (steg 15.4.16): den som har förlorat släkt till klanen (dodKlan, satt när någon från klanen dödade hen i striden) förlorar på freden
   intresse: (s, p, d) => d.klan !== undefined && s.people.some(q => q.dodKlan === d.klan && q !== p && (isKin(p, q) || p.partner === q.id)) ? { v: -1, why: `Har förlorat släkt till ${klanerOf(s).find(k => k.id === d.klan)?.namn ?? 'grannen'}` } : undefined,

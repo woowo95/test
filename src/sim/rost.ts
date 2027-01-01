@@ -1,4 +1,4 @@
-import { gen, han, honom, liten } from './ord';
+import { gement, gen, han, honom, liten } from './ord';
 // Omröstningarna och maktens delar (system 8.3). Allt byn avgör är en fråga i registret FRAGOR: vem som får lägga fram den, vilka som
 // röstar (kretsen) och vad ett ja gör. Frågan avgörs genom handuppräckning vid elden klockan 20 (rostKvall, från stepStyre). Alla vuxna
 // röstar efter egna åsikter och eget intresse, och summan av vikterna avgör (`vikter`, samma tal som i sederna). Här finns också
@@ -149,6 +149,7 @@ export interface FragaDef {
   namn(s: State, d: FragaData): string;
   om?(s: State, d: FragaData): string; // vad lagen eller påbudet gör, som fliken Lagar visar när man trycker på omröstningen (steg 10.2.58)
   andr?(s: State, d: FragaData): RostAndring | undefined; // vad som ändras, från vad och till vad (steg 11.1.28)
+  egna?(s: State, d: FragaData): string[]; // egennamnen i namn som inte står i d, så att de behåller sin stora bokstav mitt i en mening (steg 16.3.663)
   krets: 'byn' | 'tro'; // vilka som röstar: byn, eller en tros troende (8.6.7)
   rost(s: State, p: Person, d: FragaData): { v: number; why: string }; // −1 till 1: åsikten och intresset
   erfarenhet?(s: State, p: Person, d: FragaData): { v: number; why: string } | undefined; // egen erfarenhet av det frågan kom ur (steg 15.4.12)
@@ -274,6 +275,11 @@ export function rostAv(s: State, p: Person, fr: Fraga, def: FragaDef = FRAGOR[fr
   const tyngst = delar.reduce<typeof delar[number] | undefined>((b, d) => (ja ? d.v : -d.v) > (b ? (ja ? b.v : -b.v) : 0) ? d : b, undefined) ?? delar[0];
   return { v, ja, why: tyngst?.why ?? '', delar };
 }
+// vad frågan handlar om, mitt i en mening: egennamnen är de som står i frågans d (ett namn, en kandidat) och radens egna
+export function fragaIMening(s: State, fr: Fraga) {
+  const def = FRAGOR[fr.f]!, ur = Object.values(fr.d).filter((v): v is string => typeof v === 'string' && /^\p{Lu}/u.test(v));
+  return gement(def.namn(s, fr.d), [...ur, ...def.egna?.(s, fr.d) ?? []]);
+}
 const LAGFRAGOR = new Set(['nylag', 'lagtal', 'lagstraff']); // frågorna som ger byn en lag eller ändrar den (lagar.ts)
 export function rostaOm(s: State, fr: Fraga) {
   const def = FRAGOR[fr.f], fram = byId(s, fr.fram);
@@ -298,7 +304,7 @@ export function rostaOm(s: State, fr: Fraga) {
   // följden för den som lade fram (steg 15.4.15): de som röstade får ett intryck av hen, som räknas i förtroendet, och hen en tanke
   if (fram && alive(fram) && def.krets === 'byn' && fr.f !== 'skuld' && (!gick || nej > 0)) {
     const voters = roster.map(r => byId(s, r.id)).filter((q): q is Person => !!q && q !== fram);
-    allmant(s, fram, { h: gick ? 'fickMed' : 'fickInteMed', t: s.now, sak: def.namn(s, fr.d).toLowerCase() }, 1, voters);
+    allmant(s, fram, { h: gick ? 'fickMed' : 'fickInteMed', t: s.now, sak: fragaIMening(s, fr) }, 1, voters);
     tanke(fram, gick ? 'fickMed' : 'fickInteMed', s.now);
   }
   if (gick) def.gor(s, fr.d, fram); else def.nej?.(s, fr.d);

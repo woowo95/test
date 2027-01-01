@@ -100,7 +100,7 @@ import { GRODOR, rutorAv } from './odling';
 import { TORKA } from './torka';
 import { BYREL, byHandelse, gavaRel } from './byrel';
 import { kronikaBer } from './historik';
-import { antal, han, heltOrd, hans, honom, horText, och, spelTid, stor, tal } from './ord';
+import { antal, han, heltOrd, hans, honom, horText, liten, och, spelTid, stor, tal } from './ord';
 import { personFalt } from './berattelser';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -2212,6 +2212,7 @@ const malNamn = (s: State, sl: Sallskap) => s.varld?.platser?.find(p => p.nr ===
 // under dagen det stannar och en leverans lämnas om saken finns i packningen. Ett utlyst uppdrag som någon redan tagit eller
 // vars tid är ute finns inte längre, och platsen är tom. Belöningen läggs i packningen och delas hemma som allt annat (Andelar).
 // Det som sker står i dagboken, och utfallet berättas i redogörelsen hemma.
+const UTAN_NAMN = 'Uppdraget'; // ett uppdrag som inte finns längre har inget eget namn att berätta
 export interface UppdragUtfall { namn: string; hur: 'klart' | 'tomt' | 'misslyckat'; fick: Record<string, number> }
 // fynden med egna filer: det vaktade föremålet i ett rövarläger (steg 11.13.27, vaktat.ts) och gravgåvorna (steg 11.13.28, gravfynd.ts)
 type FramKrok = (s: State, sl: Sallskap, t: number) => (UppdragUtfall & { text: string }) | undefined;
@@ -2227,7 +2228,7 @@ export function uppdragFram(s: State, sl: Sallskap, t: number) {
   const vk = !u || u.mal !== sl.mal || u.k === 'vaktat' ? UPPDRAGFRAM.vaktat?.(s, sl, t) ?? UPPDRAGFRAM.grav?.(s, sl, t) ?? UPPDRAGFRAM.gomma?.(s, sl, t) ?? UPPDRAGFRAM.karavanrest?.(s, sl, t) : undefined; // det vaktade också när någon utlyst en belöning för det (steg 11.8.11)
   if (vk) { uppdragUtfall(s, sl, vk.namn, vk.hur, vk.fick, vk.text, t); return; }
   const fick: Record<string, number> = {};
-  let namn = u ? uppdragDef(u.k).namn : ruin ? 'Ruinskatten' : 'Uppdraget', hur: UppdragUtfall['hur'] = 'tomt', text: string;
+  let namn = u ? uppdragDef(u.k).namn : ruin ? 'Ruinskatten' : UTAN_NAMN, hur: UppdragUtfall['hur'] = 'tomt', text: string;
   if (ruin && (!u || u.mal !== sl.mal)) {
     const bar = barNu(s, sl);
     Object.assign(fick, taRuin(s, vl, ruin, t, Math.max(0, bar - packVikt(sl)), viktOf));
@@ -2275,8 +2276,8 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   const dygn = Math.max(1, Math.round((t - sl.borjan) / DAY));
   const text = `${led?.name ?? 'Sällskapet'}${folk.length > 1 ? ` och ${tal(folk.length - 1)} till` : ''} kom hem från ${RESMAL[sl.skal].resa}${malNamn(s, sl) ? ` till ${malNamn(s, sl)}` : ''} efter ${spelTid(dygn * DAY)}.`;
   sl.berattad = t;
-  const u = sl.utfall, un = u ? u.namn.charAt(0).toLowerCase() + u.namn.slice(1) : '';
-  const upp = u ? u.hur === 'klart' ? ` Uppdraget ${un} klarades${sakLista(u.fick) ? `, och de fick ${sakLista(u.fick)}` : ''}.` : u.hur === 'tomt' ? ` Platsen för uppdraget ${un} var tom.` : ` Uppdraget ${un} gick inte att klara.` : '';
+  const u = sl.utfall, un = u && u.namn !== UTAN_NAMN ? ` ${liten(u.namn)}` : ''; // (steg 16.3.663)
+  const upp = u ? u.hur === 'klart' ? ` Uppdraget${un} klarades${sakLista(u.fick) ? `, och de fick ${sakLista(u.fick)}` : ''}.` : u.hur === 'tomt' ? ` Platsen för uppdraget${un} var tom.` : ` Uppdraget${un} gick inte att klara.` : '';
   log(s, text + upp, 'world', folk.map(p => p.id)).resa = sl.id; // minnet hos dem som var med (personens logg)
   notis(s, 'resa', text + upp, folk.map(p => p.id), undefined, { resa: sl.id });
   if (u) { kronikaBer(s, 'k_uppdrag', sl.id, { folk: och(folk.map(p => p.name)) || 'sällskapet', resa: RESMAL[sl.skal].resa, mal: malNamn(s, sl) ? ` till ${malNamn(s, sl)}` : '', borta: spelTid(dygn * DAY), uppdrag: upp }); count(s, 'uppdrag berättat'); } // uppdragets redogörelse (steg 11.8.7)

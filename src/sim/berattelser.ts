@@ -42,7 +42,7 @@ import { type UpplevelseTyp, gattIgenom, upplev, upplevelseText } from './uppvax
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { TEXTLYSS, type TextLyssnare, antal, bestamd, enOrd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, sakOrd, talOrd, heltNamn, personFalt } from './ord';
+import { TEXTLYSS, type TextLyssnare, antal, bestamd, enOrd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, sakOrd, tal, talOrd, heltNamn, personFalt } from './ord';
 import { STATIONER } from './stationer';
 export { bestamd, heltNamn, personFalt } from './ord';
 import { isSick, SJUKDOMAR } from './sjukdom';
@@ -3821,7 +3821,8 @@ function personMall(b: Besk, m: MallId, i: number) { b.f.person = true; const t 
 function overlevt(p: Person) {
   if (!alive(p)) return [];
   const l = p.liv ?? {};
-  return OVERLEVT.filter(([k]) => l[k]).map(([k, ett, fler]) => l[k] === 1 || ett === fler ? (l[k] > 1 ? `${ett} ${talOrd(l[k])} gånger` : ett) : `${talOrd(l[k])} ${fler}`).slice(0, 3);
+  const ord = (n: number) => n < 100 ? heltOrd(n) : tal(n); // alltid i bokstäver (steg 16.3.663)
+  return OVERLEVT.filter(([k]) => l[k]).map(([k, ett, fler]) => l[k] === 1 || ett === fler ? (l[k] > 1 ? `${ett} ${ord(l[k])} gånger` : ett) : `${ord(l[k])} ${fler}`).slice(0, 3);
 }
 // den egenskap hen har efter en förälder: båda höga (BERATT.drag eller mer). [egenskapen, föräldern]
 const ARV_ORD: Record<Stat, string> = { styrka: 'styrka', uthallighet: 'uthållighet', intelligens: 'klokhet', nyfikenhet: 'nyfikenhet', karisma: 'talförhet', skonhet: 'skönhet', flit: 'flit', empati: 'värme', mod: 'mod', minne: 'goda minne', smidighet: 'smidighet', aggression: 'hetta' };
