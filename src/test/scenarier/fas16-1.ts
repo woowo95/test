@@ -1583,17 +1583,21 @@ SCENARIER.myrolycka = {
   kor: () => {
     const task = (act: SIM.Act): SIM.Task => ({ act, phase: 'do', tx: 0, ty: 0, until: Infinity, carry: 0, why: '' });
     // myren: risken hög, samma person timme för timme tills hon sjunker (ett öppet benbrott ger också ett skärsår); skadorna och
-    // minnet av smärtan tas bort mellan timmarna, så att hon inte lämnar byn för olyckorna innan hon sjunker
+    // minnet av smärtan tas bort mellan timmarna, så att hon inte lämnar byn för olyckorna innan hon sjunker.
+    // Bara det som händer i myren räknas: skadorna som säger att de kom av torven (a på såret), och döden i gungflyet. Dör hon av
+    // något annat (en sjukdom) eller lämnar hon byn (left, utan dödsorsak) gräver en ny kvinna vidare i samma by, samma 400 timmar
     const s = SIM.createState(4, START); klockan(s, 10);
-    const p = nyInvanare(s, 'k', 30), r0 = SIM.OLYCKOR.torv!.risk;
-    let dog = false, skador = new Set<string>();
+    let p = nyInvanare(s, 'k', 30); const r0 = SIM.OLYCKOR.torv!.risk;
+    let dog = false, skador = new Set<string>(); const andra: string[] = [];
     try {
       SIM.OLYCKOR.torv!.risk = 2;
       for (let i = 0; i < 400 && !dog; i++) {
         p.task = task('torv');
         kor(s, 1, () => { if (p.task?.act !== 'torv' && SIM.alive(p)) p.task = task('torv'); });
-        for (const w of p.skador ?? []) skador.add(`${w.k} i ${w.d}`);
-        if (!SIM.alive(p)) dog = true; else if (p.skador?.length) { p.skador = undefined; p.blod = 1; p.thoughts = []; }
+        for (const w of p.skador ?? []) if (w.a === 'torv') skador.add(`${w.k} i ${w.d}`); else andra.push(`${w.k} i ${w.d} av ${w.a ?? w.l ?? w.o ?? 'okänt'}`);
+        if (p.died !== undefined && p.cause?.includes(SIM.DODSORSAKER.gungfly.text)) dog = true;
+        else if (!SIM.alive(p)) { andra.push(p.died !== undefined ? `${p.name} dog ${p.cause}` : `${p.name} lämnade byn`); p = nyInvanare(s, 'k', 30); }
+        else if (p.skador?.length) { p.skador = undefined; p.blod = 1; p.thoughts = []; }
       }
     } finally { SIM.OLYCKOR.torv!.risk = r0; }
     const kron = (s.hist?.kronika ?? []).filter(k => k[2] === 'k_dog' && k[1].includes(p.name)).pop()?.[1] ?? '', logg = '';
@@ -1602,7 +1606,7 @@ SCENARIER.myrolycka = {
     let brand: string | undefined;
     for (let h = 0; h < 20000 && !brand; h++) { q.task = task('kola'); SIM.halsaSteg(m, q, 3600); brand = q.skador?.[0]?.k; q.skador = undefined; }
     return [
-      [`den som gräver torv sjunker i myren (${[...skador].join(', ') || 'inga skador'})`, [...skador].some(x => /kalltvatten|benbrott/.test(x)) && [...skador].every(x => !/kalltvatten|benbrott/.test(x) || /kalltvatten i lungor|benbrott i ben/.test(x))],
+      [`den som gräver torv sjunker i myren (${[...skador].join(', ') || 'inga skador'}; räknas inte: ${[...new Set(andra)].join(', ') || 'inget'})`, [...skador].some(x => /kalltvatten|benbrott/.test(x)) && [...skador].every(x => !/kalltvatten|benbrott/.test(x) || /kalltvatten i lungor|benbrott i ben/.test(x))],
       [`och kan dö (${dog ? p.cause : 'lever'}); krönikan eller loggen säger "när hon grävde torv i myren" (${kron || logg})`, dog && /när hon grävde torv i myren/.test(kron + logg)],
       [`den som kolar bränner sig (${brand ?? 'ingen skada'})`, brand === 'brannskada'],
     ];
