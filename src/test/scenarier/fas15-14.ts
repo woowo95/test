@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 14 (steg 15.1.129–15.1.140).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, jaktFran, smygPlats, jaktKlart, smygTill, klockan, kor, tandEld, testBy } from './hjalp';
+import { annanSlump, SCENARIER, jaktFran, smygPlats, jaktKlart, smygTill, klockan, kor, tandEld, testBy } from './hjalp';
 
 // en jägare fångar haren d: den är borta ur gruppen och bärs (jaktRad och taUpp i jakt.ts)
 function fanga(s: SIM.State, p: SIM.Person, d: { id: number; x: number; y: number }) {
@@ -105,11 +105,32 @@ SCENARIER.fiskbyte = {
     // fisket ger lite mot samlandet i timmen (steg 15.1.212), så en by fiskar när samlandet inte lönar sig: byarna här har sett att
     // samlandet ger 3 portioner i timmen (buskarna nära byn är plockade), och valet väljer fisket och redskapet som i spelet
     const plockat = (v: SIM.State) => { (v.matTimmar ??= {}).samla = { n: 300, h: 100 }; return v; };
-    const b = plockat(SIM.createState(6, START)), a0 = { ...(b.stat ?? {}) }, rik: number[] = [];
-    let bMin = -1; // en gång i minuten i spelet, som i 4634 nedan: klockan kan stå på en udda sekund, och slagen är två sekunder
-    kor(b, 72, v => { const m = Math.floor(v.now / SIM.MIN); if (m === bMin) return; bMin = m; for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do') rik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty)); });
-    const d = (k: string) => (b.stat?.[k] ?? 0) - (a0[k] ?? 0), napp = d('fiskeNapp') / Math.max(1, d('fiskeForsok'));
-    const med = rik.length ? [...rik].sort((x, y) => x - y)[Math.floor(rik.length / 2)] : 0;
+    // En by gör bara några få turer på tre dygn, och vissa slumpföljder ingen alls, så andelen napp mäts på tillräckligt många försök
+    // (steg 16.3.659): varje tur som en by själv börjar (vem, var och med vilket redskap) görs också om i kopior av byn med andra
+    // slumptal, och byarna körs en i taget tills det är minst FORSOK försök på minst TURER turer. Räcker inte byarna är provet rött
+    const FORSOK = 2000, TURER = 5, KOPIOR = 6, rik: number[] = [];
+    let forsok = 0, nappar = 0, turer = 0, byar = 0, byByten = 0;
+    for (const fro of [6, 7, 3, 4, 5, 2, 8, 9, 10, 11, 12, 13]) {
+      if (forsok >= FORSOK && turer >= TURER) break;
+      const b = plockat(SIM.createState(fro, START)), b0 = b.stat?.fiskeByter ?? 0, sedda = new WeakSet<SIM.Task>();
+      let bMin = -1; // en gång i minuten i spelet, som i 4634 nedan: klockan kan stå på en udda sekund, och slagen är två sekunder
+      byar++;
+      kor(b, 72, v => {
+        const fiskar = SIM.living(v).filter(q => q.task?.act === 'fiske' && q.task.phase === 'do');
+        for (const q of fiskar) if (!sedda.has(q.task!)) {
+          sedda.add(q.task!); turer++;
+          for (let n = 1; n <= KOPIOR; n++) {
+            const k = annanSlump(SIM.cloneState(v), n), f = SIM.byId(k, q.id)!, tur = f.task, f0 = f.fiske?.f ?? 0, n0 = f.fiske?.n ?? 0;
+            for (let i = 0; i < SIM.HOUR / SIM.SEC && f.task === tur; i++) SIM.step(k, 1);
+            forsok += (f.fiske?.f ?? 0) - f0; nappar += (f.fiske?.n ?? 0) - n0;
+          }
+        }
+        const m = Math.floor(v.now / SIM.MIN); if (m === bMin) return; bMin = m;
+        for (const q of fiskar) rik.push(SIM.richness(v, 'fiske', q.task!.tx, q.task!.ty));
+      });
+      byByten += (b.stat?.fiskeByter ?? 0) - b0;
+    }
+    const napp = nappar / Math.max(1, forsok), med = rik.length ? [...rik].sort((x, y) => x - y)[Math.floor(rik.length / 2)] : 0;
     // i testbyn 4634, där alla strandrutor låg nära byn (steg 15.1.199): rikedomen där de fiskar, och platsbytena på tre dygn.
     // 4634 efter 10 dygn fiskar vid en rik strand; testbyarna byts med varje facit (efter 35 dygn är stranden nära byn utfiskad, och
     // efter 25 dygn i facit från c2a6b99f lever bara tre kvar). När byn fiskat tio minuter (10 prov, en gång i minuten) töms platserna
@@ -132,9 +153,9 @@ SCENARIER.fiskbyte = {
       [`i ${t.seed} fiskar de där rikedomen är ${tmed.toFixed(2)} (${trik.length} prov)`, trik.length > 0 && tmed > 0.5],
       [`i ${t.seed} byter fiskaren plats när platsen tömts (${tByt1} gånger innan den tömdes, ${tByt} på tre dygn${tomd ? '' : '; ingen plats tömdes'})`, tByt >= 1],
       [`fiskaren lämnar den tömda platsen (${rik0.toFixed(2)}) inom en timme (${bytte < 0 ? (p.task === tk ? 'stannade' : 'slutade fiska') : Math.round(bytte / SIM.MIN) + ' min'}) för en rikare (${rikNy.toFixed(2)})`, bytte >= 0 && bytte <= SIM.HOUR && rikNy > rik0],
-      [`i byn fiskar de där rikedomen är ${med.toFixed(2)} (medianen av ${rik.length} prov)`, rik.length > 0 && med > 0.5],
-      [`napp per försök: ${(napp * 100).toFixed(1)} % (${d('fiskeNapp')} av ${d('fiskeForsok')})`, napp >= 0.05 && napp <= 0.15],
-      [`fiskaren bytte plats vid vattnet (fiskeByter ${s.stat?.fiskeByter ?? 0}; i byn ${d('fiskeByter')} gånger på tre dygn)`, (s.stat?.fiskeByter ?? 0) > 0],
+      [`i ${byar} byar fiskar de där rikedomen är ${med.toFixed(2)} (medianen av ${rik.length} prov)`, rik.length > 0 && med > 0.5],
+      [`napp per försök: ${(napp * 100).toFixed(1)} % (${nappar} av ${forsok} försök, ${turer} turer i ${byar} byar; minst ${FORSOK} och ${TURER})`, forsok >= FORSOK && turer >= TURER && napp >= 0.05 && napp <= 0.15],
+      [`fiskaren bytte plats vid vattnet (fiskeByter ${s.stat?.fiskeByter ?? 0}; i byarna ${byByten} gånger på tre dygn)`, (s.stat?.fiskeByter ?? 0) > 0],
     ];
   },
 };
