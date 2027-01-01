@@ -23753,7 +23753,7 @@ SCENARIER.giftflytt = {
     // platsen: en by utan plats för paret drar mindre, åt båda hållen
     const trangDar = prova({ rigga: halv, rad: r => { r.hus = 0; r.tal.folk = 5000; } }).ut, stortDar = prova({ rigga: halv, rad: r => { r.hus = 0; r.tal.folk = 30; } }).ut;
     rader.push([`har den andra byn ingen plats flyttar färre dit (${trangDar} av ${N}, mot ${stortDar})`, trangDar < stortDar]);
-    const utanGolv = (trang: boolean) => prova({ rigga: (s, p) => { vanner(s, p, 6); if (trang) for (let i = 0; i < 60; i++) nyInvanare(s, 'k', 30); }, rad: r => { r.hus = 0; } });
+    const utanGolv = (trang: boolean) => prova({ rigga: (s, p) => { for (const a of [16, 16, 15]) barnTill(s, p, a); if (trang) for (let i = 0; i < 60; i++) nyInvanare(s, 'k', 30); }, rad: r => { r.hus = 0; } });
     const luft = utanGolv(false), trangHar = utanGolv(true);
     rader.push([`har byn själv ingen plats flyttar fler ut ur den (${trangHar.ut} av ${N}, mot ${luft.ut})`, trangHar.ut > luft.ut]);
     // små barn följer sin förälder åt båda hållen, och det vuxna barnet stannar
