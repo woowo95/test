@@ -121,8 +121,10 @@ SCENARIER.abborre = {
     // (rensat räknas i bearbetaVid(); en abborre rensas på ett par minuter och syns sällan som uppgift var femte minut)
     let abborreSedd = 0, fangat = 0, rensat = 0;
     const abborrar = (b: State) => (b.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (b.stat?.['fisk_' + k] ?? 0), 0);
+    let byar = 0;
     for (const seed of [3, 1, 2, 4, 5]) {
-      const v = createState(seed, START); medBank(v);
+      if (fangat >= 15) break; // så många räcker för andelen; högst fem byar (steg 16.3.667)
+      byar++; const v = createState(seed, START); medBank(v);
       for (const p of v.people) if (p.tek) delete p.tek.skinnklader; // byn kan inte sy: annars jagar den skinn till kläderna och fiskar inte de första dygnen (grundarna kan sy, steg B.72)
       // fisket räknas tills tre abborrar fångats, högst tolv dygn, och sedan får byn ett dygn på sig att rensa (steg 16.3.667)
       const sedd = (b: State) => { abborreSedd = Math.max(abborreSedd, amountOf(b, 'abborre')); };
@@ -134,7 +136,7 @@ SCENARIER.abborre = {
       ['abborren rensas med händerna, utan kniv', kan],
       ['en abborre blir lika mycket fiskkött, några på en kvart', halv && klar],
       ['fiskköttet är dens som ägde abborren, inte dens som rensade', agare],
-      [`i fem byar kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och minst en tredjedel rensas (${rensat.toFixed(0)} av ${fangat} fångade)`, fangat > 0 && rensat >= Math.max(1, fangat / 3)], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
+      [`i ${byar} byar kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och minst en tredjedel rensas (${rensat.toFixed(0)} av ${fangat} fångade)`, fangat > 0 && rensat >= Math.max(1, fangat / 3)], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
     ];
   },
 };

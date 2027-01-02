@@ -114,7 +114,8 @@ SCENARIER.ved = {
     const hogEmp = getable(s, a, 'flinta') === 0;
     // vanliga byar: elden brinner och ingen fryser ihjäl
     let kyla = 0;
-    for (const seed of [1, 42]) { const v = createState(seed, START); for (let i = 0; i < 10 * STEG_DYGN; i++) step(v, BEAT); kyla += v.people.filter(q => q.cause === 'av kyla').length; }
+    // (det är på vintern man fryser ihjäl: byarna börjar när istiden just kommit, steg 16.3.667)
+    for (const seed of [1, 42]) { const v = createState(seed, START); v.kal = SIM.nyKalender(v.now - 14 * SIM.DAY, 3); for (let i = 0; i < 5 * STEG_DYGN; i++) step(v, BEAT); kyla += v.people.filter(q => q.cause === 'av kyla').length; }
     return [
       [`man eldar med byns ved och sin egen (${fv.toFixed(1)} ved, inte grannens 4)`, far],
       ['elden tar inte någon annans ved', intedras],
@@ -126,7 +127,7 @@ SCENARIER.ved = {
       ['den med låg empati tar andras material sist, och det är en stöld', stold],
       [`den bestulne märker det, och relationen blir ${samre.toFixed(1)} sämre efter vad flintan betydde (högst ${DELA.stoldOp})`, marker],
       ['den med mycket hög empati tar inte andras material', hogEmp],
-      [`ingen fryser ihjäl i två vanliga byar på 10 dygn (10 år i spelet) (${kyla})`, kyla === 0],
+      [`ingen fryser ihjäl i två vanliga byar när istiden börjar, på 5 dygn (5 år i spelet) (${kyla})`, kyla === 0],
     ];
   },
 };
@@ -1178,8 +1179,10 @@ SCENARIER.gorjustnu = {
     const ex: string[] = [];
     const hela = (tk?: Task) => tk ? Math.floor(tk.carry + 1e-9) + Object.values(tk.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0) : 0;
     spar.pa = true;
-    for (const seed of [3, 11, 42]) {
+    for (const [nr, seed] of [3, 11, 42].entries()) {
       const s = createState(seed, START);
+      // byn räknas tills proven räcker: lika många av varje slag från varje by, mer än kraven nedan, högst sex dygn (steg 16.3.667)
+      const racker = () => vidPlats >= 2000 * (nr + 1) && gar >= 1000 * (nr + 1) && barProv >= 500 * (nr + 1) && barVaxer >= 15 * (nr + 1);
       // hur mycket byn själv bär beror på vad den råkar göra; därför går en vuxen ut och samlar på dagen vid den rikaste
       // platsen nära byn, så att provet om bördan alltid har bärande att mäta
       const samlare = living(s).find(q => ageOf(q, s.now) >= SIM.ALDER.vuxen)!, c = bynsMitt(s);
@@ -1188,7 +1191,7 @@ SCENARIER.gorjustnu = {
         if (x < 1 || y < 1 || x >= W - 1 || y >= SIM.H - 1 || SIM.blocked(s, x, y)) continue;
         const r = SIM.richness(s, ACTS.samla.resurs!, x + 0.5, y + 0.5); if (r > rik) { rik = r; mal = { x: x + 0.5, y: y + 0.5 }; }
       }
-      for (let i = 0; i < 6 * 24 * 3600 / BEAT; i++) {
+      for (let i = 0; i < 6 * 24 * 3600 / BEAT && !racker(); i++) {
         if (samlare.died === undefined && samlare.task?.act !== 'samla' && isLight(s.now)) {
           SIM.avbryt(s, samlare); Object.assign(samlare, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
           samlare.task = { act: 'samla', phase: 'go', tx: mal.x, ty: mal.y, until: s.now + 3 * HOUR, carry: 0, dark: false, why: 'Samlar' } as SIM.Task;

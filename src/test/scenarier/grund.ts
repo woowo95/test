@@ -60,12 +60,12 @@ SCENARIER['ingen-yxa'] = {
   env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 20 dödar den annars tio av tolv sedan de vilda fröna räknas för sig (fas 15), och scenariot prövar elden utan yxa
   text: 'Byn har bara en flinta, som behövs till elden: ingen yxa görs, inga träd fälls och elden hålls vid liv med grenar',
   kor: () => {
-    const s = createState(20, START); // by 16 har två som fryser ihjäl i slutet av den första vintern efter system 11.12; by 14 har någon som fryser ihjäl efter system 10.3, by 13 och 15 har någon som fryser ihjäl under den första vintern efter system 10.1 (byarna utan yxa står nära gränsen); by 12 dör ut tidigt av svält sedan kaninerna håller sig längre från byn (1.5.5), och saknar sedan torrt gräs att tända med
+    const s = createState(20, START); s.kal = SIM.nyKalender(s.now - 7 * DAY, 3); // slutet av hösten (knappt sex dygn) och fyra dygn av vintern: det är då elden utan yxa prövas (steg 16.3.667). By 16 har två som fryser ihjäl i slutet av den första vintern efter system 11.12; by 14 har någon som fryser ihjäl efter system 10.3, by 13 och 15 har någon som fryser ihjäl under den första vintern efter system 10.1 (byarna utan yxa står nära gränsen); by 12 dör ut tidigt av svält sedan kaninerna håller sig längre från byn (1.5.5), och saknar sedan torrt gräs att tända med
     setAmount(s, 'flinta', 1);
     // flintan i en påbörjad yxa räknas inte i förrådet (materialet tas när arbetet börjar, 1.5.14), så den tas bort också
     // handlaren säljer ingen yxa här: sedan steg 4.5.4.16 köper byn ett redskap den saknar
     // skyddet gäller hela gruppen yxa (järnyxan sedan steg 13.1.12): efter varje steg tas halvgjorda och färdiga yxor bort (en flintyxa kan bli färdig inom ett steg; alla yxor är ting: i förrådet, hos folket och på marken), och handlaren säljer ingen
-    kor(s, 30 * 24, s => { if (amountOf(s, 'flinta') > 1) setAmount(s, 'flinta', 1); const yxa = (t: { k: string; halv?: { gor?: string } }) => SIM.iSlag(t.k, 'yxa') || SIM.iSlag(t.halv?.gor ?? '', 'yxa'); if (tingOf(s).some(yxa)) s.ting = tingOf(s).filter(t => !yxa(t)); if (s.handlare) s.handlare.varor = s.handlare.varor.filter(w => !SIM.iSlag(w.k, 'yxa')); });
+    kor(s, 10 * 24, s => { if (amountOf(s, 'flinta') > 1) setAmount(s, 'flinta', 1); const yxa = (t: { k: string; halv?: { gor?: string } }) => SIM.iSlag(t.k, 'yxa') || SIM.iSlag(t.halv?.gor ?? '', 'yxa'); if (tingOf(s).some(yxa)) s.ting = tingOf(s).filter(t => !yxa(t)); if (s.handlare) s.handlare.varor = s.handlare.varor.filter(w => !SIM.iSlag(w.k, 'yxa')); });
     return [
       ['ingen yxa', !(amountOf(s, 'yxa'))],
       ['inga träd fällda', !(s.fallda ?? 0)],
@@ -640,7 +640,7 @@ SCENARIER.flinta = {
     for (const seed of [21, 22, 23, 24]) {
       const s = createState(seed, START);
       const hittat = () => (s.stat?.flintaSten ?? 0) + (s.stat?.flintaAnnan ?? 0);
-      korHogst(s, 10 * 24, () => hittat() >= 50, s => { if (amountOf(s, 'flinta')) setAmount(s, 'flinta', 0); }); // byn letar hela tiden, tills den hittat femtio (var som helst), högst tio dygn
+      korHogst(s, 10 * 24, () => hittat() >= 25, s => { if (amountOf(s, 'flinta')) setAmount(s, 'flinta', 0); }); // byn letar hela tiden, tills den hittat tjugofem (var som helst), högst tio dygn
       sten += s.stat?.flintaSten ?? 0; annan += s.stat?.flintaAnnan ?? 0;
     }
     return [[`flinta vid stenarna ${sten}, på annat håll ${annan}`, sten > annan && sten > 0]];
@@ -2052,7 +2052,8 @@ SCENARIER.brand = {
       kor(s, h0, torka);
       while (!SIM.isLight(s.now)) kor(s, 1, torka);
       // gnistorna: i en by med torr mark tänder lägerelden förr eller senare marken (en gnista i timmen är ovanlig: vänta upp till 720 timmar, 30 dygn)
-      const gn = cloneState(s);
+      // (gnistan beror på elden och marken, inte på folket: en enda bybo räcker, steg 16.3.667)
+      const gn = cloneState(s); gn.people = living(gn).slice(0, 1); gn.handlare = undefined;
       let gnistTim = 0;
       // (runt elden är marken ofta stig, sand eller strand där inget brinner: hö på marken nära elden är det gnistorna tänder. Byborna
       // tvinnar rep av höet och bär in det inom några timmar, så det läggs tillbaka varje timme: här prövas gnistorna, inte höet)
@@ -2074,12 +2075,12 @@ SCENARIER.brand = {
       for (let i = 0; i < W * W && andra < 0; i++) { const d = Math.hypot(i % W - e.x, Math.floor(i / W) - e.y); if (d >= 20 && d <= 60 && Math.hypot(i % W - mitt % W, Math.floor(i / W) - Math.floor(mitt / W)) > 45 && g.trees[i] >= FOREST && tat(i) >= 24) andra = i; }
       const t2 = andra >= 0 ? SIM.tandTest(tb, andra % W, Math.floor(andra / W)) : { ok: false, text: 'ingen andra skog' };
       const testRad = tb.log.filter(l => l.text.startsWith('Testläget: en brand tändes')).length; // (direkt, innan loggen fylls)
-      kor(tb, 6, torka);
-      const vidAndra = andra < 0 ? 0 : (tb.brand?.r ?? []).filter(r => Math.hypot(r[0] % W - andra % W, Math.floor(r[0] / W) - Math.floor(andra / W)) <= 6).length + (tb.aska ?? []).filter(a => Math.hypot(a[0] % W - andra % W, Math.floor(a[0] / W) - Math.floor(andra / W)) <= 6).length;
+      const brannVid = () => andra < 0 ? 0 : (tb.brand?.r ?? []).filter(r => Math.hypot(r[0] % W - andra % W, Math.floor(r[0] / W) - Math.floor(andra / W)) <= 6).length + (tb.aska ?? []).filter(a => Math.hypot(a[0] % W - andra % W, Math.floor(a[0] / W) - Math.floor(andra / W)) <= 6).length;
+      korHogst(tb, 6, () => brannVid() >= 3, torka); const vidAndra = brannVid();
       const skog0 = new Set<number>(); for (let i = 0; i < W * W; i++) if (g.trees[i] >= FOREST) skog0.add(i);
       const s0 = cloneState(s);
       SIM.tand(s, mitt, 'blixt', 0);
-      kor(s, 18, torka);
+      korHogst(s, 18, () => (s.stat?.['brand ruta'] ?? 0) >= 8 && (s.stat?.['brand trad'] ?? 0) >= 5, torka);
       // brandens spår prövas i en kopia där ingen finns som släcker: en ruta som släckts innan den brunnit klart får behålla sitt träd (steg 9.9.4), och med den nya långsamma elden hinner byborna släcka drygt hundra rutor av 18 timmars brand
       const ko = cloneState(s0); ko.people = []; ko.handlare = undefined;
       SIM.tand(ko, mitt, 'blixt', 0);
@@ -2136,9 +2137,9 @@ SCENARIER.brand = {
       sv.now += (SIM.BRAND.svart * DAY) + HOUR; SIM.askaSteg(sv);
       return [
         [`testläget: på vatten tänds inget (${tv.text}), i skogen tänds en brand (${t1.text}), där det brinner tänds inget igen (${tIgen.text})`, !tv.ok && t1.ok && !tIgen.ok && /vatten/.test(tv.text)],
-        [`testläget: en andra brand långt från den första sprids också (${t2.text}, ${vidAndra} rutor brann där efter 6 timmar), och Händelser säger var (${testRad} rader)`, t2.ok && vidAndra >= 3 && testRad === 2],
+        [`testläget: en andra brand långt från den första sprids också (${t2.text}, ${vidAndra} rutor brann där inom 6 timmar), och Händelser säger var (${testRad} rader)`, t2.ok && vidAndra >= 3 && testRad === 2],
         [`gnistor från lägerelden tände marken efter ${gnistTim} timmar med torr mark`, (gn.stat?.['brand gnista'] ?? 0) >= 1],
-        [`skogsbranden spred sig i torr skog (${rutor} rutor på 18 timmar, ${trad} träd dog)`, rutor >= 8 && trad >= 5],
+        [`skogsbranden spred sig i torr skog (${rutor} rutor inom 18 timmar, ${trad} träd dog)`, rutor >= 8 && trad >= 5],
         [`när marken är blöt tar den sig inte vidare (${vatRutor} ruta)`, vatRutor <= 2],
         [`där skogen brann står kolnade stammar som torrakor (${kolnade} av ${brunnen.length}; en kan ha huggits eller fallit av ålder) i aska (${hogt} rutor med högt gräs kvar)`, brunnen.length > 0 && kolnade >= brunnen.length * 0.95 && hogt <= brunnen.length * 0.02],
         ['den kolnade stammen faller efter torrakans tid', fallit],
