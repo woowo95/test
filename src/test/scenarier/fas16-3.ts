@@ -23885,7 +23885,7 @@ SCENARIER.giftflytt = {
 
 SCENARIER.gastmatsack = {
   lang: true,
-  text: 'Steg 16.3.590: gästen har mat för vägen hem. En gäst från en by i världen packar ur hembyns mat efter resans längd, som byns egna färder: den med lång väg har mat som räcker hem när hen kommer och behöver inte be, och hembyns mat minskar lika mycket som hen packade. Från en by med lite mat har gästen mindre, och från en by där vägen skulle bli hens död kommer ingen. Det som är kvar går tillbaka till byn. De som flyttar hit har det som är kvar av färdens packning, och handlaren äter ur sin färds packning i stället för att ha en matsäck till',
+  text: 'Steg 16.3.590: gästen har mat för vägen hem. En gäst från en by i världen packar ur hembyns mat efter resans längd, som byns egna färder: den med lång väg har mat som räcker hem när hen kommer och behöver inte be, och hembyns mat minskar lika mycket som hen packade. Från en by med lite mat har gästen mindre, och från en by där vägen skulle bli hens död kommer ingen. Det som är kvar går tillbaka till byn. Budet med lösen för en fånge packar likadant, och kan byn inte ge det mat för resan uteblir lösen. De som flyttar hit har det som är kvar av färdens packning, och handlaren äter ur sin färds packning i stället för att ha en matsäck till',
   kor: () => {
     const ut: [string, boolean][] = [], per = SIM.matPerResenar();
     const { s: s0, f } = foretagBy(), vl0 = s0.varld!;
@@ -23908,6 +23908,24 @@ SCENARIER.gastmatsack = {
     { // hemma igen: det som är kvar efter vägen går till byn, det torkade som torkat
       const { s, r, g } = kom(lang, 4000), m0 = r.tal.mat, h0 = r.hallbar!, kvar = g!.gast!.mat! - hem(lang); delete g!.gast!.varor; SIM.gastHemIgen(s, g!);
       ut.push([`hemma igen lägger gästen tillbaka de ${kvar} portioner hen har kvar (${r.tal.mat - m0}, varav ${(r.hallbar ?? 0) - h0} som håller)`, kvar > 0 && r.tal.mat - m0 === kvar && (r.hallbar ?? 0) - h0 === kvar]);
+    }
+    { // budet med lösen för en fånge går ensamt, som gästen: maten ur hembyn, och det som är kvar går tillbaka
+      const losen = (k: SIM.Klan, mat: number) => {
+        const s = SIM.cloneState(s0), r = SIM.radNr(s.varld!, k.rad!)!; s.seder.v.fejd = 0; s.styre = undefined;
+        r.tal.mat = mat; r.hallbar = Math.floor(mat / 2); r.resMat = undefined as SIM.VarldRad['resMat']; r.tal.silver = 200;
+        const p = SIM.gastAv(s, rovarGang(s, 1, undefined, { klan: k.id }).folk[0])!; SIM.geUpp(s, p);
+        SIM.satt(s, p, SIM.housesOf(s)[0], 'Tagen i scenariot'); Object.assign(p.gast!, { tagen: s.now, vald: 1, losen: { t: s.now, till: s.now + 4 * SIM.DAY } });
+        SIM.fangeOde(s);
+        const bud = s.people.find(q => q.gast?.losenFor === p.id);
+        return { s, r, p, bud, mat: bud?.gast!.mat, tog: mat - r.tal.mat, betalt: 200 - r.tal.silver, saknas: bud && SIM.gastSaknas(s, bud) };
+      };
+      const bL = losen(lang, 4000), bK = losen(kort, 4000);
+      ut.push([`budet med lösen från byn ${lang.dygn} dygn bort har ${bL.mat} portioner och behöver ${hem(lang)} hem, det från byn ${kort.dygn} dygn bort ${bK.mat} av ${hem(kort)}, och inget av dem saknar mat (${bL.saknas}, ${bK.saknas})`, bL.mat! >= hem(lang) && bK.mat! >= hem(kort) && bL.mat! > bK.mat! && bL.saknas === 0 && bK.saknas === 0]);
+      ut.push([`hembyns mat minskar lika mycket som budet packade, för vägen hit och hem: ${bL.tog} och ${bK.tog}, och lösen är betald (${bL.betalt} silver)`, bL.tog === bL.mat! + hem(lang) && bK.tog === bK.mat! + hem(kort) && bL.betalt > 0]);
+      const m0 = bL.r.tal.mat, kvar = bL.mat! - hem(lang), b = bL.bud!, kant = SIM.kantMot(bL.s, lang.id)!; b.gast!.fas = 'gar'; b.x = kant.x; b.y = kant.y; SIM.framlingSteg(bL.s, 1);
+      ut.push([`när budet gått hem får byn tillbaka de ${kvar} portioner det har kvar (${bL.r.tal.mat - m0})`, !bL.s.people.includes(b) && kvar > 0 && bL.r.tal.mat - m0 === kvar]);
+      const bE = losen(lang, 0);
+      ut.push([`har hembyn ingen mat för resan kommer inget bud, lösen blir kvar i byn (${bE.betalt} silver betalt) och ledaren väljer på nytt`, !bE.bud && bE.tog === 0 && bE.betalt === 0 && !bE.p.gast?.losen && (bE.s.stat?.fange_losen_uteblev ?? 0) > (s0.stat?.fange_losen_uteblev ?? 0)]);
     }
     { // en gäst utan hemby i världen har det som förut
       const s = SIM.cloneState(s0), g = SIM.framling(s, { ja: false })!;

@@ -283,5 +283,6 @@ SLAGHINDER.push(s => gasterNu(s).length ? KLOCKA.slag : undefined);
 // vapnets kast (strid.ts, som sätter kroken): en direkt import av strid.ts ger en importcirkel
 export const gastVapenKrok: { kast: (v: string) => { reserv?: true } | undefined; ar: (k: string) => boolean } = { kast: () => undefined, ar: () => false };
 // maten gästen saknar (steg 16.3.558): gastmat.ts sätter krokarna, för en direkt import ger en importcirkel. steg: hen äter, byter och ber;
-// stannar: hen väntar tills maten räcker hem; folkIn: färdfolket går in på kartan; med: gästen kom med sin färd; ut: hen är hos den igen
-export const gastMatKrok: { steg: (s: State, p: Person, dtSec: number) => void; stannar: (s: State, p: Person) => boolean; folkIn: (s: State) => void; med: (s: State, p: Person, fard: number) => void; ut: (s: State, p: Person) => void } = { steg: () => {}, stannar: () => false, folkIn: () => {}, med: () => {}, ut: () => {} };
+// stannar: hen väntar tills maten räcker hem; folkIn: färdfolket går in på kartan; med: gästen kom med sin färd; ut: hen är hos den igen;
+// packar: matsäcken ur hembyns mat för den som går ensam ('ej': resan ställs in, steg 16.3.590)
+export const gastMatKrok: { steg: (s: State, p: Person, dtSec: number) => void; stannar: (s: State, p: Person) => boolean; folkIn: (s: State) => void; med: (s: State, p: Person, fard: number) => void; ut: (s: State, p: Person) => void; packar: (s: State, r: import('./radtal').VarldRad | undefined, namn: string, gastDygn: number) => { mat: number; torr: number } | 'ej' | undefined } = { steg: () => {}, stannar: () => false, folkIn: () => {}, med: () => {}, ut: () => {}, packar: () => undefined };

@@ -124,22 +124,24 @@ function valj(s: State, p: Person) {
   count(s, 'fange_val_' + id);
   RADER[id].gor(s, p);
 }
+function losenUteblev(s: State, p: Person) {
+  const g = p.gast!;
+  g.losen = undefined; (g.utan ??= []).push('losen'); count(s, 'fange_losen_uteblev'); valj(s, p);
+}
 // budet med lösen: när tiden är inne kommer det om hembyn fortfarande kan betala, annars väljs på nytt utan raden
 function losenSteg(s: State, p: Person) {
   const g = p.gast!, l = g.losen!;
   if (l.bud === undefined && s.now >= l.t) {
     const h = hemby(s, p);
-    if (!h?.r || !losenKan(s, p)) { g.losen = undefined; (g.utan ??= []).push('losen'); count(s, 'fange_losen_uteblev'); valj(s, p); return; }
-    // hembyn betalar med det den har (losenVaror), och sändebudet bär det
-    if (!h.r.syn) { g.losen = undefined; (g.utan ??= []).push('losen'); valj(s, p); return; }
-    const bud = sandebud(s, h.r.nr, 'besked', losenVaror(h.r));
-    if (!bud) { g.losen = undefined; (g.utan ??= []).push('losen'); valj(s, p); return; }
+    // hembyn betalar med det den har (losenVaror), och sändebudet bär det. Har byn inte mat för budets resa kommer inget
+    const r = h?.r, bud = r && losenKan(s, p) ? sandebud(s, r.nr, 'besked', () => losenVaror(r)) : undefined;
+    if (!bud) { losenUteblev(s, p); return; }
     bud.gast!.losenFor = p.id; l.bud = bud.id;
     count(s, 'fange_losen_bud');
     return;
   }
   // budet kom aldrig fram (det dog eller gick): ledaren väljer på nytt utan lösen
-  if (s.now >= l.till && p.fange) { g.losen = undefined; (g.utan ??= []).push('losen'); count(s, 'fange_losen_uteblev'); valj(s, p); }
+  if (s.now >= l.till && p.fange) losenUteblev(s, p);
 }
 // budet har pratat med ledaren: lösen läggs i förrådet och fången följer med hem
 budKrok.losen = (s, bud) => {

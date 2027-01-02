@@ -330,15 +330,19 @@ export function regulate(s: State, dtSec: number) {
 // Budet går in på kartan från kanten mot grannbyn, går till ledaren (eller elden), pratar med hen en stund som främlingen gör,
 // och efter samtalet verkar beskedet: huvudbyns syn på grannbyn går upp (vänligt) eller ner (ovänligt). En gåva läggs i
 // förrådet, som hela saker. Dör budet eller går det innan samtalet är klart ändrar det inget, och det den döda bar ligger kvar på
-// marken (gastTingBort). Sedan går hen hem igen
-export function sandebud(s: State, fran: number, ton: import('./byhandling').BeskedTon, gava?: import('./handel').HVara[], vem?: { namn: string; sex: 'm' | 'k'; fodd?: number }, fard?: number) {
+// marken (gastTingBort). Sedan går hen hem igen. Budet som kom med en färd äter ur dess packning; det som går ensamt (lösen för en
+// fånge) packar ur hembyns mat som andra gäster (gastMatKrok.packar, steg 16.3.590), och ställs resan in kommer inget bud. gava som
+// funktion tar varorna ur byn först när budet ger sig av
+export function sandebud(s: State, fran: number, ton: import('./byhandling').BeskedTon, gava?: import('./handel').HVara[] | (() => import('./handel').HVara[]), vem?: { namn: string; sex: 'm' | 'k'; fodd?: number }, fard?: number) {
   const rad = s.varld?.rader?.find(r => r.nr === fran), k = rad?.syn;
   if (!k) return undefined;
   const sex0 = rnd(s, 'klan') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'klan'), sex = vem?.sex ?? sex0, namn = vem?.namn ?? namn0, age = 25 + rnd(s, 'klan') * 20;
+  const mat = fard === undefined ? gastMatKrok.packar(s, rad, namn, k.dygn ?? 0) : undefined;
+  if (mat === 'ej') return undefined;
   const id = nyttGastId(s), ut = kantMot(s, k.id) ?? kanten(s, W / 2, 0);
-  const p = nyGast(s, { id, namn, sex, fodd: vem?.fodd ?? s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
+  const p = nyGast(s, { id, namn, sex, fodd: vem?.fodd ?? s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran, ...mat }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
   gastKommer(s, p);
-  if (gava) gastBar(s, p, gava); // budets ting i bördan (steg 16.3.243)
+  if (gava) gastBar(s, p, typeof gava === 'function' ? gava() : gava); // budets ting i bördan (steg 16.3.243)
   if (fard !== undefined) gastMatKrok.med(s, p, fard); // färden väntar på hen (steg 16.3.558)
   count(s, 'sandebudKommer');
   log(s, `Ett sändebud från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);

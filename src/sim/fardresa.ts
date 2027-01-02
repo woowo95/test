@@ -159,7 +159,7 @@ function packaResa(s: State, vl: Varlden, f: RadFard): boolean {
   count(s, 'fard packade mat', mat);
   return true;
 }
-// gästen som går ensam hit från byn r och hem igen (foretagsgast.ts, steg 16.3.590) packar som en färd med en person: samma räkning,
+// gästen som går ensam hit från byn r och hem igen (foretagsgast.ts och sandebud i liv.ts, steg 16.3.590) packar som en färd med en person: samma räkning,
 // samma förråd och samma skäl att ställa in. Svarar med portionerna som är kvar när hen är framme (gastDygn in i byn är ätna, det
 // färska först) och hur många av dem som är torkade; 'ej' när resan ställs in, och undefined utan väg i världen att räkna på
 export function gastPackar(s: State, r: VarldRad | undefined, namn: string, gastDygn: number): { mat: number; torr: number } | 'ej' | undefined {

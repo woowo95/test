@@ -11,9 +11,9 @@ import { ALDER, KROPP, REL, ageOf, count, living, log } from './folk';
 import { matFragor, medByte, stannaTid, type MatVantan } from './frammemat';
 import { FOOD, SAKER, isFood, pengarSlag } from './saker';
 import { fardPerson } from './fardfolk';
-import { fardSaknas, matI } from './fardresa';
+import { fardSaknas, gastPackar, gastPackarUr, matI } from './fardresa';
 import { gastMat } from './gastvardag';
-import { GASTSORTER, gastGar, gastMatKrok, nyGast, nyttGastId, type GastSortDef } from './gast';
+import { GASTSORTER, gastGar, gastMatKrok, hemkrok, nyGast, nyttGastId, type GastSortDef } from './gast';
 import { gastBytPart, handlarPart } from './handel';
 import { klanById } from './klaner';
 import { vaken } from './handlingar';
@@ -160,4 +160,6 @@ export function fardgastSteg(s: State, p: Person, dtSec: number) {
   g.fas = 'gar';
   if (!ut || gaMot(s, p, ut.x, ut.y, dtSec, s.now - dtSec * SEC) < 0.5) gastGar(s, p.id, true);
 }
-gastMatKrok.steg = gastMatSteg; gastMatKrok.stannar = gastStannar;
+// gästen är hemma igen: det som är kvar av matsäcken går tillbaka till hembyn, för alla som packade där (steg 16.3.590)
+hemkrok.push((s, p) => { const vl = s.varld, by = gastHemRad(s, p), r = vl && by !== undefined ? radNr(vl, by) : undefined; if (r) gastPackarUr(r, p.gast!, klanById(s, p.gast!.klan)?.dygn ?? 0); });
+gastMatKrok.steg = gastMatSteg; gastMatKrok.stannar = gastStannar; gastMatKrok.packar = gastPackar;
