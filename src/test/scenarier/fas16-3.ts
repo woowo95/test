@@ -23769,3 +23769,67 @@ SCENARIER.giftflytt = {
     return rader;
   },
 };
+
+SCENARIER.rojkostnad = {
+  text: 'Steg 16.3.686: röjningen och stubbarna vägs som det arbetet ger delat med hela arbetet. En plats med tio träd väger en tiondel så mycket som en med ett enda träd och samma brist, och likadant med buskar och stubbar. När träden fälls ett och ett sjunker kostnaden lika fort som bristen, så att det sista trädet väger lika mycket som det första och ett påbörjat röjande blir klart. Stubbarna under ett hus har redan bara sin egen del av husets brist och väger lika mycket i timmen som huset',
+  kor: () => {
+    const W = SIM.W, nara = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+    // en by utan något annat att röja, och en rad på tjugo fria rutor nära den
+    const s = SIM.createState(3, START); klockan(s, 9); tandEld(s, 20); setFood(s, 3000);
+    s.stationer = []; s.falt = []; s.stubbar = []; s.stockar = []; s.lagren = [];
+    const g = SIM.groundOf(s), e = SIM.eldPlats(s), fri = (x: number, y: number) => SIM.inMap(x, y) && SIM.usable(s, x, y);
+    for (const i of SIM.skaRojas(s)) g.trees[i] = 0;
+    for (const v of SIM.straken(s).vagar) for (const i of v.rutor) { g.trees[i] = 0; g.buske![i] = 0; }
+    const at = Array.from({ length: 41 * 41 }, (_, k) => ({ x: Math.floor(e.x) - 20 + k % 41, y: Math.floor(e.y) - 20 + Math.floor(k / 41) }))
+      .filter(q => Array.from({ length: 20 }, (_, k) => fri(q.x + k, q.y)).every(Boolean))
+      .sort((a, b) => Math.abs(a.y - e.y) + Math.abs(a.x + 10 - e.x) - Math.abs(b.y - e.y) - Math.abs(b.x + 10 - e.x))[0];
+    if (!at) return [['tjugo fria rutor i rad', false]];
+    const ruta = (k: number) => at.y * W + at.x + k;
+    for (let k = 0; k < 20; k++) { g.trees[ruta(k)] = 0; g.buske![ruta(k)] = 0; }
+    const lager = (b: SIM.State, w: number) => { b.lagren = [{ x: at.x, y: at.y, w, h: 1, namn: 'Skogslagret', prio: 3, rojs: true }]; b.byggV = (b.byggV ?? 0) + 1; };
+    // en lagerplats på w rutor med n träd eller buskar
+    const plats = (w: number, n: number, sly = false) => {
+      const b = SIM.cloneState(s), m = SIM.groundOf(b); lager(b, w);
+      for (let k = 0; k < n; k++) if (sly) { m.buske![ruta(k)] = SIM.BUSKE; m.cover[ruta(k)] = 1; } else m.trees[ruta(k)] = 1;
+      return { brist: sly ? SIM.buskBrist(b) : SIM.rojBrist(b), v: SIM.projektVarde(b, 'rojning') };
+    };
+    const tio = plats(20, 10), ett = plats(2, 1), tioB = plats(20, 10, true), enB = plats(2, 1, true), tomt = plats(20, 0);
+    const foljd = Array.from({ length: 10 }, (_, k) => plats(10, 10 - k).v);
+    // stubbarna på ett fält som röjs: bristen är hela fältets
+    const falt = (n: number) => {
+      const b = SIM.cloneState(s);
+      b.falt = [{ id: 99, x: at.x, y: at.y, w: n, dir: 1, n, agare: living(b)[0]!.id, steg: 'roja', klara: 0, kvar: SIM.ODLING.rojaMin * SIM.MIN, rord: b.now } as SIM.Falt];
+      b.stubbar = Array.from({ length: n }, (_, k) => ({ x: at.x + k, y: at.y, t: b.now, v: 1 })); b.byggV = (b.byggV ?? 0) + 1;
+      return { brist: SIM.stubbBrist(b), v: SIM.projektVarde(b, 'stubbe') };
+    };
+    const tioS = falt(10), enS = falt(1);
+    // ett planerat hus med buskar eller stubbar på rutorna
+    const h = SIM.cloneState(s); byggare(h); h.byggSok = undefined; SIM.planBuild(h);
+    const hus = housesOf(h)[0], bitar = hus ? bitsOf(h).filter(b => b.hus === hus.id && b.b < 1) : [];
+    if (bitar.length < 10) return [['ett planerat hus med tio rutor att bygga', false]];
+    const iHus = (n: number, sly: boolean) => {
+      const b = SIM.cloneState(h), m = SIM.groundOf(b); b.lagren = [];
+      for (const q of bitar) { m.trees[q.y * W + q.x] = 0; m.buske![q.y * W + q.x] = 0; }
+      const pa = bitar.slice(0, n);
+      if (sly) for (const q of pa) { m.buske![q.y * W + q.x] = SIM.BUSKE; m.cover[q.y * W + q.x] = 1; }
+      else b.stubbar = pa.map(q => ({ x: q.x, y: q.y, t: b.now, v: 1 }));
+      SIM.touch(b); SIM.gridOf(b);
+      return { brist: sly ? SIM.buskBrist(b) : SIM.stubbBrist(b), v: SIM.projektVarde(b, sly ? 'rojning' : 'stubbe'), tim: SIM.husArbete(b).get(hus!.id)! / SIM.HOUR };
+    };
+    const husTio = iHus(10, true), husEn = iHus(1, true), husS = iHus(10, false);
+    // byn röjer platsen med tio träd: det första trädet och sedan resten
+    const r = SIM.cloneState(s); lager(r, 10); for (let k = 0; k < 10; k++) SIM.groundOf(r).trees[ruta(k)] = 1;
+    for (const p of vuxna(r).slice(0, 2)) SIM.addTool(r, 'yxa', p);
+    const kvar = () => Array.from({ length: 10 }, (_, k) => SIM.groundOf(r).trees[ruta(k)]).filter(t => t >= SIM.FOREST).length;
+    let forst = -1, tim = 0; for (; tim < 5 * 24 && kvar() > 0; tim++) { kor(r, 1); if (forst < 0 && kvar() < 10) forst = tim + 1; }
+    return [
+      [`tio träd väger en tiondel av ett träd med samma brist (${tio.brist} och ${ett.brist}: ${tio.v.toFixed(3)} mot ${ett.v.toFixed(3)})`, tio.brist === ett.brist && ett.v > 0 && nara(tio.v * 10, ett.v)],
+      [`tio buskar väger en tiondel av en buske med samma brist (${tioB.brist} och ${enB.brist}: ${tioB.v.toFixed(3)} mot ${enB.v.toFixed(3)})`, tioB.brist === enB.brist && enB.v > 0 && nara(tioB.v * 10, enB.v)],
+      [`tio stubbar på ett fält väger en tiondel av en stubbe med samma brist (${tioS.brist} och ${enS.brist}: ${tioS.v.toFixed(3)} mot ${enS.v.toFixed(3)})`, tioS.brist === enS.brist && enS.v > 0 && nara(tioS.v * 10, enS.v)],
+      [`tio buskar under ett hus väger en tiondel av en (${husTio.brist} och ${husEn.brist}: ${husTio.v.toFixed(3)} mot ${husEn.v.toFixed(3)})`, husTio.brist === husEn.brist && husEn.v > 0 && nara(husTio.v * 10, husEn.v)],
+      [`en av tio stubbar under ett hus väger sin del av huset delad med sin egen tid, lika mycket i timmen som huset (${husS.v.toFixed(3)}, huset har ${husS.tim.toFixed(1)} timmar kvar)`, husS.v > 0 && nara(husS.v / enS.v, husS.brist) && husS.brist < 0.1],
+      [`det sista trädet på platsen väger lika mycket som det första (${foljd.map(v => v.toFixed(3)).join(', ')}), och den tomma platsen inget (${tomt.v})`, foljd.every(v => nara(v, foljd[0]!)) && tomt.v === 0],
+      [`byn röjer hela platsen när den har börjat (det första trädet efter ${forst} timmar, ${kvar()} av 10 kvar efter ${tim})`, forst > 0 && kvar() === 0],
+    ];
+  },
+};

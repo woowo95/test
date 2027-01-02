@@ -34,7 +34,7 @@ import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
 import { varnaVikt, vana } from './seder';
-import { SKOG, harHinder, hinderAttTa, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
+import { harHinder, hinderAttTa, stamTill, fallTid, fellingTiles, finnsAttTa, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, rojKvar, slySpot, type PlatsKvar, stamEllerTrad, stubbKvar, stubbeSpot, stubbeUppgift, buskBrist } from './skog';
 import { freeTools, harReceptVatten, tingOf, ledigaRedskap } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer, turUtsikt } from './mattimme';
@@ -138,6 +138,9 @@ export const PROJEKT_TAL = balans('projekt', {
 // värdet av ett arbete (steg 16.3.650): nyttan det ger delat med det det kostar i arbete och material. Projekten, underhållet, husen
 // som byggs ut och påfyllningen av förråden räknas alla med det, så att talen går att jämföra
 export const vardePerKostnad = (nytta: number, kostnad: number) => nytta / Math.max(PROJEKT_TAL.minKostnad, kostnad);
+// det kostar att tömma en plats (steg 16.3.686): tiden för alla träd, buskar eller stubbar som står kvar där. minKostnad gäller vart och
+// ett av dem, så att tio träd kostar tio gånger så mycket som ett, hur fort ett än går
+const platsKostnad = (q: PlatsKvar) => Math.max(1, q.n) * Math.max(PROJEKT_TAL.minKostnad, q.tim * ARBETE);
 // vikten för projektet k i PROJEKT_TAL, eller annars om det inte har en egen rad
 const viktAv = (k: string, annars: number) => (PROJEKT_TAL as Record<string, number>)[k] ?? annars;
 // det ett recept kostar: materialets värde och arbetstiden (varde.ts). Ett av eller räknas med det första, som värdet (ettAv, steg 16.3.163)
@@ -480,8 +483,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // eller ett lager ska stå röjs med händerna (steg 16.3.202), före träden när de står mest i vägen
   rojning: {
     namn: 'Röjning', vikt: PROJEKT_TAL.rojning, skal: 'Träd eller buskar står där något ska stå',
-    brist: s => Math.max(rojBrist(s), slyBrist(s), buskBrist(s)), // hur stor del som är kvar att röja (steg 12.1.174), också slyet i stråken (steg 13.8.16)
-    kostnad: () => SKOG.fallTim * ARBETE,
+    brist: s => rojKvar(s).b, // hur stor del som är kvar att röja (steg 12.1.174), också slyet i stråken (steg 13.8.16)
+    kostnad: s => platsKostnad(rojKvar(s)),
     kan: (s, p) => freeTools(s, p, 'yxa') > 0 && !!rojSpot(s, p) || ageOf(p, s.now) >= ALDER.hjalper && !!slySpot(s, p),
     uppgift: (s, p) => {
       const o = freeTools(s, p, 'yxa') > 0 ? overHusUppgift(s, p) : undefined; if (o) return o;
@@ -494,8 +497,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // stubbarna där något ska stå och i gångstråken grävs bort först (steg 6.5.7 och 16.3.278, skog.ts)
   stubbe: {
     namn: 'Gräva bort stubbar', vikt: PROJEKT_TAL.stubbe, skal: 'Stubbar står i vägen för ett bygge, ett lager, ett fält eller ett gångstråk',
-    brist: s => stubbBrist(s), // bristen av det stubbarna står i vägen för: ett bygge, ett fält, en lagerplats (steg 16.3.171) eller ett gångstråk (steg 16.3.278)
-    kostnad: () => SKOG.stubbeMin / 60 * ARBETE,
+    brist: s => stubbKvar(s).b, // bristen av det stubbarna står i vägen för: ett bygge, ett fält, en lagerplats (steg 16.3.171) eller ett gångstråk (steg 16.3.278)
+    kostnad: s => platsKostnad(stubbKvar(s)),
     kan: (s, p) => !!stubbeSpot(s, p),
     uppgift: (s, p) => stubbeUppgift(s, p),
   },

@@ -19,7 +19,7 @@ import { workRate } from './ekonomi';
 import { kroppFart } from './gang';
 import { kunnaFart } from './kunna';
 import { balans } from './balans';
-import { faltBrist, faltOf, faltRuta } from './odling';
+import { ODLING, faltBrist, faltOf, faltRuta } from './odling';
 import { stubbeOn, stubbRutor } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
 import { husArbete, stubbDel } from './husarbete';
@@ -124,7 +124,18 @@ export function skaRojas(s: State) {
   return ut;
 }
 // bristen i projektet rojning (steg 12.1.174): hur stor del av en plats som har träd kvar, den plats där mest är kvar
-export const rojBrist = (s: State) => { const g = groundOf(s); let b = 0; for (const r of rojPlatser(s)) if (r.length) b = Math.max(b, r.filter(i => g.trees[i] >= FOREST).length / r.length); return b; };
+export const rojBrist = (s: State) => tradKvar(s).b;
+// det som står kvar på en plats (steg 16.3.686): bristen b det ger, hur många träd, buskar eller stubbar det är (n) och hur många
+// timmar vart och ett tar (tim). Projekten rojning och stubbe räknar bristen och kostnaden på samma plats: den med störst brist, och
+// bland lika den med minst kvar
+export interface PlatsKvar { b: number; n: number; tim: number }
+const mest = (pl: PlatsKvar[]) => pl.reduce((a, q) => q.b > a.b || q.b === a.b && q.b > 0 && q.n * q.tim < a.n * a.tim ? q : a, { b: 0, n: 0, tim: 0 });
+function tradKvar(s: State) {
+  const g = groundOf(s);
+  return mest(rojPlatser(s).filter(r => r.length).map(r => { const n = r.filter(i => g.trees[i] >= FOREST).length; return { b: n / r.length, n, tim: SKOG.fallTim }; }));
+}
+// det som ska röjas på platsen där mest är kvar: träden, slyet i stråken eller buskarna
+export const rojKvar = (s: State): PlatsKvar => iFraga(s, 'rojKvar', () => mest([tradKvar(s), slyKvar(s), buskKvar(s)]));
 // rutan i gångstråken tas i tur och ordning (steg 9.2.35 och 16.3.278): rutan framför en dörr först, sedan resten av stråken
 const STRAK_FORE = 1000; // så många rutors väg går en ruta i turen före nästa: längre än kartan är bred
 // trädet att fälla först av dem som ska röjas: framför dörrarna, sedan i resten av stråken, där folk går varje dag, sedan de andra,
@@ -145,17 +156,28 @@ export const arSly = (g: Ground, i: number) => (g.trees[i] > 0 && g.trees[i] < F
 // buskarna där något ska stå (steg 16.3.202): på en husplats (eller en annan ruta som byggs) väger busken som bygget den står i
 // vägen för, som stubben (stubbHinder), och i en lagerplats som träden där (rojBrist), efter hur stor del av platsen som har buskar.
 // Under en station tar den som ställer dit den bort busken (stationPaMarken i mark.ts), och på ett fält röjs den med fältet
-export function buskHinder(s: State): Map<number, number> {
-  const g = groundOf(s), ut = new Map<number, number>();
-  for (const q of bitsOf(s)) if (q.b < 1) { const i = q.y * W + q.x; if (arBuske(g, i)) ut.set(i, 1); } // en färdig del hindras inte, och under en vägg går busken inte att nå
+function buskPlatser(s: State) {
+  const g = groundOf(s), ut: { b: number; rutor: number[] }[] = [], bygge = new Map<number, number[]>();
+  for (const q of bitsOf(s)) if (q.b < 1) { // en färdig del hindras inte, och under en vägg går busken inte att nå
+    const i = q.y * W + q.x; if (!arBuske(g, i)) continue;
+    const r = q.hus === undefined ? undefined : bygge.get(q.hus);
+    if (r) { r.push(i); continue; }
+    const rutor = [i]; ut.push({ b: 1, rutor }); if (q.hus !== undefined) bygge.set(q.hus, rutor); // huset är en plats, och en bit utan hus är sin egen
+  }
   for (const z of s.lagren ?? []) {
-    const b: number[] = [];
-    for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y) && arBuske(g, y * W + x)) b.push(y * W + x);
-    for (const i of b) ut.set(i, Math.max(ut.get(i) ?? 0, b.length / (z.w * z.h)));
+    const rutor: number[] = [];
+    for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y) && arBuske(g, y * W + x)) rutor.push(y * W + x);
+    if (rutor.length) ut.push({ b: rutor.length / (z.w * z.h), rutor });
   }
   return ut;
 }
-export const buskBrist = (s: State) => { let b = 0; for (const v of buskHinder(s).values()) b = Math.max(b, v); return b; };
+export function buskHinder(s: State): Map<number, number> {
+  const ut = new Map<number, number>();
+  for (const { b, rutor } of buskPlatser(s)) for (const i of rutor) ut.set(i, Math.max(ut.get(i) ?? 0, b));
+  return ut;
+}
+const buskKvar = (s: State) => mest(buskPlatser(s).map(q => ({ b: q.b, n: q.rutor.length, tim: ODLING.rojaMin / 60 })));
+export const buskBrist = (s: State) => buskKvar(s).b;
 // slyet att röja: en buske där något ska stå när den bristen är störst (den med kortast väg per brist), annars slyet i stråken
 export function slySpot(s: State, p: Person): { x: number; y: number; i: number; hinder?: true } | undefined {
   const buskar = buskHinder(s), strak = () => strakSly(s, p);
@@ -177,13 +199,14 @@ function strakSly(s: State, p: Person) {
   }
   return best < 0 ? undefined : { x: (best % W) + 0.5, y: Math.floor(best / W) + 0.5, i: best };
 }
-// hur stor del av stråkens rutor som har något i vägen (bristen i projekten rojning och stubbe, som rojBrist)
+// hur stor del av stråkens rutor som har något i vägen (bristen i projekten rojning och stubbe, som rojBrist), och hur många de är
 function strakBrist(s: State, iVagen: (i: number) => boolean) {
   const r = straken(s).ruta; let n = 0, v = 0;
   for (let i = 0; i < r.length; i++) if (r[i]) { n++; if (iVagen(i)) v++; }
-  return n ? v / n : 0;
+  return { b: n ? v / n : 0, n: v };
 }
-export const slyBrist = (s: State) => { const g = groundOf(s); return strakBrist(s, i => arSly(g, i)); };
+const slyKvar = (s: State): PlatsKvar => { const g = groundOf(s); return { ...strakBrist(s, i => arSly(g, i)), tim: ODLING.rojaMin / 60 }; };
+export const slyBrist = (s: State) => slyKvar(s).b;
 // slyet är röjt: plantan, ungträdet och busken är borta
 export function slyRojt(s: State, x: number, y: number) {
   const g = groundOf(s), i = tileOf(x, y);
@@ -371,14 +394,16 @@ export function skaGravas(s: State) {
 // inte får plats någon annanstans men får ligga här (lagerFullt); i ett gångstråk är det den del av stråken som har stubbar
 // (strakBrist, som slyet, steg 16.3.278). tur = rutor som stubben väntar efter de andra: när bara stråket gör att den ska bort går
 // rutan framför en dörr före resten av stråket. En stubbe som inte står i vägen för något har ingen brist
-interface StubbHinder { k: { x: number; y: number }; b: number; tur: number }
+// n = hur många stubbar bristen gäller (steg 16.3.686): alla på fälten, i lagerplatsen eller i stråken, som delar på hela platsens
+// brist. Under ett hus är bristen redan stubbens egen del av huset, så den gäller bara den
+interface StubbHinder { k: { x: number; y: number }; b: number; n: number; tur: number }
 export function stubbHinder(s: State): readonly StubbHinder[] { return iFraga(s, 'stubbHinder', () => stubbHinderNu(s)); }
 function stubbHinderNu(s: State): StubbHinder[] {
   const kvar = skaGravas(s);
   if (!kvar.length) return [];
   const g = groundOf(s), strak = straken(s).ruta, falt = new Set<number>(), lagerB = new Map<Zone, number>();
   for (const f of faltOf(s)) for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') falt.add(faltRuta(f, k));
-  let hb: Map<number, number> | undefined, fb: number | undefined, sb: number | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
+  let hb: Map<number, number> | undefined, fb: number | undefined, sb: { b: number; n: number } | undefined, over: string[] | undefined; // slagen som ligger bredvid ett fullt lager, vart och ett räknat en gång och inte en gång per hög
   const lagret = (z: Zone) => {
     let b = lagerB.get(z);
     if (b === undefined) { over ??= [...new Set(overflow(s).map(a => a.k))].filter(lagerFulltFor(s)); b = over.some(k => allows(z, k)) ? 1 : 0; lagerB.set(z, b); }
@@ -386,20 +411,20 @@ function stubbHinderNu(s: State): StubbHinder[] {
   };
   return kvar.map(k => {
     const i = k.y * W + k.x, bit = g.built?.[i] ? bitAt(s, k.x, k.y) : undefined;
-    let b = !g.built?.[i] ? 0 : !bit ? 1 : bit.b < 1 ? stubbDel(bit, hb ??= husArbete(s)) : 0;
-    if (b < 1 && falt.has(i)) b = Math.max(b, fb ??= faltBrist(s));
-    if (b < 1) for (const z of s.lagren ?? []) if (k.x >= z.x && k.x < z.x + z.w && k.y >= z.y && k.y < z.y + z.h) b = Math.max(b, lagret(z));
-    const vag = strak[i] ? sb ??= strakBrist(s, j => stubbRutor(s).has(j)) : 0;
-    return { k, b: Math.max(b, vag), tur: vag > b && strak[i] < 2 ? STRAK_FORE : 0 };
+    let b = !g.built?.[i] ? 0 : !bit ? 1 : bit.b < 1 ? stubbDel(bit, hb ??= husArbete(s)) : 0, n = 1;
+    const stoppar = (b2: number, antal: () => number) => { if (b2 < b || b2 <= 0) return; const n2 = antal(); if (b2 > b || n2 < n) { b = b2; n = n2; } };
+    const iLager = (z: Zone, q: { x: number; y: number }) => q.x >= z.x && q.x < z.x + z.w && q.y >= z.y && q.y < z.y + z.h;
+    if (b < 1 && falt.has(i)) stoppar(fb ??= faltBrist(s), () => kvar.filter(q => falt.has(q.y * W + q.x)).length);
+    for (const z of s.lagren ?? []) if ((b < 1 || n > 1) && iLager(z, k)) stoppar(lagret(z), () => kvar.filter(q => iLager(z, q)).length);
+    const fore = b;
+    if (strak[i]) { const v = sb ??= strakBrist(s, j => stubbRutor(s).has(j)); stoppar(v.b, () => v.n); }
+    return { k, b, n, tur: b > fore && strak[i] < 2 ? STRAK_FORE : 0 };
   });
 }
 // bristen i projektet stubbe (steg 16.3.171): den största bristen en stubbe ärver av det den står i vägen för (stubbHinder), så att
 // den enda stubben som är kvar under ett hus väger som det som fattas för att huset ska bli klart, och en av många lite
-export function stubbBrist(s: State) {
-  let b = 0;
-  for (const h of stubbHinder(s)) b = Math.max(b, h.b);
-  return b;
-}
+export const stubbKvar = (s: State): PlatsKvar => mest(stubbHinder(s).map(h => ({ b: h.b, n: h.n, tim: SKOG.stubbeMin / 60 })));
+export const stubbBrist = (s: State) => stubbKvar(s).b;
 // den stubbe att gräva bort som ingen annan gräver: av dem som står i vägen för något, den med kortast väg per brist.
 // Vägen är rutorna från byn och stubbens egen, så att bristen avgör också mellan stubbar inne i byn (steg 16.3.278)
 export function stubbeSpot(s: State, p: Person) {
