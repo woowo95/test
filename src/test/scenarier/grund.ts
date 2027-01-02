@@ -9,7 +9,7 @@ import { nyKalender } from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid, valjIProvet } from './hjalp';
+import { testBy, hittaBy, medTal, jaktFran, smygPlats, jaktKlart, smygTill, setMat, slutStrider, Koll, kor, korHogst, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid, valjIProvet } from './hjalp';
 import { vanligBy } from './agande';
 
 SCENARIER.glanta = {
@@ -79,7 +79,7 @@ SCENARIER.yxa = {
   lang: true,
   text: 'Byn har en yxa: träd fälls, stammarna huggs till ved och det växer gräs där träden stod',
   kor: () => {
-    const VED_KVAR = 2;
+    const VED_KVAR = 2, ORORDA = 2; // så många rutor med orörd mark som provet minst räknar på
     const s = createState(19, START); // by 19 sedan fas 15, när by 15 bara hade en fällplats utanför stråken; by 15 sedan 10.9: i by 13 och 14 gick stigarna rakt över de första fällplatserna nära lägret, så mest bar jord
     setAmount(s, 'yxa', 1);
     tandEld(s); // elden brinner: annars hänger provet på när flintan råkar lyckas (ungefär vart femtionde försök)
@@ -95,7 +95,23 @@ SCENARIER.yxa = {
     const sista = new Map<number, number>(); // när någon senast stod på en ruta där ett träd fällts: där trampas gräset (barnen leker på gläntan)
     // byn behöver ved hela tiden (det mesta tas ur förrådet), så att träden fälls också längre bort än stråken: utan brist
     // fäller byn bara när någon försöker komma på något, och de få träden står där alla går
-    kor(s, 14 * 24, s => { // 14 dygn: gräset behöver nästan fem dygn orört för att växa upp
+    // gräset växer upp ur bar jord på BAR / (grasAter · grasVaxt · stigAter) timmar med gräs runt om (mark.ts), i tidsåldern när
+    // trädet fälldes: förut 3 dygn, men på sommaren tar det nästan 5. Tiden räknas från fällningen eller från den senaste som
+    // stod där (den som högg upp stammen, barnen som leker på gläntan)
+    const M = SIM.MARK, vaxtTid = (t: number) => BAR / (M.grasAter * M.grasVaxt[ageIndex(s, t)]! * M.stigAter) * HOUR;
+    // på gångstråken trampas marken där träden stod till jord, så räkna bara utanför dem (byns område täcker sedan steg 6.2.1
+    // också skogen där byn fäller, så området går inte att räkna bort)
+    // (gräset behöver några dygn att växa upp, och inte där ett lager ligger nu)
+    const ororda = () => {
+      const gamla = [...fallda].filter(([i, t]) => s.now - Math.max(t, sista.get(i) ?? t) >= vaxtTid(t) && SIM.zoneAt(s, i % SIM.W, Math.floor(i / SIM.W)) < 0).map(([i]) => i);
+      if (gamla.length < ORORDA) return []; // (stråken är dyra att räkna)
+      const sk = straken(s).ruta; return gamla.filter(i => !sk[i]);
+    };
+    // gräset behöver nästan fem dygn orört för att växa upp: byn går tills fyra rutor har fått den tiden (gräset på dem mäts först
+    // sedan), högst 14 dygn, och frågar en gång i timmen
+    let slag = 0;
+    const nog = () => slag++ % STEG_TIM === 0 && (s.fallda ?? 0) >= 3 && ororda().length >= 2 * ORORDA;
+    korHogst(s, 14 * 24, nog, s => {
       if (amountOf(s, 'ved') > VED_KVAR) setAmount(s, 'ved', VED_KVAR);
       for (const p of living(s)) { const i = tileOf(p.x, p.y); if (fallda.has(i)) sista.set(i, s.now); } // senast någon stod på rutan
       ved = Math.max(ved, amountOf(s, 'ved')); for (const i of skaRojas(s)) rojs.add(i);
@@ -104,21 +120,13 @@ SCENARIER.yxa = {
     });
     // (en stam som ingen fällt, av vinden eller när lagret växte över ungskogen, har ingen fällare och huggs när byn behöver ved)
     const liggande = (s.stockar ?? []).filter(k => k.av !== undefined && !vind.has(k.id) && !rojs.has(tileOf(k.x, k.y)) && s.now - (sedan.get(k.id) ?? s.now) > 2 * DAY).length, fullt = SIM.woodDays(s) >= SIM.buffert(s, 'ved'); // (när veden räcker över bufferten väntar stammen tills byn behöver veden)
-    const g = groundOf(s);
-    // på gångstråken trampas marken där träden stod till jord, så räkna bara utanför dem (byns område täcker sedan steg 6.2.1
-    // också skogen där byn fäller, så området går inte att räkna bort)
-    // (gräset behöver några dygn att växa upp, och inte där ett lager ligger nu)
-    // gräset växer upp ur bar jord på BAR / (grasAter · grasVaxt · stigAter) timmar med gräs runt om (mark.ts), i tidsåldern när
-    // trädet fälldes: förut 3 dygn, men på sommaren tar det nästan 5. Tiden räknas från fällningen eller från den senaste som
-    // stod där (den som högg upp stammen, barnen som leker på gläntan)
-    const M = SIM.MARK, vaxtTid = (t: number) => BAR / (M.grasAter * M.grasVaxt[ageIndex(s, t)]! * M.stigAter) * HOUR;
-    const sk = straken(s).ruta, ute = [...fallda].filter(([i, t]) => !sk[i] && s.now - Math.max(t, sista.get(i) ?? t) >= vaxtTid(t) && SIM.zoneAt(s, i % SIM.W, Math.floor(i / SIM.W)) < 0).map(([i]) => i);
+    const g = groundOf(s), ute = ororda();
     // gräs, inte bar jord: de som går förbi med trä trampar ner det högsta gräset (stigar, vag.ts)
     let gras = 0; for (const i of ute) if (g.trees[i] < FOREST && g.cover[i] >= BAR) gras++;
     return [
       ['träd har fällts', (s.fallda ?? 0) >= 3],
       ['ved har huggits', ved > 0],
-      [`gräs där träden stod utanför stråken och där ingen gått på så länge gräset behöver, minst hälften (${gras} av ${ute.length})`, ute.length >= 2 && gras >= ute.length / 2], // minst två rutor där ingen gått på (hur många det blir är slump)
+      [`gräs där träden stod utanför stråken och där ingen gått på så länge gräset behöver, minst hälften (${gras} av ${ute.length})`, ute.length >= ORORDA && gras >= ute.length / 2], // minst två rutor där ingen gått på (hur många det blir är slump)
       [`stammarna huggs upp när byn behöver ved (ingen ligger mer än två dygn utanför lagret i skogen: ${liggande}${fullt ? ', men veden räcker över bufferten' : ''})`, liggande === 0 || fullt]];
   },
 };
@@ -569,10 +577,15 @@ SCENARIER.knapphet = {
   },
 };
 
-// vår, sommar och höst i två byar: kantareller plockas, och giftsvamp kommer med i korgen eller känns igen. I en by är
-// det mycket slump, och sedan steg 2.3.9 är svampen ovanligare
+// hösten i två byar, då svampen växer: kantareller plockas, och giftsvamp kommer med i korgen eller känns igen. I en by är det mycket
+// slump, så byn går tills båda har hänt, högst hela hösten (sju dygn, sju år i spelet; steg 16.3.667)
 const svampByar = (fron: number[]) => {
-  const byar = fron.map(f => { const b = createState(f, START); kor(b, 21 * 24); return b; });
+  const byar = fron.map(f => {
+    const b = createState(f, START), st = (k: string) => (b.stat as Record<string, number> | undefined)?.[k] ?? 0;
+    b.kal = nyKalender(b.now, 3);
+    korHogst(b, 7 * 24, () => st('svamp') >= 5 && st('giftsvamp') + st('giftsvampKand') > 0);
+    return b;
+  });
   const sum = (k: string) => byar.reduce((a, b) => a + ((b.stat as Record<string, number> | undefined)?.[k] ?? 0), 0);
   return { byar, sum, svamp: sum('svamp'), st: { giftsvamp: sum('giftsvamp'), giftsvampKand: sum('giftsvampKand') } };
 };
@@ -626,7 +639,8 @@ SCENARIER.flinta = {
     let sten = 0, annan = 0;
     for (const seed of [21, 22, 23, 24]) {
       const s = createState(seed, START);
-      kor(s, 10 * 24, s => { if (amountOf(s, 'flinta')) setAmount(s, 'flinta', 0); }); // byn letar hela tiden
+      const hittat = () => (s.stat?.flintaSten ?? 0) + (s.stat?.flintaAnnan ?? 0);
+      korHogst(s, 10 * 24, () => hittat() >= 50, s => { if (amountOf(s, 'flinta')) setAmount(s, 'flinta', 0); }); // byn letar hela tiden, tills den hittat femtio (var som helst), högst tio dygn
       sten += s.stat?.flintaSten ?? 0; annan += s.stat?.flintaAnnan ?? 0;
     }
     return [[`flinta vid stenarna ${sten}, på annat håll ${annan}`, sten > annan && sten > 0]];
@@ -919,7 +933,9 @@ SCENARIER.hardvinter = {
     tandEld(v); setMat(v, { bar: 20, torkat: 20 });
     const ch = SIM.UPPLEVELSER.hardVinter.chans; SIM.UPPLEVELSER.hardVinter.chans = 1; // så att barnet säkert minns den (och uppvaxt.max ovan: också när det redan minns fem andra saker)
     let anadeFore = false, visste = 0;
-    kor(v, (start - v.now) / HOUR + 30, b => { if (b.now < start && gammal.varsel?.t === start) anadeFore = true; if (b.now < start) visste = Math.max(visste, living(b).filter(p => p.varsel?.t === start).length); });
+    kor(v, (start - v.now) / HOUR, b => { if (b.now < start && gammal.varsel?.t === start) anadeFore = true; if (b.now < start) visste = Math.max(visste, living(b).filter(p => p.varsel?.t === start).length); });
+    // sedan tills vintern har börjat och står i krönikan och barnen minns den, minst sex timmar så att den hinner räknas en gång för mycket, högst 30
+    kor(v, 6); korHogst(v, 24, b => !!b.hist?.kronika.some(([, t]) => /hård vinter/.test(t)) && barnen.some(q => q.upp?.some(u => u.k === 'hardVinter')));
     SIM.UPPLEVELSER.hardVinter.chans = ch;
     const kron = v.hist?.kronika.some(([, t]) => /hård vinter/.test(t)) ?? false;
     // ett barn kan dö före vintern (svampen); då mäts de andra barnen, och de som levde när den kom om alla dött
@@ -949,7 +965,8 @@ SCENARIER.kloka = {
   text: 'Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta',
   kor: () => {
     // en by vars nästa tidsålder har en hård vinter, som börjar om tre till sex dygn
-    const v = hittaBy(600, 3 * DAY, 3, b => { const m = SIM.motgangNasta(b); return m?.id === 'hardVinter' && m.start - b.now > 3.2 * DAY && m.start - b.now < 6 * DAY; });
+    const hard = (b: State) => { const m = SIM.motgangNasta(b); return m?.id === 'hardVinter' && m.start - b.now > 3.2 * DAY && m.start - b.now < 6 * DAY; };
+    const v = hittaBy(600, 3 * DAY, 3, hard, hard);
     if (!v) return [['en by med en hård vinter några dygn framför sig', false]];
     const start = SIM.motgangNasta(v)!.start;
     // en klok, en gammal och de andra mindre kloka än klokFran
@@ -970,12 +987,15 @@ SCENARIER.kloka = {
     // i byn: varslet sprids i samtal innan den äldsta anar det
     tandEld(v); setMat(v, { bar: 20, torkat: 20 });
     for (const p of living(v)) (p.kunskap ??= {}).svamp = { v: 1, t: v.now }; // (alla skiljer svamparna åt: provet gäller varslet, och den kloka ska inte förgiftas)
-    kor(v, (start - 1.3 * DAY - v.now) / HOUR); // (den äldsta anar den 1–2 dygn innan: fram till strax innan dess)
-    const hort = living(v).filter(p => p.varsel?.t === start && p.varsel.src !== undefined).length;
+    const harHort = () => living(v).filter(p => p.varsel?.t === start && p.varsel.src !== undefined).length;
+    v.now = Math.max(v.now, start - 3.05 * DAY); // strax innan den klokaste kan ana den
+    korHogst(v, (start - 1.3 * DAY - v.now) / HOUR, () => harHort() > 0); // tills någon hört det (den äldsta anar den 1–2 dygn innan: högst fram till strax innan dess)
+    const hort = harHort();
     const f = (x?: { t: number; c: number }) => x ? `${x.t.toFixed(1)} dygn innan, säker ${x.c.toFixed(2)}` : 'inte alls';
     // en motgång som tar slut när nästa börjar direkt efter: slutet räknas ändå, och de som klarade den minns den (kodgenomgången 3.10.25)
     let gr: State | undefined, gm: ReturnType<typeof SIM.motgangNu>;
-    for (let seed = 1; seed < 400 && !gr; seed++) { const b = createState(seed, START); b.founded -= 20 * DAY; for (let w = 0; w < 64 && !gr; w++) { const m = SIM.motgangNu(b, b.now + w * 7 * DAY + DAY); if (m) { gr = b; gm = m; } } }
+    const sok = createState(1, START); sok.founded -= 20 * DAY; // (motgångarna räknas ur fröet och tiden: byn skapas först när fröet har en)
+    for (let seed = 1; seed < 400 && !gr; seed++) { sok.seed = seed; for (let w = 0; w < 64 && !gr; w++) { if (!SIM.motgangNu(sok, sok.now + w * 7 * DAY + DAY)) continue; const b = createState(seed, START); b.founded -= 20 * DAY; const m = SIM.motgangNu(b, b.now + w * 7 * DAY + DAY); if (m) { gr = b; gm = m; } } }
     let foreSlut = false, foreKvar = '', foreMinns = 0;
     if (gr && gm) {
       gr.now = gm.start; (gr.motgang ??= {}).pagar = { k: 'torka', t: gm.start - 7 * DAY, dog: 0 };
@@ -999,7 +1019,8 @@ SCENARIER.torka = {
   text: 'Steg 3.8.2: torkan kommer ibland på sommaren. Nästan inget regn, marken torkar, sjöarna drar sig tillbaka till torr sjöbotten som går att gå på och små tjärnar torkar ut. Folk kan ändå dricka, grödor som inte vattnas vissnar och ägaren vattnar sitt fält med vattensäcken. När torkan är över och det har regnat kommer vattnet tillbaka',
   kor: () => {
     // en by med en tjärn, mitt i en torka som just börjat (sommaren slutar om sju dygn)
-    const v = hittaBy(600, DAY / 2, 2, (b, seed) => SIM.motgangNu(b)?.id === 'torka' && SIM.sjoarna(seed).rutor.some((r, n) => n > 0 && r.length <= SIM.TORKA.liten));
+    const torr = (b: State) => SIM.motgangNu(b)?.id === 'torka';
+    const v = hittaBy(600, DAY / 2, 2, (b, seed) => torr(b) && SIM.sjoarna(seed).rutor.some((r, n) => n > 0 && r.length <= SIM.TORKA.liten), torr);
     if (!v) return [['en by med en tjärn mitt i en torka', false]];
     const s = v, m = SIM.motgangNu(s)!;
     tandEld(s); setMat(s, { bar: 40, torkat: 40 });

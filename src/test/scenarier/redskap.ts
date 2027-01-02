@@ -5,7 +5,7 @@ import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
-import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel, valjIProvet } from './hjalp';
+import { setItems, setMat, setFood, samlarTur, kor, korHogst, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel, valjIProvet } from './hjalp';
 
 SCENARIER.stenring = {
   lang: true,
@@ -134,14 +134,15 @@ SCENARIER.fiskespjut = {
     const sliten = wantsTool(y, yp, 'spjut') && makeTask(y, yp, 'spjut').text.includes('yxan');
     // om en by fiskar de första dygnen beror på mycket (vilt nära byn, vad folket längtar efter att äta, steg 15.1.212): byarna
     // 3, 4, 5 och 7 fiskar var sina fyra dygn, och försöken räknas ihop (by 3 kom till med steg 16.3.403: den som saknar protein
-    // går också på jakt, och i 4, 5 och 7 tar jakten en stor del av turerna)
+    // går också på jakt, och i 4, 5 och 7 tar jakten en stor del av turerna). De slutar när spjuten använts, gått sönder och täljts om
     const st: Record<string, number> = {};
     for (const by of [3, 4, 5, 7]) {
       const b = by === 4 ? s : createState(by, START);
       if (b !== s) { setItems(b, { grenar: 10, flinta: 1 }); tandEld(b); for (const q of b.people) q.tek = { fiskespjut: 1 }; makeTool(b, living(b)[0]!, 'spjut'); }
       b.stat = { ...(b.stat ?? {}), fiskeForsok: 1 };
       setFood(b, 3); // byn behöver mat
-      kor(b, 4 * 24);
+      const hittills = (v: State, k: string) => (st[k] ?? 0) + ((v.stat as Record<string, number>)[k] ?? 0);
+      korHogst(b, 4 * 24, v => hittills(v, 'spjutForsok') > 20 && hittills(v, 'spjutTrasiga') >= 1 && hittills(v, 'spjutGjorda') >= 2);
       for (const k of ['fiskeForsok', 'spjutForsok', 'spjutFisk', 'fisk', 'spjutTrasiga', 'spjutGjorda']) st[k] = (st[k] ?? 0) + ((b.stat as Record<string, number>)[k] ?? 0) - (k === 'fiskeForsok' ? 1 : 0); // utan det försök byn fick från början
     }
     const hand = st.fiskeForsok - st.spjutForsok;

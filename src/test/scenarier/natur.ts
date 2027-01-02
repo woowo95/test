@@ -7,7 +7,7 @@ import { FOREST, isSoil } from '../../sim/vag';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { sjo as sjoFlik } from '../../ui/flikar/sjo';
 import { setByn, ui } from '../../ui/lage';
-import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill, vittjaHem } from './hjalp';
+import { froPlock, korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, korHogst, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat, smygPlats, jaktKlart, smygTill, vittjaHem } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
 export const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
@@ -120,21 +120,21 @@ SCENARIER.abborre = {
     // Kravet minst en av tre är det minsta som godkändes när en by räknades: minst tre fångade och minst en rensad)
     // (rensat räknas i bearbetaVid(); en abborre rensas på ett par minuter och syns sällan som uppgift var femte minut)
     let abborreSedd = 0, fangat = 0, rensat = 0;
+    const abborrar = (b: State) => (b.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (b.stat?.['fisk_' + k] ?? 0), 0);
     for (const seed of [3, 1, 2, 4, 5]) {
       const v = createState(seed, START); medBank(v);
       for (const p of v.people) if (p.tek) delete p.tek.skinnklader; // byn kan inte sy: annars jagar den skinn till kläderna och fiskar inte de första dygnen (grundarna kan sy, steg B.72)
-      for (let i = 0; i < 12 * STEG_DYGN; i++) {
-        step(v, BEAT);
-        abborreSedd = Math.max(abborreSedd, amountOf(v, 'abborre'));
-      }
+      // fisket räknas tills tre abborrar fångats, högst tolv dygn, och sedan får byn ett dygn på sig att rensa (steg 16.3.667)
+      const sedd = (b: State) => { abborreSedd = Math.max(abborreSedd, amountOf(b, 'abborre')); };
+      if (korHogst(v, 12 * 24, b => abborrar(b) >= 3, sedd) < 12 * 24) kor(v, 24, sedd);
       if (!SIM.stationerOf(v).some(t => t.k === 'slaktbank')) continue; // bänken kan brinna upp
-      fangat += (v.stat?.fisk ?? 0) - ['gadda', 'mort', 'braxen', 'sik'].reduce((a, k) => a + (v.stat?.['fisk_' + k] ?? 0), 0); rensat += v.stat?.rensat ?? 0; // bara abborrarna
+      fangat += abborrar(v); rensat += v.stat?.rensat ?? 0; // bara abborrarna
     }
     return [
       ['abborren rensas med händerna, utan kniv', kan],
       ['en abborre blir lika mycket fiskkött, några på en kvart', halv && klar],
       ['fiskköttet är dens som ägde abborren, inte dens som rensade', agare],
-      [`i fem byar kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och minst en tredjedel rensas (${rensat.toFixed(0)} av ${fangat} fångade på tolv dygn, tolv år i spelet)`, fangat > 0 && rensat >= Math.max(1, fangat / 3)], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
+      [`i fem byar kommer abborrar hem (högst ${abborreSedd.toFixed(0)} på en gång i förrådet) och minst en tredjedel rensas (${rensat.toFixed(0)} av ${fangat} fångade)`, fangat > 0 && rensat >= Math.max(1, fangat / 3)], // (en hel abborre kan också grillas, torkas eller rökas, steg 9.6)
     ];
   },
 };
@@ -2026,7 +2026,7 @@ SCENARIER.kaninjakt = {
     const iVatten = borta(vi), paLand = borta(li);
     // byn jagar: kaniner bärs hem
     const s = createState(1, START);
-    kor(s, 240);
+    korHogst(s, 240, () => (['jaktFangst', 'jaktKast', 'jaktSedd'] as const).every(k => (s.stat?.[k] ?? 0) > 0)); // tills jakten gett allt det som prövas, högst tio dygn
     const st = s.stat ?? {};
     return [
       [`med spjut fångas ${spjut.fangst} av ${N}, med stenar ${sten.fangst}: stenen fångar sämre`, spjut.fangst > sten.fangst && sten.fangst > 0],

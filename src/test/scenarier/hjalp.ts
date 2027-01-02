@@ -103,6 +103,13 @@ export const varldEfter = (minDygn: number, dygn: number): State => {
 // samma by med andra slumptal: byns och folkets följder flyttas n steg, så att samma läge kan prövas många gånger (n = 0 är byn som den är)
 export const annanSlump = (s: State, n: number): State => { for (const r of [s.rngs, ...s.people.map(p => p.rngs)]) if (r) for (const k of Object.keys(r) as SIM.Strom[]) r[k] = (r[k]! + n * 7919) | 0; return s; };
 export const kor = (s: State, timmar: number, varje?: (s: State) => void) => { for (let i = 0; i < timmar * STEG_TIM; i++) { step(s, BEAT); varje?.(s); } };
+// samma steg som kor, men den slutar så snart det provet väntar på har hänt (steg 16.3.667). Bara för det som inte kan bli ohänt (något
+// ska ha fångats, lärts eller byggt): ett krav på att något inte händer behöver hela tiden. Svarar hur många timmar det tog
+export const korHogst = (s: State, timmar: number, klart: (s: State) => boolean, varje?: (s: State) => void): number => {
+  let i = 0;
+  for (; i < timmar * STEG_TIM && !klart(s); i++) { step(s, BEAT); varje?.(s); }
+  return i / STEG_TIM;
+};
 // klockan h samma dag, i testernas tidszon (UTC, se utc.ts; ett scenario med env: STOCKHOLM får svensk tid)
 export const klockan = (s: State, h = 10) => { s.now = new Date(s.now).setHours(h, 0, 0, 0); };
 // en samlartur i en kopia av byn (steg 16.3.261): p börjar på plats, eller på närmaste rutan där det ligger både bär eller rötter, hö och kvistar, alla
@@ -202,8 +209,14 @@ export const iRing = <T>(mitt: { x: number; y: number }, rMin: number, rMax: num
   return undefined;
 };
 // den första byn (fröna 1 upp till hogst) som är tjugo dygn gammal, med tidsåldern ai som började sedan ms före nu, där duger stämmer
-export const hittaBy = (hogst: number, sedan: number, ai: number, duger: (b: State, seed: number) => boolean) => {
-  for (let seed = 1; seed < hogst; seed++) { const b = SIM.createState(seed, START); b.founded -= 20 * DAY; b.kal = SIM.nyKalender(b.now - sedan, ai); if (duger(b, seed)) return b; }
+// forst: samma by med bara fröet bytt, för det som räknas ur fröet och tiden (motgångarna). Att skapa en by tar en halv sekund,
+// så byarna som faller redan där skapas aldrig; duger prövar sedan allt på den riktiga byn
+export const hittaBy = (hogst: number, sedan: number, ai: number, duger: (b: State, seed: number) => boolean, forst?: (b: State, seed: number) => boolean) => {
+  const tom = forst && SIM.createState(1, START);
+  if (tom) { tom.founded -= 20 * DAY; tom.kal = SIM.nyKalender(tom.now - sedan, ai); }
+  for (let seed = 1; seed < hogst; seed++) {
+    if (tom && forst) { tom.seed = seed; if (!forst(tom, seed)) continue; }
+    const b = SIM.createState(seed, START); b.founded -= 20 * DAY; b.kal = SIM.nyKalender(b.now - sedan, ai); if (duger(b, seed)) return b; }
   return undefined;
 };
 // en behållare k (som ingen håller i) som p äger, med n av vätskan v

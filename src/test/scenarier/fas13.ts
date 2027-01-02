@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as SIM from '../../sim';
 import { husPa } from './byggnader';
-import { tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel, vittjaHem, sattSaker } from './hjalp';
+import { annanSlump, tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel, vittjaHem, sattSaker } from './hjalp';
 import { GRAFER, grafHtml } from '../../ui/graf';
 import { setByn } from '../../ui/lage';
 import { lasBy } from '../delby';
@@ -3198,7 +3198,14 @@ function landVid(s: SIM.State, fran: number, prova: (x: number, y: number) => bo
   return undefined;
 }
 // den sparade byn vid klockan timme, med ovänliga grannar
-const rovarBy = (timme: number, n = 0) => { const s = lasBy('test/rovarby.json.gz'); klockan(s, timme); for (const c of SIM.klanerOf(s)) c.inst = -60; if (n) { s.seed = (s.seed ?? 0) + n * 7919; s.rngs = {}; } return s; };
+const fientlig = (s: SIM.State, n = 0) => { for (const c of SIM.klanerOf(s)) c.inst = -60; if (n) { s.seed = (s.seed ?? 0) + n * 7919; s.rngs = {}; } return s; };
+const rovarBy = (timme: number, n = 0) => { const s = lasBy('test/rovarby.json.gz'); klockan(s, timme); return fientlig(s, n); };
+// samma by för ett scenario som börjar många gånger i den: byns värld har hunnit ikapp klockan en gång, och varje start är en kopia
+const rovarByar = new Map<number, SIM.State>();
+const rovarByKopia = (timme: number) => {
+  let b = rovarByar.get(timme); if (!b) { b = lasBy('test/rovarby.json.gz'); klockan(b, timme); SIM.step(b, 1); SIM.step(b, 1); rovarByar.set(timme, b); }
+  return SIM.cloneState(b);
+};
 const ettGang = (s: SIM.State, f: SIM.Rovarflock) => { if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; } };
 const vuxnaI = (s: SIM.State) => SIM.living(s).filter(p => !p.gast && SIM.vuxenKan(s, p));
 
@@ -3310,7 +3317,7 @@ SCENARIER.seavstand = {
   kor: () => {
     // en vaken person ute på ett avstånd, gänget står still: hur många sekunder tills hen ser det
     const tid = (timme: number, d: number, n: number) => {
-      const s = rovarBy(timme, n), vid = landVid(s, 40)!, f = rovarGang(s, 4, vid); ettGang(s, f); f.vantat = true; f.till = s.now + SIM.HOUR;
+      const s = annanSlump(fientlig(rovarByKopia(timme)), n), vid = landVid(s, 40)!, f = rovarGang(s, 4, vid); ettGang(s, f); f.vantat = true; f.till = s.now + SIM.HOUR;
       const o = SIM.living(s).find(p => !p.gast && SIM.vuxenKan(s, p))!;
       for (const p of SIM.living(s)) if (!p.gast) { p.larm = undefined; p.task = { act: p === o ? 'samla' : 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; }
       const m = SIM.malet(s), l = Math.hypot(m.x - vid.x, m.y - vid.y);
@@ -3323,7 +3330,7 @@ SCENARIER.seavstand = {
     const snabbt = (timme: number) => {
       let over = 0, sag = 0;
       for (let n = 0; n < 12; n++) {
-        const s = rovarBy(timme, n), m = SIM.malet(s), vid = landVid(s, 34)!, f = rovarGang(s, 5, vid); ettGang(s, f); f.vantat = true; f.till = s.now; s.kartStridNr = n; for (const q of SIM.rovarna(s, f)) q.pot.aggression = 16;
+        const s = annanSlump(fientlig(rovarByKopia(timme)), n), m = SIM.malet(s), vid = landVid(s, 34)!, f = rovarGang(s, 5, vid); ettGang(s, f); f.vantat = true; f.till = s.now; s.kartStridNr = n; for (const q of SIM.rovarna(s, f)) q.pot.aggression = 16;
         const l = Math.hypot(vid.x - m.x, vid.y - m.y), o = vuxnaI(s)[0], pl = SIM.freeNear(s, m.x + (vid.x - m.x) / l * 8, m.y + (vid.y - m.y) / l * 8);
         for (const p of SIM.living(s)) if (!p.gast) p.task = { act: p === o && timme === 11 ? 'samla' : 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task;
         Object.assign(o, pl); Object.assign(o.task!, { tx: pl.x, ty: pl.y });
@@ -3349,7 +3356,7 @@ SCENARIER.nattsyn = {
   text: 'Steg B.64: facklan syns i mörkret: på natten ser vakten gänget före anfallet i minst åtta av tio nätter, och samma by utan vakt ser det oftast först vid anfallet',
   kor: () => {
     const prov = (n: number, medVakt: boolean) => {
-      const s = lasBy('test/rovarby.json.gz'); klockan(s, 22);
+      const s = rovarByKopia(22);
       const sova = () => { if (!medVakt) for (const p of SIM.living(s)) if (!p.gast && !p.larm?.rovare) { Object.assign(p, { rest: 0.2, hunger: 0.9, torst: 0.9, toa: 0.9 }); if (p.task?.act !== 'sova') p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; } };
       const steg = (sek: number, klart: () => boolean) => { const t0 = s.now; while (s.now - t0 < sek * 1000 && !klart()) { sova(); SIM.step(s, Math.min(SIM.nastaSteg(s), 5)); } };
       for (let i = 0; i < n; i++) { SIM.rnd(s, 'rovare'); SIM.rnd(s, 'vakt'); } // en annan slump i samma by

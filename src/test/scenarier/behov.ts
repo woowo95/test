@@ -7,7 +7,7 @@ import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
-import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank, valjIProvet } from './hjalp';
+import { testBy, medLagar, medTal, setMat, setFood, kor, korHogst, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank, valjIProvet } from './hjalp';
 
 SCENARIER.behov = {
   text: 'Behovsstegen: den som behöver något tar sitt eget, sedan byns, ber sedan någon i närheten om det, och stjäl först när hen håller på att dö. Hög empati stjäl aldrig, man stjäl helst av den man inte tycker om, och den bestulne märker det.',
@@ -940,10 +940,11 @@ SCENARIER.vard = {
     // olyckorna är sällsynta (några på tolv dygn i en by, ofta ingen), så här är de tio gånger vanligare
     // mossan finns bara i myren (steg 12.1.6) och scenarierna börjar utan kläder att riva remsor ur, så byarna har en myr
     const myrByar = [4, 1, 2, 3, 5, 6, 7, 8, 9, 10].filter(n => SIM.harMyr(createState(n, START)));
-    let b = createState(myrByar[0], START);
+    let b = createState(myrByar[0], START), dygn = 0;
     medTal(SIM.OLYCKOR, 'risk', r => r * 10, () => {
-      kor(b, 288);
-      for (const n of myrByar.slice(1, 6)) { if ((b.stat?.vard ?? 0) > 0) break; b = createState(n, START); kor(b, 288); }
+      const vardat = () => (b.stat?.vard ?? 0) > 0 && amountOf(b, 'mossa') + (b.stat?.forband as number ?? 0) > 0;
+      dygn = korHogst(b, 288, vardat) / 24; // tills ett sår har vårdats, högst tolv dygn
+      for (const n of myrByar.slice(1, 6)) { if ((b.stat?.vard ?? 0) > 0) break; b = createState(n, START); dygn = korHogst(b, 288, vardat) / 24; }
     });
     const st = (n: string) => b.stat?.[n] as number ?? 0;
     return [
@@ -955,7 +956,7 @@ SCENARIER.vard = {
       [`den som inte kan gå långt från lägret kravlar hem eller bärs hem av en annan (${langtBort ? 'långt bort' : 'inte långt bort'}, ${bars ? 'buren' : 'kravlade själv'}, hemma ${hem}); sedan steg 3.7.19 kravlar man en ruta på fem sekunder`, langtBort && hem],
       [`ett gammalt förband byts hemma i byn av en annan (${bytaVal ? 'valde vården' : 'valde inte vården'}, ${bytt ? 'bytt' : 'inte bytt'})`, bytaVal && bytt],
       [`man läker fortare när man sover (${(0.5 - vaken).toFixed(3)} → ${(0.5 - sover).toFixed(3)} på fyra timmar)`, 0.5 - sover > 0.5 - vaken],
-      [`på tolv dygn i en by: ${b.stat ? amountOf(b, 'mossa').toFixed(1) : 0} mossa, ${st('skador')} skador, ${st('vard')} vårdtillfällen (${st('vard av andra')} av andra), ${st('forband')} förband, ${st('infektioner')} infektioner, ${st('kallbrand')} kallbrand, ${st('buren hem')} burna hem`, st('vard') > 0 && amountOf(b, 'mossa') + st('forband') > 0],
+      [`på ${dygn.toFixed(1)} dygn i en by (högst tolv): ${b.stat ? amountOf(b, 'mossa').toFixed(1) : 0} mossa, ${st('skador')} skador, ${st('vard')} vårdtillfällen (${st('vard av andra')} av andra), ${st('forband')} förband, ${st('infektioner')} infektioner, ${st('kallbrand')} kallbrand, ${st('buren hem')} burna hem`, st('vard') > 0 && amountOf(b, 'mossa') + st('forband') > 0],
     ];
   },
 };

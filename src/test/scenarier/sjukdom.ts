@@ -2,7 +2,7 @@
 import { createState, living, DAY, type Person } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, kor, vardPa } from './hjalp';
+import { SCENARIER, kor, korHogst, vardPa } from './hjalp';
 
 SCENARIER.sjukdom = {
   text: 'Steg 9.5.1–9.5.2 och 10.10.12: varje sjukdom är en rad i SJUKDOMAR med orsak, smitta, inkubation, längd, stadier, följder, vård, dödlighet per ålder (barn under fem som små barn, steg 15.1.196) och immunitet. Sjukdomen och motståndet växer båda; vinner sjukdomen dör man av den, annars blir man frisk, och immun efter mässlingen och kopporna. Den som förlorar mot förkylningen får lunginflammation i stället för att dö',
@@ -165,7 +165,7 @@ SCENARIER.epidemi = {
     // risken utifrån
     const r = createState(9, START); let bar = 0, mass = 0;
     for (let i = 0; i < 4000; i++) { const k = barSmitta(r); if (k) { bar++; if (k === 'massling') mass++; } }
-    // samma byar utan och med kunskapen, i sex dygn (sex år i spelet) utan och två med; sju byar, eftersom en by skiljer sig med en sjuk hit eller dit
+    // samma byar utan och med kunskapen i två dygn (två år i spelet); sju byar, eftersom en by skiljer sig med en sjuk hit eller dit
     const kor1 = (vet: boolean, seed: number) => {
       const s = createState(seed, START);
       if (vet) for (const q of living(s)) SIM.learnK(q, 'smitta', 1, s.now);
@@ -173,16 +173,20 @@ SCENARIER.epidemi = {
       insjukna(s, p, 'koppor');
       // smittade räknas efter två dygn: efter sex har nästan alla i en liten by haft kopporna med eller utan kunskapen, och utan den
       // dör fler, så att färre finns kvar att smitta. Kunskapen syns i hur fort det sprids
-      let tva = 0;
-      for (let h = 0; h < (vet ? 2 : 6) * 24; h++) { for (let k = 0; k < 12; k++) SIM.step(s, 300); if (h === 2 * 24 - 1) tva = Number(s.stat?.smittad_koppor ?? 0); }
-      return { s, smittade: tva, larde: Number(s.stat?.larSmittan ?? 0), epidemi: (s.hist?.kronika ?? []).some(([, t, slag]) => slag === 'k_epidemiBorjar' && /kopporna/i.test(t)) };
+      for (let i = 0; i < 2 * 24 * 12; i++) SIM.step(s, 300);
+      return { s, smittade: Number(s.stat?.smittad_koppor ?? 0) };
     };
-    const kor = (vet: boolean) => { const r = [21, 22, 23, 24, 25, 26, 27].map(seed => kor1(vet, seed)); return { smittade: r.reduce((a, x) => a + x.smittade, 0), larde: r.reduce((a, x) => a + x.larde, 0), epidemi: r.some(x => x.epidemi) }; };
-    const utan = kor(false), med = kor(true);
+    const byar = (vet: boolean) => { const r = [21, 22, 23, 24, 25, 26, 27].map(seed => kor1(vet, seed)); return { r, smittade: r.reduce((a, x) => a + x.smittade, 0) }; };
+    const utan = byar(false), med = byar(true);
+    // byarna utan kunskapen fortsätter en efter en, högst fyra dygn till var, tills någon lärt sig Smittan eller krönikan skrivit om epidemin
+    const larde = (s: SIM.State) => Number(s.stat?.larSmittan ?? 0), epidemi = (s: SIM.State) => (s.hist?.kronika ?? []).some(([, t, slag]) => slag === 'k_epidemiBorjar' && /kopporna/i.test(t));
+    const klart = () => utan.r.some(x => larde(x.s) > 0 || epidemi(x.s));
+    for (const x of utan.r) korHogst(x.s, 4 * 24, klart);
+    const lart = utan.r.reduce((a, x) => a + larde(x.s), 0), skrivet = utan.r.some(x => epidemi(x.s));
     return [
       [`en handlare eller främling bär ibland en sjukdom (${(bar / 40).toFixed(1)} % av besöken, ${Math.round(mass / Math.max(1, bar) * 100)} % mässlingen)`, bar > 40 && bar < 250 && mass > bar / 2],
       [`med kunskapen Smittan blir färre sjuka de två första dygnen (${med.smittade} mot ${utan.smittade} utan, sju byar)`, med.smittade < utan.smittade],
-      [`utan kunskapen lär sig byn den när flera i samma hus blir sjuka, eller krönikan skriver om epidemin (lärde ${utan.larde}, epidemin ${utan.epidemi ? 'ja' : 'nej'})`, utan.larde > 0 || utan.epidemi],
+      [`utan kunskapen lär sig byn den när flera i samma hus blir sjuka, eller krönikan skriver om epidemin (lärde ${lart}, epidemin ${skrivet ? 'ja' : 'nej'})`, lart > 0 || skrivet],
     ];
   },
 };

@@ -92,11 +92,10 @@ SCENARIER.radkyla = {
   },
 };
 
-// skinnkläderna från början (steg B.72) och kläderna som håller längre (steg B.73): i en ny by syr man nya kläder innan de
-// första slits ut. Ingen vuxen och inget barn är utan rock (eller barndräkt) mer än ett dygn (ett år i spelet), och efter 30
-// dygn (30 år i spelet) saknar högst en av tio något plagg på kroppen
+// skinnkläderna från början (steg B.72) och kniven i en ny by (steg B.77). Byn slutar när någon kommit på kniven (steg 16.3.667): de tre
+// raderna om när nya kläder sys de första 30 dygnen prövade inget, de skrevs bara ut
 SCENARIER.kladerforst = {
-  text: 'Steg 16.3.189: en by vars enda skinn sitter i grundarnas kläder kan komma på skinnkläderna. Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, och någon kommer på kniven inom 2 dygn (2 år i spelet). När skinnkläderna kommer, när nya kläder sys och hur länge någon är utan rock skrivs som information tills kläderna i 16.1 är byggda',
+  text: 'Steg 16.3.189: en by vars enda skinn sitter i grundarnas kläder kan komma på skinnkläderna. Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, och någon kommer på kniven inom 2 dygn (2 år i spelet).',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
   kor: () => {
@@ -119,25 +118,8 @@ SCENARIER.kladerforst = {
     const klad = prova(false), naken = prova(true);
     const s = SIM.createState(3, START);
     const ingen = SIM.living(s).every(q => !SIM.knows(q, 'kniv') && !SIM.knows(q, 'skinnklader'));
-    const PLATSER = ['yttre', 'ben', 'fotter'];
-    const bar = (q: SIM.Person) => new Set(SIM.tingOf(s).filter(t => t.bar === q.id).flatMap(t => { const r = SIM.kladAv(t.k); return r ? [SIM.PLAGG[r.plagg].plats, ...(SIM.PLAGG[r.plagg].ocksa ?? [])] : []; }));
-    const utan = new Map<number, number>(), kladId = () => SIM.tingOf(s).filter(t => SIM.kladAv(t.k)).map(t => t.id), fore = new Set(kladId()), nya = new Set<number>();
-    let langst = 0, vem = '', kniv = -1, sy = -1, forstaNy = -1, forstaSlut = -1;
-    const timmar = 30 * 24;
-    for (let h = 0; h < timmar; h++) {
-      kor(s, 1);
-      if (kniv < 0 && SIM.living(s).some(q => SIM.knows(q, 'kniv'))) kniv = h + 1;
-      if (sy < 0 && SIM.living(s).some(q => SIM.knows(q, 'skinnklader'))) sy = h + 1;
-      const nu = new Set(kladId());
-      for (const id of nu) if (!fore.has(id)) { nya.add(id); if (forstaNy < 0) forstaNy = h + 1; }
-      if (forstaSlut < 0 && [...fore].some(id => !nu.has(id))) forstaSlut = h + 1; // det första av kläderna byn började med är utslitet
-      for (const q of SIM.living(s)) {
-        if (SIM.ageOf(q, s.now) < 1) continue;
-        const n = bar(q).has('yttre') ? 0 : (utan.get(q.id) ?? 0) + 1;
-        utan.set(q.id, n); if (n > langst) { langst = n; vem = q.name; }
-      }
-    }
-    const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
+    let kniv = -1;
+    for (let h = 0; h < 48 && kniv < 0; h++) { kor(s, 1); if (SIM.living(s).some(q => SIM.knows(q, 'kniv'))) kniv = h + 1; }
     return [
       [`steg 16.3.189: byn har inget skinn i förrådet (${klad.iForradet ? 'har' : 'inget'}) men grundarna bär ${klad.bar} plagg av harskinn`, !klad.iForradet && klad.bar > 0],
       [`... och då finns materialet till skinnkläderna (hasMaterial ${klad.mat}), men inte i samma by utan kläderna på sig (${naken.mat})`, klad.mat && !naken.mat],
@@ -146,11 +128,6 @@ SCENARIER.kladerforst = {
       [`en rock sys av två harskinn (${SIM.materialTill('rock', 'kaninskinn')}, steg 16.2.2)`, SIM.materialTill('rock', 'kaninskinn') === 2],
       [`en rock sys av ett rådjursskinn (${SIM.materialTill('rock', 'radjursskinn')}, steg 16.2.6)`, SIM.materialTill('rock', 'radjursskinn') === 1],
       [`någon kommer på kniven inom 2 dygn (efter ${kniv} timmar)`, kniv > 0 && kniv <= 48],
-      // skinnkläderna kräver skinn i förrådet, och det löses med kläderna i 16.1: bara information tills dess
-      [`(16.1) någon kommer på skinnkläderna efter ${sy < 0 ? 'mer än ' + timmar : sy} timmar`, true],
-      [`(16.1) nya kläder sys (${nya.size} plagg, det första efter ${forstaNy} timmar) innan de första slits ut (efter ${forstaSlut < 0 ? 'mer än ' + timmar : forstaSlut} timmar)`, true],
-      // att skinnet räcker åt alla väntar på kläderna i 16.1: bara information tills dess
-      [`(16.1) längst utan rock ${langst} timmar (${vem || 'ingen'}); efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg`, true],
     ];
   },
 };

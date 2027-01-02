@@ -8,7 +8,7 @@ import { byId, isSocial, TalkEvent } from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import * as SLAGLANGD from '../slaglangd';
 import { hasIcon } from '../../ikoner';
-import { tvaVarianter, medTal, testBy, stridIByn, rovarGang, korTills, setFood, kor, klockan, tandEld, byggare, SCENARIER, pct, grenarUte, barGrenar, nyInvanare, valjer, MATARBETE, TRAARBETE, REDSKAPSARBETE, FORBATTRING, MATMEDREDSKAP, rikBy, medHus, medBank, utanWebblasare, styreTimme } from './hjalp';
+import { tvaVarianter, medTal, testBy, stridIByn, rovarGang, korTills, setFood, kor, korHogst, klockan, tandEld, byggare, SCENARIER, pct, grenarUte, barGrenar, nyInvanare, valjer, MATARBETE, TRAARBETE, REDSKAPSARBETE, FORBATTRING, MATMEDREDSKAP, rikBy, medHus, medBank, utanWebblasare, styreTimme } from './hjalp';
 import { type BildSteg, bildSteg, garNu, simPlats, stalle, sittande, vidArbetet, vidStationen } from '../../ui/stalle';
 import { styre as styreFlikF } from '../../ui/flikar/styre';
 import { setByn, ui as uiLage } from '../../ui/lage';
@@ -27,7 +27,7 @@ SCENARIER.befolkning = {
     for (const p of s.people) p.died = s.now; // alla dör på en gång
     kor(s, 1);
     const ny = living(s).length;
-    kor(s, 10 * 24);
+    korHogst(s, 10 * 24, b => (b.stat?.atergrundad ?? 0) >= 1);
     // nybyggare kommer slumpvis (regulate i liv.ts): räkna i åtta små byar som just grundats på
     // nytt och i åtta stora byar (LIV.nybyggareUnder + 2 invånare) under samma tid, tio dygn, så att slumpen inte avgör. Byarna
     // räknar bara flytten och nybyggarna (regulate en gång i timmen, som i fas13), så att det går fort; den som grundade byn på
@@ -996,13 +996,14 @@ SCENARIER.barnutbrott = {
   lang: true,
   text: 'Barnens utbrott (steg 3.2.4): barn som mår mycket dåligt skriker, trotsar, puttas med ett syskon eller springer iväg, mer sällan med en förälder nära och efter lek',
   kor: () => {
-    // fem ledsna barn i en by där de vuxna mår bra, i tolv dygn (tolv år i spelet)
+    // fem ledsna barn i en by där de vuxna mår bra, tills två utbrott hänt, varav ett av barnens, högst tolv dygn (tolv år i spelet)
     const s = createState(9, START);
     const barn = [nyInvanare(s, 'm', 4), nyInvanare(s, 'k', 5), nyInvanare(s, 'm', 6), nyInvanare(s, 'k', 7), nyInvanare(s, 'm', 8)];
     for (const c of barn) SIM.think(c, 'Sorg', -0.5, s.now, 12 * DAY);
     tandEld(s); // elden brinner från början: scenariot gäller barnen, inte om flintan tar fyr i tid (2,5 % per försök)
-    kor(s, 12 * 24);
-    const BARNENS = ['skrika', 'trotsa', 'puttas', 'rymma'], VUXNAS = Object.keys(SIM.UTBROTT).filter(k => !BARNENS.includes(k));
+    const BARNENS = ['skrika', 'trotsa', 'puttas', 'rymma'];
+    korHogst(s, 12 * 24, b => (b.stat?.utbrott as number ?? 0) >= 2 && BARNENS.some(k => !!b.stat?.['utb_' + k]));
+    const VUXNAS = Object.keys(SIM.UTBROTT).filter(k => !BARNENS.includes(k));
     const slag = Object.keys(s.stat ?? {}).filter(k => k.startsWith('utb_') && !k.startsWith('utb_sonder') && k !== 'utb_barn').map(k => k.slice(4));
     const barnSlag = slag.filter(k => BARNENS.includes(k)), vuxnaSlag = slag.filter(k => VUXNAS.includes(k));
     // risken: ensam, med en förälder nära och efter lek

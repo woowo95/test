@@ -22028,7 +22028,7 @@ SCENARIER.mobelvikt = {
   },
 };
 SCENARIER.utanmarknad = {
-  text: 'marknaden är borttagen ur spelet (steg 16.3.634): en by håller ingen marknad på 35 dygn men handlar, och en sparad by med en öppen marknad laddas och gästerna går hem',
+  text: 'marknaden är borttagen ur spelet (steg 16.3.634): byar i olika åldrar håller ingen marknad men handlar, och en sparad by med en öppen marknad laddas och gästerna går hem',
   lang: true,
   kor: () => {
     const ut: [string, boolean][] = [];
@@ -22036,23 +22036,32 @@ SCENARIER.utanmarknad = {
     const MARKNADSTAL = ['marknad', 'marknadBesok', 'marknadByte', 'marknadBedrift', 'marknadsgast', 'marknadsgastHem', 'byte_marknad', 'notis_marknad', 'rykte_marknad'];
     const omMarknad = (t: string) => /(^|[^\p{L}])marknad/iu.test(t), text = (o: unknown) => JSON.stringify(o) ?? '';
     const tal = (s: SIM.State, ks: string[]) => ks.reduce((n, k) => n + (s.stat?.[k] ?? 0), 0);
-    {
-      const s = SIM.createState(1, START), sett = new Set<string>(), handlare = new Set<number>(), kunder = new Set<number>();
+    // fyra sparade byar i olika åldrar, två dygn var (steg 16.3.667). När marknaden fanns hölls den nästan varje dygn i dem (deras räknare
+    // säger det), så fyra byar i två dygn visar den om den är kvar. Det som räknats före starten räknas bort
+    const sett = new Set<string>(), handlare = new Set<string>(), kunder = new Set<string>(), aldrar: number[] = [];
+    let raknat = 0, byten = 0, avHandlare = 0, dygn = 0, lever = true;
+    for (const [seed, alder] of [[1, 10], [1511, 20], [1, 30], [4634, 45]]) {
+      const s = lasBy(`test/facit-byar/${seed}-${alder}.json.gz`), t0 = s.now, slut = t0 + 2 * SIM.DAY, fore = [MARKNADSTAL, ['byten'], ['byte_handel']].map(ks => tal(s, ks));
       let nasta = 0;
-      korBy(1, 35, b => {
-        for (const p of b.people) if (p.gast) { sett.add(p.gast.sort); if (p.gast.sort === 'kund') kunder.add(p.id); }
-        if (b.handlare) handlare.add(b.handlare.id);
+      korTills(s, () => s.now >= slut, 2 * SIM.DAY / 1000, () => {
+        const b = s;
+        for (const p of b.people) if (p.gast) { sett.add(p.gast.sort); if (p.gast.sort === 'kund') kunder.add(`${seed} ${alder} ${p.id}`); }
+        if (b.handlare) handlare.add(`${seed} ${alder} ${b.handlare.id}`);
         if (b.now < nasta) return;
         nasta = b.now + HOUR;
         if (['marknad', 'marknadGaster'].some(k => k in b)) sett.add('fältet marknad');
         for (const p of b.people) if (p.task && omMarknad(p.task.act + ' ' + (p.task.why ?? ''))) sett.add(`${p.name}: ${p.task.act}`);
-        for (const l of b.log) if (omMarknad(text(l))) sett.add(text(l));
+        for (const l of b.log) if (l.t >= t0 && omMarknad(text(l))) sett.add(text(l));
         for (const n of b.notiser?.lista ?? []) if (omMarknad(text(n))) sett.add(text(n));
-      }, s);
+      });
+      const nu = [MARKNADSTAL, ['byten'], ['byte_handel']].map((ks, i) => tal(s, ks) - fore[i]!);
+      raknat += nu[0]!; byten += nu[1]!; avHandlare += nu[2]!; dygn += (s.now - t0) / SIM.DAY; lever &&= living(s).length > 1; aldrar.push(alder);
+    }
+    {
       const spar = [...sett].filter(omMarknad);
-      ut.push([`en by i ${Math.round((s.now - START) / SIM.DAY)} dygn håller aldrig marknad: ingen gäst kommer för den (gästerna: ${[...sett].filter(x => !omMarknad(x)).join(', ') || 'inga'}), och ingen uppgift, loggrad, notis eller räknare handlar om den${spar.length ? ` (utom ${spar.slice(0, 3).join('; ')})` : ''}`,
-        s.now - START >= 35 * SIM.DAY - HOUR && living(s).length > 1 && !spar.length && !sett.has('torg') && tal(s, MARKNADSTAL) === 0]);
-      ut.push([`byn handlar ändå: ${tal(s, ['byten'])} byten, ${handlare.size} handlare har varit där och gjort ${tal(s, ['byte_handel'])} av dem, och ${kunder.size} kunder har kommit till företagen`, tal(s, ['byten']) > 20 && handlare.size > 1 && tal(s, ['byte_handel']) > 0 && tal(s, ['byten']) > tal(s, ['byte_handel'])]);
+      ut.push([`fyra byar (${aldrar.join(', ')} dygn gamla) i sammanlagt ${Math.round(dygn)} dygn håller aldrig marknad: ingen gäst kommer för den (gästerna: ${[...sett].filter(x => !omMarknad(x)).join(', ') || 'inga'}), och ingen uppgift, loggrad, notis eller räknare handlar om den${spar.length ? ` (utom ${spar.slice(0, 3).join('; ')})` : ''}`,
+        aldrar.length === 4 && dygn >= 8 && lever && !spar.length && !sett.has('torg') && raknat === 0]);
+      ut.push([`byarna handlar ändå: ${byten} byten, ${handlare.size} handlare har varit där och gjort ${avHandlare} av dem, och ${kunder.size} kunder har kommit till företagen`, byten > 20 && handlare.size > 1 && avHandlare > 0 && byten > avHandlare]);
     }
     // den sparade byn: en öppen marknad med en bybo och fyra gäster på den, som spelet sparade den före steget
     {

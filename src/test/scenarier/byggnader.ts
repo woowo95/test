@@ -11,7 +11,7 @@ import { iSangen } from '../../ui/stalle';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, familjen, iRing, medLagar, medVatska, setItems, setFood, setMat, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
+import { testBy, familjen, iRing, medLagar, medVatska, setItems, setFood, setMat, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, korHogst, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
 
 SCENARIER.byggnader = {
   text: 'Varje sorts byggnad är en rad i ett register med behov och vikt. Byn bygger för det mest akuta behovet, faror först: den som saknar tak över huvudet får en sovsal',
@@ -158,33 +158,30 @@ SCENARIER.forradshus = {
     const matIn = matInne() - matFore;
     // en vanlig by: förrådshuset byggs när det som ligger ute tar skada, och sorten huset fick bärs in. Vilken sort det blir beror på vad
     // byn har flest högar av utan plats, ofta veden, så provet räknar högarna av husets sort som kommit in sedan huset blev klart
-    // (den första av några byar där det händer inom 30 dygn, 30 år i spelet, fyra veckor i verkligheten). Bara ungefär
-    // var tredje by bygger ett förrådshus så tidigt, så byarna är valda bland dem som gjort det med god marginal; med
-    // byar som var nära gränsen (dygn 39 av 40) avgjorde minsta ändring någon annanstans om provet gick igenom
+    // byn är en sparad by som själv nyss börjat på sitt första förrådshus. Bygget rivs, så att byn får välja det igen, och härifrån
+    // väljer och bygger folket själva. Provet slutar när huset står och något har burits in, högst tio dygn (tio år i spelet)
+    const vanlig = testBy(5, b => housesOf(b).some(q => q.fn === 'forrad') && !housesOf(b).some(q => q.fn === 'forrad' && q.klar));
+    for (const q of housesOf(vanlig).filter(q => q.fn === 'forrad')) SIM.rivHus(vanlig, q, true);
     let byggt = 0, iHuset = 0, sort: string | undefined;
-    for (const seed of [16839, 80191, 1001]) { // valda igen i steg 9.9.4 bland byarna i npm run hus som byggt förrådshuset tidigt (dygn 4, 5 och 6); by 9, 16 och 4 gjorde det inte längre inom 30 dygn
-      const v = createState(seed, START);
-      byggt = 0; iHuset = 0; const fore = new Map<number, number>(); // husets högar när det blev klart
-      for (let dygn = 0; dygn < 30 && !(byggt && iHuset); dygn++) kor(v, 24, v => {
-        for (const f of housesOf(v)) { // alla byns förrådshus: vart och ett har sin sort
-          const fz = f.fn === 'forrad' && f.klar ? zonesOf(v).find(q => q.hus === f.id) : undefined;
-          if (!fz) continue;
-          if (!byggt) byggt = v.now;
-          const n = pilesOf(v).filter(a => SIM.allows(fz, a.k) && inZone(fz, a.x, a.y)).length;
-          if (!fore.has(f.id)) fore.set(f.id, n);
-          const nya = n - fore.get(f.id)!;
-          if (nya > iHuset) { iHuset = nya; sort = fz.slag; }
-        }
-      });
-      if (byggt && iHuset) break;
-    }
+    const fore = new Map<number, number>(), franTid = vanlig.now; // husets högar när det blev klart
+    korHogst(vanlig, 10 * 24, () => byggt > 0 && iHuset > 0, v => {
+      for (const f of housesOf(v)) { // alla byns förrådshus: vart och ett har sin sort
+        const fz = f.fn === 'forrad' && f.klar ? zonesOf(v).find(q => q.hus === f.id) : undefined;
+        if (!fz) continue;
+        if (!byggt) byggt = v.now;
+        const n = pilesOf(v).filter(a => SIM.allows(fz, a.k) && inZone(fz, a.x, a.y)).length;
+        if (!fore.has(f.id)) fore.set(f.id, n);
+        const nya = n - fore.get(f.id)!;
+        if (nya > iHuset) { iHuset = nya; sort = fz.slag; }
+      }
+    });
     return [
       [`med alla under tak är inget hus akut (${forr?.fn ?? 'inget'})`, !!sov && tak && !forr],
       [`när maten ruttnar är förrådshuset det mest akuta (${nu?.fn ?? 'inget'})`, nu?.fn === 'forrad'],
       ['förrådshusets golv blir byns viktigaste lagerplats, under tak', h?.fn === 'forrad' && inne],
       ['ingen sover i förrådshuset', sover],
       [`när maten saknar mest plats (${brist ?? 'ingen sort'}) blir huset matens förråd (${mSort ?? 'allt'}) och maten bärs in (${matIn} högar på två timmar)`, mh?.fn === 'forrad' && brist === 'mat' && mSort === 'mat' && matIn > 0],
-      [`i en vanlig by byggs ett förrådshus (dygn ${byggt ? ((byggt - START) / DAY).toFixed(0) : '–'}, lika många år i spelet) och det som huset är till för (${sort ?? 'allt'}) bärs in (${iHuset} högar)`, byggt > 0 && iHuset > 0],
+      [`i en vanlig by byggs ett förrådshus (efter ${byggt ? ((byggt - franTid) / HOUR).toFixed(0) : '–'} timmar) och det som huset är till för (${sort ?? 'allt'}) bärs in (${iHuset} högar)`, byggt > 0 && iHuset > 0],
     ];
   },
 };

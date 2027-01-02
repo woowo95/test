@@ -8,7 +8,7 @@ import { PIX } from '../../ikoner';
 import { titta } from '../textkoll';
 import { TEKNIK } from '../../sim/teknik';
 import { LAGAR, straffNu, straffSteg } from '../../sim/lagar';
-import { medVatska, tandOchFlinta, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, brudpar, styreTimme, kyrkansTimme, medVatten } from './hjalp';
+import { medVatska, tandOchFlinta, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korHogst, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, rovarGang, ritualMed, brudpar, styreTimme, kyrkansTimme, medVatten } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
@@ -848,19 +848,21 @@ SCENARIER.skaldskap = {
     p.skill.skaldskap = 3; upptrad(s, p); kor(s, 1.5); const efter = p.skill.skaldskap, ggr = p.gjort?.t.upptradt ? 1 : 0;
     // i samtalen: de som berättar men aldrig uppträder blir också bättre
     let vaxte = 0;
-    for (const seed of [5, 6, 7]) { // tre byar: i en enda by kan några berättelser avgöra
+    for (const seed of [5, 6, 7]) { // högst tre byar: i en enda by kan några berättelser avgöra
       const d = rikDag(seed);
       for (const q of SIM.living(d)) q.skill.berattande = Math.max(q.skill.berattande, 10); // vana berättare väljer oftare att berätta vid elden på kvällen
       const fore = new Map(SIM.living(d).map(q => [q.id, q.skill.skaldskap]));
-      kor(d, 48);
-      vaxte += SIM.living(d).filter(q => !q.gjort?.t.upptradt && (q.skill.skaldskap ?? 0) > (fore.get(q.id) ?? Infinity)).length;
+      const battre = () => SIM.living(d).filter(q => !q.gjort?.t.upptradt && (q.skill.skaldskap ?? 0) > (fore.get(q.id) ?? Infinity)).length;
+      korHogst(d, 48, () => battre() > 0); // tills någon blivit bättre, högst två dygn
+      vaxte += battre();
+      if (vaxte) break;
     }
     return [
       [`färdigheten heter ${SIM.SKILL_NAMES[SIM.FRAM_SKILL]}`, SIM.FRAM_SKILL === 'skaldskap' && SIM.SKILL_NAMES.skaldskap === 'Skaldskap'],
       ['de nya i byn börjar med hälften av sitt berättande', start],
       [`skaldskap 0 ger kvaliteten ${lag.toFixed(2)} och ${kanLag} former, skaldskap 10 ger ${hog.toFixed(2)} och ${kanHog}`, hog > lag && kanHog > kanLag],
       [`den som uppträder övar (3 → ${efter.toFixed(2)}, räknat ${ggr})`, efter > 3 && ggr === 1],
-      [`${vaxte} som aldrig uppträtt blev bättre av att berätta i samtalen på två dygn i tre byar`, vaxte >= 1],
+      [`${vaxte} som aldrig uppträtt blev bättre av att berätta i samtalen (högst två dygn i tre byar)`, vaxte >= 1],
     ];
   },
 };

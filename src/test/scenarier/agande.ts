@@ -6,7 +6,7 @@ import { Person, Act, Task, createState, ownedBy, tidyTools, addTool, toolsOf, h
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { lasBy } from '../delby';
-import { testBy, naraGranne, rovarGang, korTills, medHus, setItems, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, SCENARIER, rikBy, medBank, utanWebblasare, nyInvanare, tandOchFlinta, utanStartKlader, bearbetaVid, vidForradet, vidStack, valjIProvet } from './hjalp';
+import { testBy, naraGranne, rovarGang, korTills, korHogst, medHus, setItems, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, SCENARIER, rikBy, medBank, utanWebblasare, nyInvanare, tandOchFlinta, utanStartKlader, bearbetaVid, vidForradet, vidStack, valjIProvet } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { notisHtml, notisKlick, notisKnapp, notisVal } from '../../ui/notiser';
 import { bortaBerattelse, bortaHtml, forloppText, ikappHtml, spolaText } from '../../ui/borta';
@@ -253,7 +253,7 @@ SCENARIER.byte = {
     let byten = 0, mat = 0, mtrl = 0;
     for (const seed of [1, 42]) {
       const v = createState(seed, START);
-      for (let i = 0; i < 8 * STEG_DYGN; i++) step(v, BEAT);
+      korHogst(v, 8 * 24, b => (b.stat?.byten ?? 0) > 0); // tills byn har bytt, högst 8 dygn (steg 16.3.667)
       byten += v.stat?.byten ?? 0; mat += v.stat?.byte_mat ?? 0; mtrl += v.stat?.byte_material ?? 0;
     }
     // när på dygnet kvällens byten blir av: i en vanlig by är de få, och vem som har något över beror på dagens arbete. Därför får folk i sex
@@ -289,7 +289,7 @@ SCENARIER.byte = {
       ['i samtal byter den som har mindre mat än hen vill ha kvar till sig mat mot trä, och båda tjänar på det', kvall],
       ['har båda det de vill ha kvar blir det inget byte', nog],
       ['en ovän byter inte i samtal heller', kvallOvan],
-      [`i vanliga byar byter folk (${byten} byten på 8 dygn i 2 byar: ${mat.toFixed(1)} portioner mat, ${mtrl.toFixed(1)} material)`, byten > 0],
+      [`i vanliga byar byter folk (${byten} byten på högst 8 dygn i 2 byar: ${mat.toFixed(1)} portioner mat, ${mtrl.toFixed(1)} material)`, byten > 0],
       // per timme, eftersom hur många timmar som är mörka beror på årstiden. Minst en och en halv gång så vanliga i mörkret: hörde de inte
       // till kvällen vore de ungefär lika vanliga dag och natt
       [`kvällens byten blir mest av på kvällar och nätter (${natt} i mörker, ${dag} i dagsljus; ${iTimmen(natt, morka).toFixed(2)} och ${iTimmen(dag, ljusa).toFixed(2)} i timmen)`, natt >= 20 && iTimmen(natt, morka) > 1.5 * iTimmen(dag, ljusa)],
