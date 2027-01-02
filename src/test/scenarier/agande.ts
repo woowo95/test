@@ -256,12 +256,11 @@ SCENARIER.byte = {
       korHogst(v, 8 * 24, b => (b.stat?.byten ?? 0) > 0); // tills byn har bytt, högst 8 dygn (steg 16.3.667)
       byten += v.stat?.byten ?? 0; mat += v.stat?.byte_mat ?? 0; mtrl += v.stat?.byte_material ?? 0;
     }
-    // när på dygnet kvällens byten blir av: i en vanlig by är de få, och vem som har något över beror på dagens arbete. Därför får folk i
+    // när på dygnet kvällens byten blir av: i en vanlig by är de få, och vem som har något över beror på dagens arbete. Därför får folk i sex
     // vanliga byar varje timme, dag som natt, samma skäl att byta: varannan har mat över och lite trä, varannan tvärtom. Bara när de talar med
     // varandra avgör då. Det handlaren byter räknas inte
     let natt = 0, dag = 0, ljusa = 0, morka = 0; // ljusa, morka: steg i dagsljus och i mörker
     for (const seed of [1, 42, 2, 3, 4, 5]) {
-      if (natt + dag >= 60) break; // två dygn i taget, tills sextio byten räknats, högst sex byar (steg 16.3.667)
       const v = createState(seed, START), kv = () => v.stat?.kvallsbyten ?? 0, gast = () => v.stat?.byte_handel ?? 0;
       for (let i = 0; i < 2 * STEG_DYGN; i++) {
         if (i % STEG_TIM === 0) {

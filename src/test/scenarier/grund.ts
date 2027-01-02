@@ -60,12 +60,12 @@ SCENARIER['ingen-yxa'] = {
   env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 20 dödar den annars tio av tolv sedan de vilda fröna räknas för sig (fas 15), och scenariot prövar elden utan yxa
   text: 'Byn har bara en flinta, som behövs till elden: ingen yxa görs, inga träd fälls och elden hålls vid liv med grenar',
   kor: () => {
-    const s = createState(20, START); s.kal = SIM.nyKalender(s.now - 7 * DAY, 3); // slutet av hösten (knappt sex dygn) och fyra dygn av vintern: det är då elden utan yxa prövas (steg 16.3.667). By 16 har två som fryser ihjäl i slutet av den första vintern efter system 11.12; by 14 har någon som fryser ihjäl efter system 10.3, by 13 och 15 har någon som fryser ihjäl under den första vintern efter system 10.1 (byarna utan yxa står nära gränsen); by 12 dör ut tidigt av svält sedan kaninerna håller sig längre från byn (1.5.5), och saknar sedan torrt gräs att tända med
+    const s = createState(20, START); s.kal = SIM.nyKalender(s.now - 14 * DAY, 1); // slutet av sommaren (knappt sex dygn), hela hösten, då byn samlar grenar, och fyra dygn av vintern: det är då elden utan yxa prövas (steg 16.3.667). By 16 har två som fryser ihjäl i slutet av den första vintern efter system 11.12; by 14 har någon som fryser ihjäl efter system 10.3, by 13 och 15 har någon som fryser ihjäl under den första vintern efter system 10.1 (byarna utan yxa står nära gränsen); by 12 dör ut tidigt av svält sedan kaninerna håller sig längre från byn (1.5.5), och saknar sedan torrt gräs att tända med
     setAmount(s, 'flinta', 1);
     // flintan i en påbörjad yxa räknas inte i förrådet (materialet tas när arbetet börjar, 1.5.14), så den tas bort också
     // handlaren säljer ingen yxa här: sedan steg 4.5.4.16 köper byn ett redskap den saknar
     // skyddet gäller hela gruppen yxa (järnyxan sedan steg 13.1.12): efter varje steg tas halvgjorda och färdiga yxor bort (en flintyxa kan bli färdig inom ett steg; alla yxor är ting: i förrådet, hos folket och på marken), och handlaren säljer ingen
-    kor(s, 10 * 24, s => { if (amountOf(s, 'flinta') > 1) setAmount(s, 'flinta', 1); const yxa = (t: { k: string; halv?: { gor?: string } }) => SIM.iSlag(t.k, 'yxa') || SIM.iSlag(t.halv?.gor ?? '', 'yxa'); if (tingOf(s).some(yxa)) s.ting = tingOf(s).filter(t => !yxa(t)); if (s.handlare) s.handlare.varor = s.handlare.varor.filter(w => !SIM.iSlag(w.k, 'yxa')); });
+    kor(s, 17 * 24, s => { if (amountOf(s, 'flinta') > 1) setAmount(s, 'flinta', 1); const yxa = (t: { k: string; halv?: { gor?: string } }) => SIM.iSlag(t.k, 'yxa') || SIM.iSlag(t.halv?.gor ?? '', 'yxa'); if (tingOf(s).some(yxa)) s.ting = tingOf(s).filter(t => !yxa(t)); if (s.handlare) s.handlare.varor = s.handlare.varor.filter(w => !SIM.iSlag(w.k, 'yxa')); });
     return [
       ['ingen yxa', !(amountOf(s, 'yxa'))],
       ['inga träd fällda', !(s.fallda ?? 0)],
@@ -1018,9 +1018,10 @@ SCENARIER.torka = {
   lang: true,
   text: 'Steg 3.8.2: torkan kommer ibland på sommaren. Nästan inget regn, marken torkar, sjöarna drar sig tillbaka till torr sjöbotten som går att gå på och små tjärnar torkar ut. Folk kan ändå dricka, grödor som inte vattnas vissnar och ägaren vattnar sitt fält med vattensäcken. När torkan är över och det har regnat kommer vattnet tillbaka',
   kor: () => {
-    // en by med en tjärn, mitt i en torka som just börjat (sommaren slutar om sju dygn)
-    const torr = (b: State) => SIM.motgangNu(b)?.id === 'torka';
-    const v = hittaBy(600, DAY / 2, 2, (b, seed) => torr(b) && SIM.sjoarna(seed).rutor.some((r, n) => n > 0 && r.length <= SIM.TORKA.liten), torr);
+    // en by med en tjärn, mitt i en torka som just börjat (sommaren har varat i ett dygn och slutar om knappt sex) och utan någon ny
+    // motgång på hösten: en översvämning direkt efter torkan hade gett mer vatten än före
+    const torr = (b: State) => { const m = SIM.motgangNu(b); return m?.id === 'torka' && !SIM.motgangNu(b, m.slut + HOUR); };
+    const v = hittaBy(600, 14 * DAY, 1, (b, seed) => torr(b) && SIM.sjoarna(seed).rutor.some((r, n) => n > 0 && r.length <= SIM.TORKA.liten), torr);
     if (!v) return [['en by med en tjärn mitt i en torka', false]];
     const s = v, m = SIM.motgangNu(s)!;
     tandEld(s); setMat(s, { bar: 40, torkat: 40 });
