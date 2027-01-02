@@ -23771,17 +23771,17 @@ SCENARIER.giftflytt = {
 };
 
 SCENARIER.gasttorst = {
-  text: 'Gästen med tom vattensäck dricker ute som en bybo (steg 16.3.594, gastvardag.ts och rovare.ts): rövaren som flyr ur byn utan att hitta ut, törstig med tom säck när isen är för tjock att hugga, äter snö och dör inte. Finns öppet vatten en bit bort går den flyende dit när törsten tär på livet, och den som väntar på rastplatsen går dit innan den gör det, och fyller säcken. Den som väntar på mat går också dit. Går inget vatten att nå och ligger ingen snö dör hen fortfarande av törst',
+  text: 'Gästen med tom vattensäck dricker ute som en bybo (steg 16.3.594, gastvardag.ts och rovare.ts): rövaren på flykt som står i den stängda dörren mellan två rum, eller i det inre rummet, öppnar inifrån, kommer ut och dricker. Är isen för tjock att hugga äter den flyende snö och dör inte. Finns öppet vatten en bit bort går den flyende dit när törsten tär på livet, och den som väntar på rastplatsen går dit innan den gör det, och fyller säcken. Den som väntar på mat går också dit. Går inget vatten att nå och ligger ingen snö dör hen fortfarande av törst',
   kor: () => {
     const rader: [string, boolean][] = [], SLAG = 30, { W, T } = SIM;
     const lage = (cm: number, sno: number) => { const s = SIM.createState(6, START); klockan(s, 12); (s.vader ??= { fukt: 0, sno: 0 } as never); s.vader!.sno = sno; s.is = cm ? { cm } as never : undefined; for (const p of SIM.living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 1e9, carry: 0 }; return s; };
     // en plats på land så långt från stranden som fran till till rutor, och långt från byn
-    const plats = (s: SIM.State, fran: number, till: number) => {
+    const plats = (s: SIM.State, fran: number, till: number, duger: (q: { x: number; y: number }) => boolean = () => true) => {
       const vt = SIM.vattenNu(s), e = SIM.eldPlats(s), r = Math.ceil(till);
       const avs = (x: number, y: number) => { let b = Infinity; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (SIM.inMap(x + dx, y + dy) && vt[(y + dy) * W + x + dx] === T.Vatten) b = Math.min(b, Math.hypot(dx, dy)); return b; };
       for (let y = 15; y < SIM.H - 15; y++) for (let x = 15; x < W - 15; x++) {
         if (vt[y * W + x] === T.Vatten || SIM.bitAt(s, x, y) || Math.hypot(x - e.x, y - e.y) < 25) continue;
-        const d = avs(x, y); if (d >= fran && d <= till) return { x: x + 0.5, y: y + 0.5 };
+        const d = avs(x, y); if (d >= fran && d <= till && duger({ x, y })) return { x: x + 0.5, y: y + 0.5 };
       }
       throw new Error('ingen plats nära vattnet');
     };
@@ -23793,7 +23793,21 @@ SCENARIER.gasttorst = {
       g.torst = torst; g.gast!.vatten = 0; g.gast!.mat = 20; g.gast!.vantaMat = s.now; return g;
     };
 
-    // dödsfallet: på flykt, säcken tom, isen tjock och snö på marken
+    // dödsfallet: på flykt i ett hus med två rum och stängda dörrar, säcken tom. Hen står i dörren mellan rummen, eller i det inre rummet
+    for (const [var_, dx] of [['i dörren mellan rummen', 5], ['i det inre rummet', 8]] as const) {
+      const h = lage(0, 0), vt = SIM.vattenNu(h), g = SIM.groundOf(h), L = 11, B = 6;
+      const fri = (q: { x: number; y: number }) => { for (let y = -2; y < B + 2; y++) for (let x = -2; x < L + 2; x++) { const i = (Math.floor(q.y) + y) * W + Math.floor(q.x) + x; if (vt[i] === T.Vatten || SIM.bitAt(h, q.x + x, q.y + y)) return false; } return true; };
+      const v = plats(h, 6, 14, fri), x = Math.floor(v.x), y = Math.floor(v.y);
+      for (let yy = y - 2; yy < y + B + 2; yy++) for (let xx = x - 2; xx < x + L + 2; xx++) g.trees[yy * W + xx] = 0;
+      const hus = husPa(h, x, y, L, B, true, { dorr: 2 }), bit = (bx: number, by: number) => bitsOf(h).find(b => b.hus === hus.id && b.x === bx && b.y === by)!;
+      for (let yy = y + 1; yy < y + B - 1; yy++) Object.assign(bit(x + 5, yy), yy === y + 3 ? { k: 'oppning', m: 'oppning', b: 1, mat: 0, dorr: 'tradorr' } : { k: SIM.MATERIAL.timmer.k, m: 'timmer', mat: SIM.MATERIAL.timmer.n });
+      bit(x + 2, y + B - 1).dorr = 'tradorr'; SIM.touch(h); SIM.changed(h);
+      const r = rovare(h, { x: x + dx + 0.5, y: y + 3.5 }, 0, 0.3), rum = SIM.gridOf(h).rooms.length; r.gast!.flytt = true; r.x = x + dx + 0.5; r.y = y + 3.5;
+      ga(h, r, 6, () => r.torst > 0.9);
+      rader.push([`den flyende som står ${var_} kommer ut ur huset och dricker (${rum} rum, törst ${r.torst.toFixed(2)}, ${r.cause ?? 'lever'})`, rum === 2 && r.died === undefined && r.torst > 0.9]);
+    }
+
+    // på flykt, säcken tom, isen tjock och snö på marken
     const a = lage(60, 1), ga1 = rovare(a, plats(a, 6, 9), 0, 0.3); ga1.gast!.flytt = true;
     ga(a, ga1, 1, () => ga1.torst > 0.3);
     rader.push([`den flyende med tom säck äter snö när isen är för tjock (törst ${ga1.torst.toFixed(2)})`, ga1.died === undefined && ga1.torst > 0.3]);

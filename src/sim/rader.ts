@@ -206,7 +206,7 @@ export const bommad = (s: State, b: Bit) => b.hus !== undefined && (!!dorrDef(b.
 // Delarna av kartan som hänger ihop utan att gå genom en stängd dörr: utomhus (UTE) och rummen, där rum med en öppning mellan sig är en del.
 // dorrar = de stängda dörrarna med delarna på var sida. undefined när ingen dörr är stängd
 const UTE = -1;
-interface Dorrkarta { dorrar: { b: Bit; i: number; a: number; c: number }[]; del: Map<number, number> /* golvrutan -> delen */; bort: Map<number, Map<number, number>> /* delen -> hur många dörrar det är dit från de andra */ }
+interface Dorrkarta { dorrar: { b: Bit; i: number; a: number; c: number }[]; del: Map<number, number[]> /* rutan -> delen den ligger i: golvet, och öppningarna i väggen. En stängd dörr ligger i delarna på båda sidor */; bort: Map<number, Map<number, number>> /* delen -> hur många dörrar det är dit från de andra */ }
 const dorrkartor = fragMinne<{ t: number; v: number; k?: Dorrkarta }>();
 function dorrkarta(s: State): Dorrkarta | undefined {
   const m = dorrkartor.get(s), v = s.byggV ?? 0;
@@ -219,34 +219,43 @@ function dorrkarta(s: State): Dorrkarta | undefined {
     const rot = (x: number): number => { while (far.get(x)! !== x) x = far.get(x)!; return x; };
     const sidor = (b: Bit) => { const l = vid.get(b.y * W + b.x)!; return l.length > 1 ? l : [...l, UTE]; }; // en öppning till ett enda rum leder ut
     for (const b of opp) if (!stangd(b)) { const l = sidor(b); for (const x of l) { const p = rot(l[0]!), q = rot(x); if (p !== q) far.set(Math.max(p, q), Math.min(p, q)); } } // UTE är minst och blir alltid roten
-    k = { dorrar: opp.filter(stangd).map(b => { const l = sidor(b); return { b, i: b.y * W + b.x, a: rot(l[0]!), c: rot(l[1] ?? l[0]!) }; }).filter(d => d.a !== d.c), del: new Map(rum.flatMap(r => (r.golv ?? r.tiles).map((i): [number, number] => [i, rot(r.id)]))), bort: new Map() };
+    const del = new Map(rum.flatMap(r => (r.golv ?? r.tiles).map((i): [number, number[]] => [i, [rot(r.id)]])));
+    for (const b of opp) del.set(b.y * W + b.x, [...new Set(sidor(b).map(rot))]);
+    k = { dorrar: opp.filter(stangd).map(b => { const l = sidor(b); return { b, i: b.y * W + b.x, a: rot(l[0]!), c: rot(l[1] ?? l[0]!) }; }).filter(d => d.a !== d.c), del, bort: new Map() };
   }
   dorrkartor.set(s, { t: s.now, v, k });
   return k;
 }
-const delAv = (k: Dorrkarta, p: { x: number; y: number }) => k.del.get(Math.floor(p.y) * W + Math.floor(p.x)) ?? UTE;
+// delarna den som står i p är i: den som står i en dörr är på båda sidor om den (steg 16.3.594)
+const UTOMHUS = [UTE];
+const delarVid = (k: Dorrkarta, p: { x: number; y: number }) => k.del.get(Math.floor(p.y) * W + Math.floor(p.x)) ?? UTOMHUS;
 // hur många stängda dörrar det är från varje del till delen till
 function dorrarDit(k: Dorrkarta, till: number) {
   let m = k.bort.get(till);
   if (!m) { k.bort.set(till, m = new Map([[till, 0]])); const ko = [till]; for (let x = ko.shift(); x !== undefined; x = ko.shift()) for (const d of k.dorrar) { const y = d.a === x ? d.c : d.c === x ? d.a : undefined; if (y !== undefined && !m.has(y)) { m.set(y, m.get(x)! + 1); ko.push(y); } } }
   return m;
 }
-// den som är inne öppnar dörren inifrån: rummets egna dörrar stoppar inte hen på väg ut
-const oppnar = (d: { a: number; c: number }, fran: number) => fran !== UTE && (d.a === fran || d.c === fran);
+// den som är inne öppnar dörrarna inifrån, rum för rum på väg ut. delarna hen når så från p, med dem hen står i: utifrån öppnas ingen
+function nar(k: Dorrkarta, p: { x: number; y: number }) {
+  const m = new Set(delarVid(k, p));
+  for (const x of m) if (x !== UTE) for (const d of k.dorrar) if (d.a === x || d.c === x) m.add(d.a).add(d.c);
+  return m;
+}
+const oppnar = (d: { a: number; c: number }, fran: Set<number>) => [d.a, d.c].some(x => x !== UTE && fran.has(x));
 // rutorna med en stängd dörr som stoppar den som står i p (vägsökningen i gaMot), eller undefined
 export function stangdaDorrar(s: State, p: { x: number; y: number }): Set<number> | undefined {
   const k = dorrkarta(s); if (!k?.dorrar.length) return undefined;
-  const fran = delAv(k, p);
+  const fran = nar(k, p);
   return new Set(k.dorrar.filter(d => !oppnar(d, fran)).map(d => d.i));
 }
 // den stängda dörren den som står i p måste hugga sönder för att komma till at: den närmaste av dem som leder dit, eller den hen redan valt
 // (vald). n = hur många dörrar det är. undefined när ingen stängd dörr är i vägen
 export function dorrMellan(s: State, p: { x: number; y: number }, at: { x: number; y: number }, vald?: number): { b: Bit; n: number } | undefined {
   const k = dorrkarta(s); if (!k?.dorrar.length) return undefined;
-  const fran = delAv(k, p), till = delAv(k, at);
-  if (fran === till) return undefined;
-  const kan = [fran, ...k.dorrar.filter(d => oppnar(d, fran)).map(d => d.a === fran ? d.c : d.a)], dit = dorrarDit(k, till);
-  const n = Math.min(...kan.map(x => dit.get(x) ?? Infinity));
+  const fran = nar(k, p), till = delarVid(k, at);
+  if (till.some(x => fran.has(x))) return undefined;
+  const kan = [...fran], bort = (m: Map<number, number>) => Math.min(...kan.map(x => m.get(x) ?? Infinity));
+  const dit = till.map(x => dorrarDit(k, x)).reduce((a, b) => bort(b) < bort(a) ? b : a), n = bort(dit);
   if (!n || n === Infinity) return undefined;
   const l = k.dorrar.filter(d => !oppnar(d, fran) && kan.some(x => dit.get(x) === n && (d.a === x && dit.get(d.c) === n - 1 || d.c === x && dit.get(d.a) === n - 1)));
   const langt = (d: { b: Bit }) => Math.hypot(d.b.x + 0.5 - p.x, d.b.y + 0.5 - p.y);
