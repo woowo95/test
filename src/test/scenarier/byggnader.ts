@@ -405,10 +405,9 @@ SCENARIER.paborjat = {
     const r = living(s).find(x => x !== p)!, rt = uppgift(r, 'falla'); rt.tx = ft.tx; rt.ty = ft.ty; startWork(s, r, rt);
     const kvar = rt.until - s.now === fallTid(s, ti) - 60 * SEC;
     // i en vanlig by avbryts arbete och tas upp igen: testbyn efter fem dygn, som redan har folk som gör redskap, körs tills
-    // båda har hänt (högst 30 dygn); det som räknas är det som händer här
-    const v = cloneState(testBy(5)), st0 = { ...v.stat }, st: Record<string, number> = {};
-    let pd = 0;
-    for (; pd < 30 && !(st.fortsatt > 0 && st.iSammaPass > 0); pd++) { kor(v, 24); for (const k of ['fortsatt', 'iSammaPass', 'upplost']) st[k] = (v.stat?.[k] ?? 0) - (st0[k] ?? 0); }
+    // båda har hänt (högst 30 dygn) och inte längre; det som räknas är det som händer här
+    const v = cloneState(testBy(5)), st0 = { ...v.stat }, hant = (k: string) => (v.stat?.[k] ?? 0) - (st0[k] ?? 0);
+    const tim = Math.round(korTills(v, () => hant('fortsatt') > 0 && hant('iSammaPass') > 0, 30 * 86400) / 3600), pa = `på ${tim} timmar, ${(tim / 24).toFixed(1).replace('.', ',')} år i spelet`;
     return [
       ['materialet tas när arbetet börjar, och tiden räknas därifrån', tagit],
       ['det påbörjade slits medan ingen arbetar med det, och arbetet som gjorts finns kvar', slits],
@@ -420,8 +419,8 @@ SCENARIER.paborjat = {
       ['det påbörjade går i arv', arv],
       ['ett halvfällt träd står kvar och väljs först', heltid && valjs],
       ['den som fäller det färdigt gör bara det som är kvar', kvar],
-      [`i en vanlig by tas avbrutet arbete upp igen (${st.fortsatt ?? 0} gånger på ${pd} dygn, lika många år i spelet; ${st.upplost ?? 0} upplösta)`, (st.fortsatt ?? 0) > 0],
-      [`ett pass med redskap delas inte upp: när ett är klart görs ett till om byn vill ha fler (${st.iSammaPass ?? 0} gånger på ${pd} dygn; steg 2.3.8)`, (st.iSammaPass ?? 0) > 0],
+      [`i en vanlig by tas avbrutet arbete upp igen (${hant('fortsatt')} gånger ${pa}; ${hant('upplost')} upplösta)`, hant('fortsatt') > 0],
+      [`ett pass med redskap delas inte upp: när ett är klart görs ett till om byn vill ha fler (${hant('iSammaPass')} gånger ${pa}; steg 2.3.8)`, hant('iSammaPass') > 0],
     ];
   },
   lang: true,

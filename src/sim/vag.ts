@@ -96,23 +96,23 @@ export class Heap {
 
 // Vägsökningens arbetsminne återanvänds mellan sökningarna (findPath anropar aldrig sig själv). Varje sökning har
 // ett eget nummer (gen): en ruta har ett värde (vägen hit, varifrån, stängd, stegkostnaden) bara om numret i den
-// är sökningens, så inget behöver nollställas. Nytt minne när kartans storlek ändras (testerna kör byar med olika
-// storlek i samma process). avst[dy, dx] = avståndet Math.hypot(dx, dy) till målet, för alla dx och dy på kartan
-let gen = 0, aw = 0, ah = 0;
-let sedd = new Uint32Array(0), stangd = new Uint32Array(0), kostad = new Uint32Array(0);
-let gs = new Float64Array(0), kost = new Float64Array(0), came = new Int32Array(0), avst = new Float64Array(0);
+// är sökningens, så inget behöver nollställas. Varje kartstorlek har sitt eget minne och behåller det: byn och de väckta
+// platserna har olika stora kartor och söker om vartannat, så annars byggs minnet om, med alla avstånd, flera gånger i
+// timmen (steg 16.3.592). gen är gemensamt. avst[dy, dx] = avståndet Math.hypot(dx, dy) till målet, för alla dx och dy på kartan
+function nyttMinne() {
+  const N = W * H, avst = new Float64Array((2 * W + 1) * (2 * H + 1));
+  for (let dy = -H; dy <= H; dy++) for (let dx = -W; dx <= W; dx++) avst[(dy + H) * (2 * W + 1) + dx + W] = Math.hypot(dx, dy);
+  return { w: W, h: H, sedd: new Uint32Array(N), stangd: new Uint32Array(N), kostad: new Uint32Array(N), gs: new Float64Array(N), kost: new Float64Array(N), came: new Int32Array(N), avst };
+}
+const minnen: ReturnType<typeof nyttMinne>[] = []; // ett per kartstorlek (några få)
+let gen = 0;
 const heap = new Heap();
 function nySokning() {
-  if (aw !== W || ah !== H) {
-    const N = W * H;
-    sedd = new Uint32Array(N); stangd = new Uint32Array(N); kostad = new Uint32Array(N);
-    gs = new Float64Array(N); kost = new Float64Array(N); came = new Int32Array(N);
-    avst = new Float64Array((2 * W + 1) * (2 * H + 1));
-    for (let dy = -H; dy <= H; dy++) for (let dx = -W; dx <= W; dx++) avst[(dy + H) * (2 * W + 1) + dx + W] = Math.hypot(dx, dy);
-    aw = W; ah = H; gen = 0;
-  }
-  if (++gen === 0xffffffff) { sedd.fill(0); stangd.fill(0); kostad.fill(0); gen = 1; }
+  let m = minnen.find(k => k.w === W && k.h === H);
+  if (!m) minnen.push(m = nyttMinne());
+  if (++gen === 0xffffffff) { for (const k of minnen) { k.sedd.fill(0); k.stangd.fill(0); k.kostad.fill(0); } gen = 1; }
   heap.clear();
+  return m;
 }
 // A* med 8 riktningar. Inte över vatten, väggar eller hyllor (målet får vara en hylla) och inte snett förbi en hörna. Start och mål får vara vatten.
 // Ger rutorna mellan start och mål (utan båda), eller null om det inte finns någon väg.
@@ -123,7 +123,7 @@ export function findPath(g: Ground, x0: number, y0: number, x1: number, y1: numb
   const start = sy * W + sx, goal = gy * W + gx;
   if (start === goal) return [];
   const tiles = g.tiles, solid = g.solid, hinder = g.hinder, brand = genomBrand ? undefined : g.brand, aW = 2 * W + 1, sv = VAG.sokVikt;
-  nySokning();
+  const { sedd, stangd, kostad, gs, kost, came, avst } = nySokning();
   sedd[start] = gen; gs[start] = 0; came[start] = -1; heap.push(start, 0);
   while (heap.size) {
     const i = heap.pop();
