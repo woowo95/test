@@ -1,0 +1,17 @@
+kalkesten följd 1: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 1 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+     ✗ varje ruta i en förbättring är klar eller släppt inom ett dygn (4 rutor, den längsta väntan 30 timmar, timmer)
+kalkesten följd 3: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 6 timmar), planerar med sten (13), bryter den (66) och lägger den (undefined, undefined)
+kalkesten följd 0: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 5 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+     ✗ vakten: någon väljer samma sak om och om igen (14 ggr), första: Torhild väljer toa på samma ruta 200 gånger på en timme ("Behöver gå på toa")
+kalkesten följd 2: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 9 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+     ✗ varje ruta i en förbättring är klar eller släppt inom ett dygn (29 rutor, den längsta väntan 28 timmar, stenfot)
+
+kalkesten: 0 av 4 gröna, 4 olika svar
+
+real	4m32.151s
+user	12m52.905s
+sys	0m8.412s

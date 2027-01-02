@@ -1,0 +1,14 @@
+diff --git a/src/test/scenarier/fas16-3.ts b/src/test/scenarier/fas16-3.ts
+index f34a0613..a46f1748 100644
+--- a/src/test/scenarier/fas16-3.ts
++++ b/src/test/scenarier/fas16-3.ts
+@@ -3587,7 +3587,8 @@ SCENARIER.forbattravantar = {
+     const efter = (k: SIM.Bit['k'], m: string) => {
+       const b = SIM.cloneState(s), q = SIM.bitsOf(b).find(x => x.hus === hu.id && x.k === k && x.b >= 1);
+       if (!q) return undefined;
+-      SIM.bytMaterial(q, m); SIM.touch(b); sparr(b);
++      SIM.bytMaterial(q, m); if (q.b < 1) q.b = 0.3; // någon har börjat lägga golvet: en ruta ingen arbetat på är bara en plan, som vägs om (steg 16.3.595)
++      SIM.touch(b); sparr(b);
+       const n = b.stat?.klinaPlan ?? 0;
+       SIM.planBuild(b);
+       return (b.stat?.klinaPlan ?? 0) > n;

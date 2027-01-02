@@ -1,0 +1,14 @@
+
+> samhallssimulatorn@1.0.0 foljder
+> tsx src/test/foljder.ts --samtidigt 4 kalkesten
+
+kalkesten följd 1: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 1 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+kalkesten följd 0: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 3 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+kalkesten följd 2: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 7 timmar), planerar med sten (undefined), bryter den (37) och lägger den (undefined, undefined)
+kalkesten följd 3: röd
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 65 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+
+kalkesten: 0 av 4 gröna, 4 olika svar

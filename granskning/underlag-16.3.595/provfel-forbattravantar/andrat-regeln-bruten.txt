@@ -1,0 +1,19 @@
+commit 5b75b25bb71436447e614977531871289c40032b + forslag.diff + regeln bruten i baraPlan:
+diff --git a/src/sim/bygg.ts b/src/sim/bygg.ts
+index 0518c336..5d3fc0c2 100644
+--- a/src/sim/bygg.ts
++++ b/src/sim/bygg.ts
+@@ -217,6 +217,7 @@ export const forbKvar = (b: Bit) => !!b.forb && (b.b < 1 || (b.kl ?? 1) < 1);
+ // inget, utan vägs om mot det andra som går att göra (bynsVal i byggplan.ts), och går att släppa när varje ruta kan bli som den var.
+ // En utbyggnad hör ihop med husets form och byggs klar
+ export function baraPlan(s: State, kvar: Bit[]) {
++  if (kvar.length) return true; // TILLFÄLLIGT: regeln bruten, också det påbörjade räknas som bara planerat
+   const byggs = bitarna(living(s));
+   return kvar.every(b => {
+     const h = husById(s, b.hus), orord = !b.mat && !b.b && !b.fot && !b.fm, klina = b.b >= 1 && b.kl === 0 && !b.klp && !b.klm;
+FEL  forbattravantar (2 s): Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren vägs torkhuset mot kliningen med samma poäng (steg 16.3.174), och det som är värt mest planeras. En förbättring som är klar, som en öppning, håller inte tillbaka nästa, men en som ännu byggs gör det
+     ✓ byn vill ha ett torkhus (ja) och folk sover i ett färdigt rum (ja)
+     ✓ med spärren på torkhuset planeras klining inom ett dygn (efter 1 timmar), och inget torkhus (nej)
+     ✗ när en öppning i huset är ombyggd som förbättring planeras kliningen direkt (ja), men inte medan golvet läggs om (ja)
+     ✓ utan spärren vägs torkhuset (poäng 0.025) mot kliningen (0.804), och det som är värt mest planeras: torkhuset nej, klining ja
+exit 1

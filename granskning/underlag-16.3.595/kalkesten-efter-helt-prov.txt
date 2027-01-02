@@ -1,0 +1,22 @@
+
+> samhallssimulatorn@1.0.0 scenario
+> tsx src/test/scenario.ts kalkesten
+
+FEL  kalkesten (140 s): Steg 16.3.457: ett fordon är värt stenen som bara det kan köra. När byn kan Byggsten och har ett berg inom räckhåll men inget att köra stenen på läggs värdet av Byggplanens bästa stenförslag, med frakten för det billigaste fordonet byn kan göra, till fordonets vikt en gång i timmen (s.fordonsVarde), och snickarbänken där det görs räknar det med. En by som kan Byggsten och har ett berg nära gör en kälke, bryter sten och lägger den i en väg eller ett golv. Utan berg inom räckhåll, där stenen kostar mer än den ger, där ingen kan göra ett fordon och när byn redan har en kälke är tillägget noll, och ingenting planeras förrän fordonet finns. Steg 16.3.595: en förbättring av en ruta i samma by är klar eller släppt inom ett dygn, så att den inte hindrar stenen
+     ✓ kälken väger stenen (kalke 0.35, Byggplanens bästa stenförslag 0.35) utöver sin egen vikt 0.6 (0.95)
+     ✓ och är värd mer än i samma by utan Byggsten (0.097 mot 0.062), där tillägget är inget
+     ✓ snickarbänken räknar kälken med stenen, en gång (0.95 mot 0.60)
+     ✓ familjens egen brist på en kälke väger inte byns sten en gång till
+     ✓ räkningen planerar inget
+     ✓ av fordonen byn vill ha (kalke, slade, vagn) får bara det billigaste stenens värde (kalke 0.35)
+     ✓ utan berg inom räckhåll är tillägget noll (inget)
+     ✓ där stenen kostar mer än den ger är det noll: med lika mycket gång på stråken lönar den sig från berget 6 rutor bort (3.5e-5) men inte från det 39 rutor bort (0), om inte många går där (kalke 0.35), och aldrig där få går (inget)
+     ✓ där ingen kan göra fordonet (inget), bygga bänken (inget) eller få tag på repet (inget), och där ingen kan bygga med stenen (inget), är det noll
+     ✓ när byn har en kälke är det noll (inget)
+     ✗ byn som lever räknar stenen (0.35) och gör en kälke (efter 5 timmar), planerar med sten (undefined), bryter den (undefined) och lägger den (undefined, undefined)
+     ✓ varje ruta i en förbättring är klar eller släppt inom ett dygn (31 rutor, den längsta väntan 12 timmar, tra)
+     ✗ vakten: någon väljer samma sak om och om igen (14 ggr), första: Torhild väljer toa på samma ruta 200 gånger på en timme ("Behöver gå på toa")
+
+real	2m22.740s
+user	3m42.335s
+sys	0m2.148s
