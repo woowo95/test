@@ -16289,7 +16289,7 @@ function skalorI(kalla: string): string[] {
 // båda filtarna, packdjuret, tre i kö och facklan uppsatt, ritat genom samma väg som spelet (filtmark.ts och paFilten)
 type Ritad = { k: string; x: number; y: number; sc: number };
 const bredvidFilten = (rita: (f: () => void) => Ritad[], ik: Ritare): Koll[] => {
-  const storaSlag = ['linkarve', 'slade', 'radjur', 'bjorn'], full = ['ved', 'flinta', 'yxa', 'kniv', 'skinn', 'krycka', 'mjol', 'svinkott', 'braxen', 'kalfron', 'sag', 'surkal', 'trad', 'rep', 'sten', 'lera', 'mossa', 'bark', 'horn', 'ben'].filter(k => k in SIM.SAKER);
+  const storaSlag = ['lin', 'slade', 'radjur', 'bjorn'], full = ['ved', 'flinta', 'yxa', 'kniv', 'skinn', 'krycka', 'mjol', 'svinkott', 'braxen', 'kalfron', 'sag', 'surkal', 'trad', 'rep', 'sten', 'lera', 'mossa', 'bark', 'horn', 'ben'].filter(k => k in SIM.SAKER);
   const s = SIM.createState(6, START);
   rikBy(s); tandEld(s); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'grenar', 30); SIM.setAmount(s, 'torrgras', 30);
   SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!);
@@ -16330,7 +16330,7 @@ const bredvidFilten = (rita: (f: () => void) => Ritad[], ik: Ritare): Koll[] => 
     });
   };
   for (const k of storaSlag) { prova(`${k} ensam hos handlaren`, [[k], []]); prova(`${k} ensam hos kunden`, [[], [k]]); prova(`${k} vid fulla filtar`, [[...full, k], full]); prova(`${k} från kunden vid fulla filtar`, [full, [k, ...full]]); }
-  prova('alla fyra på en gång', [['slade', 'radjur', ...full], ['bjorn', 'linkarve', ...full]]);
+  prova('alla fyra på en gång', [['slade', 'radjur', ...full], ['bjorn', 'lin', ...full]]);
   const visa = (l: string[]) => [...new Set(l)].slice(0, 4).join(', ') || 'inga';
   return [
     ['helskala: linkärven, släden, rådjuret och björnen är större än båda filtarna', storaSlag.every(k => ['filt', 'filt_by'].every(f => { const Y = filtYta(f), q = formAv(sakIkon(k)); return q.w > Y.w || q.h > Y.h; }))],
