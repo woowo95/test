@@ -39,5 +39,5 @@ export function markenKring(s: State, nu: number): Mark {
     for (const v of lager?.vagnar ?? []) tagna.push(runt(v, ...DJUR), runt({ x: v.x + 0.9, y: v.y }, ...DJUR)); // vagnen och djuret framför
   }
   const ledig = ledigRuta(s, ligger), { trees } = groundOf(s);
-  return { ledig, oppen: (x, y) => ledig(x, y) && trees[y * W + x]! < FOREST, tagna };
+  return { fri: (x, y) => !ledig(x, y) ? 0 : trees[y * W + x]! < FOREST ? 2 : 1, tagna };
 }

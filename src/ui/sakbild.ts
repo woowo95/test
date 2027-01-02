@@ -121,9 +121,9 @@ export function filtLagg(varor: string[], filt: string): Lagd[] {
 }
 // ---------- bredvid filten (steg 16.3.546) ----------
 export interface Yta { x: number; y: number; w: number; h: number } // i världens punkter
-// marken runt filtarna: om en ruta är öppen, om den är ledig fast träd skymmer den, och ytorna där något redan står eller ligger
-// (i spelet markenKring i ui/filtmark.ts)
-export interface Mark { oppen(x: number, y: number): boolean; ledig(x: number, y: number): boolean; tagna: Yta[] }
+// marken runt filtarna: om en ruta är öppen (2), ledig fast träd skymmer den (1) eller upptagen (0), och ytorna där något redan står
+// eller ligger (i spelet markenKring i ui/filtmark.ts)
+export interface Mark { fri(x: number, y: number): 0 | 1 | 2; tagna: Yta[] }
 const RUTA = 16, GLIPA = 2, LANGST = 7 * RUTA; // punkter: en ruta, luften närmast filten, och längst bort
 export const krockar = (a: Yta, b: Yta) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 // platserna för en sak (w gånger h) runt filten: mitt för den, intill den, och kant i kant med rutorna och det som ligger runt om, så att
@@ -140,23 +140,45 @@ function platserRunt(w: number, h: number, F: Yta, tagna: Yta[]): Yta[] {
   return ys.flatMap(y => xs.map(x => ({ x, y, w, h, d: Math.hypot(ifran(x, w, F.x, F.w), ifran(y, h, F.y, F.h)), sy: sned(y, h, F.y, F.h), sx: sned(x, w, F.x, F.w) })))
     .filter(q => q.d >= GLIPA).sort((a, b) => a.d - b.d || a.sy - b.sy || a.sx - b.sx || a.x - b.x).map(({ x, y }) => ({ x, y, w, h }));
 }
-// den närmaste lediga platsen för en för stor sak intill filten med ytan F; platsen blir tagen. Öppen mark går före mark under träden,
-// där saken skyms. undefined när marken är full
-export function bredvid(k: string, F: Yta, mark: Mark): Yta | undefined {
+// den närmaste lediga platsen för en för stor sak intill filten med ytan F. Öppen mark går före mark under träden, där saken skyms.
+// undefined när marken är full
+function platsBredvid(k: string, F: Yta, { fri, tagna }: Mark): Yta | undefined {
   const { w, h } = formAv(k), ruta = (v: number) => Math.floor(v / RUTA);
-  const lediga = platserRunt(w, h, F, mark.tagna).filter(y => !mark.tagna.some(q => krockar(y, q)));
-  for (const fri of [mark.oppen, mark.ledig]) for (const y of lediga) {
+  const lediga = platserRunt(w, h, F, tagna).filter(y => !tagna.some(q => krockar(y, q)));
+  for (const minst of [2, 1]) for (const y of lediga) {
     let gar = true;
-    for (let ry = ruta(y.y); gar && ry <= ruta(y.y + h - 1); ry++) for (let rx = ruta(y.x); gar && rx <= ruta(y.x + w - 1); rx++) gar = fri(rx, ry);
-    if (gar) { mark.tagna.push(y); return y; }
+    for (let ry = ruta(y.y); gar && ry <= ruta(y.y + h - 1); ry++) for (let rx = ruta(y.x); gar && rx <= ruta(y.x + w - 1); rx++) gar = fri(rx, ry) >= minst;
+    if (gar) return y;
   }
   return undefined;
+}
+// Kartan ritas varje bildruta, så svaret sparas (som i filtLagg) med rutorna det byggde på: det gäller så länge sakerna, filten och det
+// som står runt om är detsamma och var och en av de rutorna är som då. Byn och klockan behövs inte i nyckeln, för svaret beror bara på det här
+interface Svar { platser: (Yta | undefined)[]; last: Map<string, { x: number; y: number; fri: 0 | 1 | 2 }> }
+const svaren = new Map<string, Svar>();
+// platserna för de för stora sakerna i ett byte, i samma ordning; platserna blir tagna
+export function bredvid(stora: string[], F: Yta, mark: Mark): (Yta | undefined)[] {
+  const nyckel = stora.join() + [F, ...mark.tagna].map(q => `|${q.x},${q.y},${q.w},${q.h}`).join('');
+  let svar = svaren.get(nyckel);
+  if (svar) for (const r of svar.last.values()) if (mark.fri(r.x, r.y) !== r.fri) { svar = undefined; break; }
+  if (!svar) {
+    const last: Svar['last'] = new Map(), tagna = [...mark.tagna], fri = (x: number, y: number) => {
+      const id = x + ',' + y; let r = last.get(id);
+      if (!r) last.set(id, r = { x, y, fri: mark.fri(x, y) });
+      return r.fri;
+    };
+    svar = { last, platser: stora.map(k => { const p = platsBredvid(k, F, { fri, tagna }); if (p) tagna.push(p); return p; }) };
+    if (svaren.size > 200) svaren.clear();
+    svaren.set(nyckel, svar);
+  }
+  for (const p of svar.platser) if (p) mark.tagna.push(p);
+  return svar.platser;
 }
 // sakerna i ett byte, på filten vars bild har sitt hörn i (x, y): de som ryms på den, och de som är större på marken bredvid
 export function paFilten(ik: Ritare, varor: string[], filt: string, x: number, y: number, mark?: Mark) {
   const Y = filtYta(filt), F: Yta = { x: Math.round(x) + Y.x, y: Math.round(y) + Y.y, w: Y.w, h: Y.h };
   const rita = (k: string, px: number, py: number) => { const f = formAv(k); ik.add(k, px - f.x, py - f.y, HEL); };
-  const m = mark ?? { oppen: () => true, ledig: () => true, tagna: [F] };
-  for (const k of varor.map(sakIkon)) if (PIX[k] && forStor(k, Y)) { const p = bredvid(k, F, m); if (p) rita(k, p.x, p.y); }
+  const stora = varor.map(sakIkon).filter(k => PIX[k] && forStor(k, Y));
+  if (stora.length) bredvid(stora, F, mark ?? { fri: () => 2, tagna: [F] }).forEach((p, i) => { if (p) rita(stora[i]!, p.x, p.y); });
   for (const q of filtLagg(varor, filt)) rita(q.k, F.x + q.x, F.y + q.y);
 }
