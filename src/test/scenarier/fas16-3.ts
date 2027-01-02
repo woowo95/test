@@ -23769,3 +23769,54 @@ SCENARIER.giftflytt = {
     return rader;
   },
 };
+
+SCENARIER.gasttorst = {
+  text: 'Gästen med tom vattensäck dricker ute som en bybo (steg 16.3.594, gastvardag.ts och rovare.ts): rövaren som flyr ur byn utan att hitta ut, törstig med tom säck när isen är för tjock att hugga, äter snö och dör inte. Finns öppet vatten en bit bort går den flyende dit när törsten tär på livet, och den som väntar på rastplatsen går dit innan den gör det, och fyller säcken. Den som väntar på mat går också dit. Går inget vatten att nå och ligger ingen snö dör hen fortfarande av törst',
+  kor: () => {
+    const rader: [string, boolean][] = [], SLAG = 30, { W, T } = SIM;
+    const lage = (cm: number, sno: number) => { const s = SIM.createState(6, START); klockan(s, 12); (s.vader ??= { fukt: 0, sno: 0 } as never); s.vader!.sno = sno; s.is = cm ? { cm } as never : undefined; for (const p of SIM.living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 1e9, carry: 0 }; return s; };
+    // en plats på land så långt från stranden som fran till till rutor, och långt från byn
+    const plats = (s: SIM.State, fran: number, till: number) => {
+      const vt = SIM.vattenNu(s), e = SIM.eldPlats(s), r = Math.ceil(till);
+      const avs = (x: number, y: number) => { let b = Infinity; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (SIM.inMap(x + dx, y + dy) && vt[(y + dy) * W + x + dx] === T.Vatten) b = Math.min(b, Math.hypot(dx, dy)); return b; };
+      for (let y = 15; y < SIM.H - 15; y++) for (let x = 15; x < W - 15; x++) {
+        if (vt[y * W + x] === T.Vatten || SIM.bitAt(s, x, y) || Math.hypot(x - e.x, y - e.y) < 25) continue;
+        const d = avs(x, y); if (d >= fran && d <= till) return { x: x + 0.5, y: y + 0.5 };
+      }
+      throw new Error('ingen plats nära vattnet');
+    };
+    const ga = (s: SIM.State, g: SIM.Person, tim: number, klar: () => boolean) => { for (let t = 0; t < tim * 3600 && g.died === undefined && s.people.includes(g) && !klar(); t += SLAG) { s.now += SLAG * 1000; SIM.rovarSteg(s, SLAG); SIM.gastVardag(s, SLAG, () => 1); } };
+    const rovare = (s: SIM.State, vid: { x: number; y: number }, torst: number, health: number) => { const f = rovarGang(s, 1, vid), g = SIM.rovarna(s, f)[0]!; g.torst = torst; g.health = health; g.gast!.vatten = 0; g.gast!.mat = 20; return g; };
+    const gast = (s: SIM.State, vid: { x: number; y: number }, torst: number) => {
+      const g = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: 'Besa', sex: 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort: 'besok', fas: 'pratar' }, x: vid.x, y: vid.y, nyckel: 7594 });
+      if (!s.people.includes(g)) s.people.push(g);
+      g.torst = torst; g.gast!.vatten = 0; g.gast!.mat = 20; g.gast!.vantaMat = s.now; return g;
+    };
+
+    // dödsfallet: på flykt, säcken tom, isen tjock och snö på marken
+    const a = lage(60, 1), ga1 = rovare(a, plats(a, 6, 9), 0, 0.3); ga1.gast!.flytt = true;
+    ga(a, ga1, 1, () => ga1.torst > 0.3);
+    rader.push([`den flyende med tom säck äter snö när isen är för tjock (törst ${ga1.torst.toFixed(2)})`, ga1.died === undefined && ga1.torst > 0.3]);
+
+    // öppet vatten en bit bort: den flyende som är nära döden går dit
+    const b = lage(0, 0), vb = plats(b, 6, 9), gb = rovare(b, vb, 0, 0.3); gb.gast!.flytt = true;
+    let gorB = ''; ga(b, gb, 2, () => { gorB ||= gb.gast!.gor === 'dricka' ? 'dricka' : ''; return gb.torst > 0.9; });
+    rader.push([`den flyende som håller på att dö av törst går till vattnet och dricker (törst ${gb.torst.toFixed(2)}, säcken ${gb.gast!.vatten})`, gorB === 'dricka' && gb.died === undefined && gb.torst > 0.9 && gb.gast!.vatten! >= 1]);
+
+    // och den som väntar på rastplatsen går dit innan törsten tär
+    const c = lage(0, 0), vc = plats(c, 6, 9), gc = rovare(c, vc, 0.2, 1);
+    ga(c, gc, 2, () => gc.torst > 0.9);
+    rader.push([`rövaren på rastplatsen går och dricker innan törsten är slut (törst ${gc.torst.toFixed(2)}, hälsa ${gc.health.toFixed(2)})`, gc.torst > 0.9 && gc.health === 1 && gc.gast!.vatten! >= 1]);
+
+    // den som väntar på mat i byn
+    const d = lage(0, 0), vd = plats(d, 6, 9), gd = gast(d, vd, 0.2);
+    ga(d, gd, 2, () => gd.torst > 0.9);
+    rader.push([`gästen som väntar på mat går och dricker (törst ${gd.torst.toFixed(2)}, ${Math.hypot(gd.x - vd.x, gd.y - vd.y).toFixed(0)} rutor bort)`, gd.torst > 0.9 && Math.hypot(gd.x - vd.x, gd.y - vd.y) > 3]);
+
+    // inget att dricka: tjock is, ingen snö
+    const e = lage(60, 0), ge = gast(e, plats(e, 6, 9), 0); ge.health = 0.3;
+    ga(e, ge, 12, () => false);
+    rader.push([`utan snö och under tjock is finns inget att dricka: hen dör av törst (${ge.cause})`, ge.died !== undefined && /törst/.test(ge.cause ?? '')]);
+    return rader;
+  },
+};

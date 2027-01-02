@@ -285,3 +285,5 @@ export const gastVapenKrok: { kast: (v: string) => { reserv?: true } | undefined
 // maten gästen saknar (steg 16.3.558): gastmat.ts sätter krokarna, för en direkt import ger en importcirkel. steg: hen äter, byter och ber;
 // stannar: hen väntar tills maten räcker hem; folkIn: färdfolket går in på kartan; med: gästen kom med sin färd; ut: hen är hos den igen
 export const gastMatKrok: { steg: (s: State, p: Person, dtSec: number) => void; stannar: (s: State, p: Person) => boolean; folkIn: (s: State) => void; med: (s: State, p: Person, fard: number) => void; ut: (s: State, p: Person) => void } = { steg: () => {}, stannar: () => false, folkIn: () => {}, med: () => {}, ut: () => {} };
+// står gästen och väntar på en plats, så att inget annat flyttar hen (på mat, eller hos byn hen besöker)?
+export const gastVantarHar = (p: Person) => { const g = p.gast!; return !(GASTSORTER[g.sort] as GastSortDef).fard && (g.vantaMat !== undefined || g.hemma !== undefined && g.fas === 'pratar'); };

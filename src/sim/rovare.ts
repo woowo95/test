@@ -109,6 +109,7 @@ export const ROVARE = balans('rovare', {
   slaIvagen: 0.5, hotaPoang: 0.6, taBordaPoang: 0.8, // ... och den som inte står emot men är så nära: den aggressiva slår (gånger aggressionen / 10), den modiga hotar (gånger modet / 10), och den som har plats tar det hen bär (steg 10.2.26)
   slaOvetande: 0.5, // ... och så mycket mer mot den som inte vet om gänget: hen kan överraskas (steg B.57)
   sokt: 1, // ... och så mycket mer mot den hämnden gäller (steg 16.3.376)
+  drickPoang: 1.05, drickHot: 0.6, // att gå och dricka när vattensäcken är tom: gånger hur törstig hen är, och minus detta per gång fler som står emot (steg 16.3.594)
   taPoang: 1.2, // att ta ur förrådet, och att hugga sönder dörren dit
   letaPoang: 1.6, letaPer: 0.1, letaFri: 0.5, // att leta hus för hus i en hämnd, för dem som är över: grunden, per anfallare fler än de som står emot, och för den som inte har någon motståndare nära (steg 16.3.376)
   slaMod: 0.5, slaHot: 0.6, // viljan att slå: per tio steg mod över 10, och minus detta per gång fler som står emot än de själva
@@ -278,6 +279,8 @@ export function stallUpp(s: State, f: Rovarflock, x: number, y: number) {
   rovarna(s, f).forEach(r => { const p = egenPlats(s, x, y, r); r.x = p.x; r.y = p.y; gr(r).path = undefined; gr(r).pk = undefined; spara(s, r, s.now); });
   f.x = x; f.y = y;
 }
+// hittade rövaren nyss ingen väg dit?
+const ingenVag = (s: State, r: Person, mx: number, my: number) => gr(r).ingen !== undefined && s.now - (gr(r).ingenT ?? 0) < ROVARE.vagSok * SEC && Math.hypot(gr(r).ingen! % W - mx, Math.floor(gr(r).ingen! / W) - my) <= ROVARE.vagFlytt;
 // rövaren går mot (mx, my) i sek sekunder från tiden t0. Svarar hur långt det är kvar (rutor), eller −1 när det inte finns någon väg
 export function gaMot(s: State, r: Person, mx: number, my: number, sek: number, t0: number, fartF = 1, runt?: Uint8Array) {
   const g = groundOf(s), mal = tileOf(mx, my), dorrar = hinderDorrar(s, r); // en stängd dörr är ett hinder för den som anfaller: är den målet går hen fram till den (steg 16.3.377)
@@ -290,7 +293,7 @@ export function gaMot(s: State, r: Person, mx: number, my: number, sek: number, 
     // prövas igen först efter ROVARE.vagSok sekunder: vägsökningen går över hela kartan
     const pk = gr(r).pk, nara = pk !== undefined && !!gr(r).path?.length && Math.hypot(pk % W - mx, Math.floor(pk / W) - my) <= ROVARE.vagFlytt;
     if (nara) gr(r).pk = mal;
-    else if (gr(r).ingen !== undefined && s.now - (gr(r).ingenT ?? 0) < ROVARE.vagSok * SEC && Math.hypot(gr(r).ingen! % W - mx, Math.floor(gr(r).ingen! / W) - my) <= ROVARE.vagFlytt) return -1; // (också ett mål nära det som inte gick)
+    else if (ingenVag(s, r, mx, my)) return -1; // (också ett mål nära det som inte gick)
     else {
       gr(r).linje = undefined; gr(r).pk = mal; gr(r).path = findPath(markMed(s, dorrar), r.x, r.y, mx, my, false, iVatten(s, r.x, r.y) ? ROVARE.isKostnad : undefined, runt) ?? undefined;
       if (!gr(r).path) { gr(r).pk = undefined; gr(r).ingen = mal; gr(r).ingenT = s.now; return -1; }
@@ -828,7 +831,10 @@ setRovarVal(rovarSkydd);
 //     inget mer finns.
 //   - Elden (steg 16.3.378): den blodtörstiga kan tända huset hen står vid (tanda), när ingen står emot nära och det finns eld att tända med.
 //   - Dörrarna (steg 16.3.377): ligger målet bakom en stängd dörr går rövaren till dörren och hugger sönder den (hugg).
-export type RovarGor = 'tillRast' | 'rasta' | 'gaOmkring' | 'prata' | 'motMalet' | 'sla' | 'hota' | 'taBorda' | 'ta' | 'hugg' | 'tanda' | 'leta' | 'baraHem' | 'fly';
+// gästens törst (gastvardag.ts sätter dem vid start): platsen där hen kan dricka när säcken är tom och hen inte redan står där, och hur mycket
+// törsten väger (steg 16.3.594)
+export const rovarTorst = { plats: (_s: State, _r: Person): { x: number; y: number } | undefined => undefined, vikt: (_r: Person) => 0 };
+export type RovarGor = 'tillRast' | 'rasta' | 'gaOmkring' | 'prata' | 'motMalet' | 'sla' | 'hota' | 'taBorda' | 'ta' | 'hugg' | 'tanda' | 'leta' | 'dricka' | 'baraHem' | 'fly';
 interface RCtx { tand?: TandPlats; /* väggen hen kan tända nu (steg 16.3.378) */ dorr?: Bit; /* den stängda dörren på vägen till målet: då är mal dörren (steg 16.3.377) */ ev?: TalkEvent[]; s: State; f: Rovarflock; r: Person; folk: Person[]; dt: number; efter?: number; /* sekunderna av slaget efter dt, när handlingen delar det (flySteg) */ mal: { x: number; y: number }; fiende?: Person; ivagen?: Person; // fiende = den närmaste som står emot, ivagen = en vuxen som inte står emot men står i vägen
   sokt?: Person; over?: number; // den hämnden gäller, när hen är funnen, och för den som är över: så många fler är de än de som står emot (steg 16.3.376)
   hot: number; last: number; kvar: number; brus: (k: string) => number } // brus: rövarens slumptal för handlingen k, dragna en gång per val
@@ -964,7 +970,7 @@ function malFor(s: State, r: Person) {
 // ligger målet bakom en stängd dörr går rövaren till dörren (steg 16.3.377), och håller fast vid den dörr hen valt
 const rutMitt = (b: { x: number; y: number }) => ({ x: b.x + 0.5, y: b.y + 0.5 });
 function dorrFor(s: State, r: Person, mal: { x: number; y: number }) { const b = dorrMellan(s, r, mal, gr(r).dorr)?.b; gr(r).dorr = b?.id; return b; }
-export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansikte?: 'arg' | 'lugn' | 'radd'; letar?: true; /* hen letar igenom byn i en hämnd: flockens läge är då letar (steg 16.3.376) */ egenPlats?: true; /* hen plundrar vid målet och har en egen plats där (taVid, steg B.49): flockens läge är då rotar (steg 16.3.377) */ upptagen?: true; /* hen är mitt i något annat och kan överraskas (steg B.30) */ poang: (c: RCtx) => number; gor: (c: RCtx) => void }> = {
+export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; behov?: true; /* ett uppehåll för kroppen: den som var på väg hem är det fortfarande (steg 16.3.594) */ ansikte?: 'arg' | 'lugn' | 'radd'; letar?: true; /* hen letar igenom byn i en hämnd: flockens läge är då letar (steg 16.3.376) */ egenPlats?: true; /* hen plundrar vid målet och har en egen plats där (taVid, steg B.49): flockens läge är då rotar (steg 16.3.377) */ upptagen?: true; /* hen är mitt i något annat och kan överraskas (steg B.30) */ poang: (c: RCtx) => number; gor: (c: RCtx) => void }> = {
   // till rastplatsen utanför byn, innan flocken anfaller
   tillRast: { namn: 'Går mot rastplatsen', ansikte: 'lugn', poang: c => !c.f.anfaller && c.f.rast && avst(c.r, c.f.rast) > ROVARE.rastR ? 1 : -1, gor: c => { ga(c, c.f.rast!, runtByn(c.s, ROVARE.rundUt)); } }, // runt byn (steg B.16)
   // på rastplatsen: vilar, går omkring lite och pratar med de andra
@@ -997,7 +1003,9 @@ export const ROVARHANDLINGAR: Record<RovarGor, { namn: string; hem?: true; ansik
   tanda: { namn: 'Tänder ett hus', ansikte: 'arg', egenPlats: true, upptagen: true, poang: c => { const v = tandaVilja(c) * eldTog(c.r); return v > 0 && c.f.anfaller && !c.fiende && !gr(c.r).flytt && (c.tand = tandaPlats(c)) ? v + Math.max(0, letaPoang(c) - ROVARE.taPoang) : -1; }, gor: c => tandaSteg(c) },
   // letar efter den hämnden gäller: de som är över, mer ju fler de är och mest den som inte har någon motståndare (steg 16.3.376)
   leta: { namn: 'Letar hus för hus', letar: true, ansikte: 'arg', poang: c => letaPoang(c), gor: c => letaSteg(c) },
-  // bär hem bytet
+  // går till vattnet eller snön när säcken är tom (steg 16.3.594), och dricker där i gästernas takt (gastUte i gastvardag.ts). Törsten väger mer ju
+  // mindre som är kvar och, när den är slut, ju närmare döden hen är (narDoden), som för byborna
+  dricka: { namn: 'Går och dricker', behov: true, ansikte: 'lugn', poang: c => { const v = rovarTorst.plats(c.s, c.r); return v && !ingenVag(c.s, c.r, v.x, v.y) ? ROVARE.drickPoang * rovarTorst.vikt(c.r) - ROVARE.drickHot * c.hot : -1; }, gor: c => { const v = rovarTorst.plats(c.s, c.r); if (v) ga(c, v); } },
   // bär hem bytet: när hen tagit det hen orkar eller inget mer finns (nojd), när flocken är klar, eller när någon står emot och hen redan bär något
   baraHem: { namn: 'Bär hem bytet', hem: true, ansikte: 'radd', poang: c => gr(c.r).nojd || c.f.klar || (c.last > 0 && !!c.fiende) ? 2 : -1, gor: c => hemat(c) },
   // flyr: blodet, övermakten hen ser, modet och hur många i flocken som är kvar
@@ -1422,7 +1430,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   // läget räknas ur dem som är kvar i flocken och vad de gör nu (steg 15.1.57), inte ur alla handlingar i slaget: den som just gått
   // ut ur kartan räknas inte, så att läget inte blinkar till "flyr" medan de andra slåss
   // den som var på väg hem är det också medan hen slåss med ett djur på vägen, men inte medan hen slåss med människor (steg 16.3.405)
-  const hem = (r: Person) => gorHem(gr(r).gor) || !!gr(r).hemvag && slassMotDjur(s, r);
+  const hem = (r: Person) => gorHem(gr(r).gor) || !!ROVARHANDLINGAR[gr(r).gor as RovarGor]?.behov && !!(gr(r).flytt || gr(r).nojd || f.klar) || !!gr(r).hemvag && slassMotDjur(s, r);
   f.gor = kvar.every(hem) ? 'flyr' : flockStrid(s, f) ? 'slass' : kvar.some(r => ROVARHANDLINGAR[gr(r).gor as RovarGor]?.letar) ? 'letar' : kvar.some(harPlats) ? 'rotar' : f.anfaller ? 'kommer' : f.vantat ? 'vantar' : 'kommer';
 }
 // ---------- fångarna (steg 11.12.6, "Fångar från striden" i fliken Människan) ----------

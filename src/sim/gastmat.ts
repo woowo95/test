@@ -13,7 +13,7 @@ import { FOOD, SAKER, isFood, pengarSlag } from './saker';
 import { fardPerson } from './fardfolk';
 import { fardSaknas } from './fardresa';
 import { gastMat } from './gastvardag';
-import { GASTSORTER, gastGar, gastMatKrok, nyGast, nyttGastId, type GastSortDef } from './gast';
+import { GASTSORTER, gastGar, gastVantarHar, gastMatKrok, nyGast, nyttGastId, type GastSortDef } from './gast';
 import { gastBytPart, handlarPart } from './handel';
 import { klanById } from './klaner';
 import { vaken } from './handlingar';
@@ -65,8 +65,7 @@ const gastPart = (s: State, p: Person): Part | undefined => s.handlare?.id === p
 const berMat = (p: Person) => !!(GASTSORTER[p.gast!.sort] as GastSortDef).ber;
 // den som väntar på mat går till den närmaste vakna vuxna när ingen är så nära att hen kan fråga; handlaren blir vid sin filt
 function sokNagon(s: State, p: Person, dtSec: number) {
-  const g = p.gast!;
-  if ((GASTSORTER[g.sort] as GastSortDef).fard || !(g.vantaMat !== undefined || g.hemma !== undefined && g.fas === 'pratar')) return;
+  if (!gastVantarHar(p)) return;
   let q: Person | undefined, d = Infinity;
   for (const x of living(s)) if (vaken(x) && ansvarar(s, x)) { const e = Math.hypot(x.x - p.x, x.y - p.y); if (e < d) { d = e; q = x; } }
   if (q && d > DELA.fragaR * 0.75) gaMot(s, p, q.x, q.y, dtSec, s.now - dtSec * SEC);

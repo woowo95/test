@@ -8,9 +8,9 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // Byborna vårdar gästerna utom rövarna (`vardVal` i halsa.ts).
 import { SAKER } from './saker';
-import { rovarFlockar } from './rovare';
+import { gaMot, rovarFlockar, rovarTorst } from './rovare';
 import type { Act, Person, State } from './typer';
-import { H, HOUR, HOUR_S, T, W } from './typer';
+import { H, HOUR, HOUR_S, SEC, T, W } from './typer';
 import { vattenNu } from './sjo';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
@@ -20,15 +20,16 @@ import { ACTS } from './handlingar';
 import { ALDER, KROPP, ageOf, count, living, log } from './folk';
 import { kartStridAv } from './kartstrid';
 import { ata, naringSjunker } from './naring';
-import { TORST, gastSackKrok, torstSteg } from './torst';
+import { TORST, drick, gastSackKrok, narDoden, torstSteg, uteVal, VATTNET } from './torst';
 import { halsaLage, naringVillkor } from './steg';
 import { forkylning, insjukna, sjukSteg } from './sjukdom';
 import { ageIndex } from './tid';
 import { nyKvarleva } from './kvarlevor';
 import { paKroppen } from './agande';
+import { kanGa } from './halsa';
 import { notis } from './notiser';
 import { handlarenDog } from './handel';
-import { gastTingBort, gasterNu, type GastSort, gastMatKrok } from './gast';
+import { gastTingBort, gasterNu, type GastSort, gastMatKrok, gastVantarHar } from './gast';
 import { tanke } from './tankar';
 import { gastKrok } from './efterstrid';
 import { byHandelse } from './byrel';
@@ -42,6 +43,7 @@ export const GASTVARD = balans('gastvard', {
   portion: 0.4, // så mycket en portion höjer mättnaden
   drickUnder: 0.4, // och dricker ur vattensäcken under detta; säcken rymmer klunkarna i SAKER.vattensack och fylls när gästen går förbi vattnet (steg 10.2.35)
   sackNara: 1.5, // så nära vattnet (rutor) fyller gästen säcken
+  framme: 0.75, // så nära platsen (rutor) står gästen när hen dricker ute
   sovUnder: 0.35, // somnar när vilan är under detta, om ingen handlar
   vaken: 0.95, // och vaknar när den är så här hög
   somnTim: 6, // timmar sömn från tom till full vila
@@ -115,6 +117,20 @@ function vidVattnet(s: State, p: Person) {
   }
   return false;
 }
+// Gästen som är törstig och har tom säck dricker ute som en bybo (uteVal i torst.ts, steg 16.3.594): vid vattnet, brunnen eller vaken, eller
+// av snön. Rövaren går dit när det är det hen väljer (raden dricka i ROVARHANDLINGAR), och den som väntar på en plats går dit här
+export const gastUte = (s: State, p: Person) => p.torst < GASTVARD.drickUnder && (p.gast!.vatten ?? gastSack()) < 1 && kanGa(p) ? uteVal(s, p) : undefined;
+const framme = (p: Person, v: { x: number; y: number }) => Math.hypot(v.x - p.x, v.y - p.y) <= GASTVARD.framme;
+rovarTorst.plats = (s, r) => { const v = gastUte(s, r)?.spot; return v && !framme(r, v) ? v : undefined; };
+rovarTorst.vikt = r => (2 - r.torst / GASTVARD.drickUnder) * narDoden(r, r.torst); // från 1 när hen blir törstig till 2 när törsten är slut, och sedan mer ju närmare döden hen är, som för byborna
+function drickerUte(s: State, p: Person, dtSec: number) {
+  const v = gastUte(s, p); if (!v) return;
+  const { x, y } = v.spot;
+  if (!framme(p, v.spot)) { if (gastVantarHar(p)) gaMot(s, p, x, y, dtSec, s.now - dtSec * SEC); return; }
+  drick(s, p, { act: v.act, phase: 'do', tx: x, ty: y, until: s.now, carry: 0, why: v.why });
+  if (v.act === VATTNET.act) p.gast!.vatten = gastSack(); // säcken fylls där hen dricker, också ur vaken och brunnen
+  count(s, 'gast drack ute');
+}
 // portionerna i gästens matsäck. Den som kommit utan att någon räknat hens mat har GASTVARD.matsack; den som kom med en färd äter ur
 // dess packning och börjar på 0 (gastMatKrok.med). Alla som frågar vad gästen har med sig frågar här (steg 16.3.558)
 export const gastMat = (p: Person) => p.gast!.mat ?? GASTVARD.matsack;
@@ -132,6 +148,7 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     g.vatten ??= gastSack();
     if (g.vatten < gastSack() && vidVattnet(s, p)) g.vatten = gastSack(); // säcken fylls när gästen går förbi vattnet
     if (p.torst < GASTVARD.drickUnder && g.vatten >= 1) { g.vatten--; p.torst = 1; count(s, 'gast drack'); }
+    drickerUte(s, p, dtSec); // och är säcken tom ute, som en bybo (steg 16.3.594)
     p.warm = varme(p);
     p.social = clamp(p.social - dtSec / (KROPP.socialTim * HOUR_S), 0, 1);
     // sömnen
