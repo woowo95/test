@@ -23773,9 +23773,9 @@ SCENARIER.giftflytt = {
 SCENARIER.rojkostnad = {
   text: 'Steg 16.3.686: röjningen och stubbarna vägs som det arbetet ger delat med hela arbetet. En plats med tio träd väger en tiondel så mycket som en med ett enda träd och samma brist, och likadant med buskar och stubbar. När träden fälls ett och ett sjunker kostnaden lika fort som bristen, så att det sista trädet väger lika mycket som det första och ett påbörjat röjande blir klart. Stubbarna under ett hus har redan bara sin egen del av husets brist och väger lika mycket i timmen som huset',
   kor: () => {
-    const W = SIM.W, nara = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+    const nara = (a: number, b: number) => Math.abs(a - b) < 1e-9;
     // en by utan något annat att röja, och en rad på tjugo fria rutor nära den
-    const s = SIM.createState(3, START); klockan(s, 9); tandEld(s, 20); setFood(s, 3000);
+    const s = SIM.createState(3, START), W = SIM.W; klockan(s, 9); tandEld(s, 20); setFood(s, 3000);
     s.stationer = []; s.falt = []; s.stubbar = []; s.stockar = []; s.lagren = [];
     const g = SIM.groundOf(s), e = SIM.eldPlats(s), fri = (x: number, y: number) => SIM.inMap(x, y) && SIM.usable(s, x, y);
     for (const i of SIM.skaRojas(s)) g.trees[i] = 0;
