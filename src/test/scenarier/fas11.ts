@@ -3001,23 +3001,25 @@ SCENARIER.handlarby = {
   },
 };
 
-// kartan i handlarens last (steg 16.3.600): raden packar i 40 slumpföljder med allt att avvara, utan skinn, utan bränsle och utan tekniken
+// kartan i handlarens last (steg 16.3.600): raden packar i 200 slumpföljder med allt att avvara, utan skinn, utan bränsle och utan tekniken
 const kartrader = (s: SIM.State, vl: SIM.Varlden, c: SIM.ByCtx): [string, boolean][] => {
   const platser = SIM.radKartPlatser(vl, c.r, vl.huvud, s.now), karta: SIM.Skrift = { slag: 'karta', q: SIM.NORMAL, av: { id: 0, namn: c.r.namn }, t: s.now, titel: 'Kartan', text: '', platser, kid: -3e6 };
-  const packat = (kan: boolean, utan?: SIM.VarugruppId) => Array.from({ length: 40 }, (_, i) => {
-    const r = structuredClone(c.r), fore = (g: SIM.VarugruppId) => SIM.radHar(r, g);
+  const packat = (kan: boolean, har: (g: SIM.VarugruppId) => boolean) => Array.from({ length: 200 }, (_, i) => {
+    const r = structuredClone(c.r);
     r.tek = [...r.tek.filter(t => t !== 'pergament'), ...kan ? ['pergament'] : []];
     for (const g of SIM.VARUGRUPP_IDS) if (g !== 'mat') r.varor![g] = 1000;
-    const ut = SIM.packaRad(r, mulberry(i + 1), g => g === utan ? 0 : 100, 'vandrande', undefined, false, { karta });
-    const annat = (g: SIM.VarugruppId) => ut.varor.filter(w => !w.skrift && SIM.gruppAv(w.k) === g).length, kartor = ut.varor.filter(w => w.skrift).length;
-    return { kartor, annat: annat('skinn') + annat('bransle'), skinn: 1000 - fore('skinn'), bransle: 1000 - fore('bransle'), redskap: 1000 - fore('redskap'), vagda: ut.varor.filter(w => !w.skrift && SIM.gruppAv(w.k) === 'redskap').length };
+    const ut = SIM.packaRad(r, mulberry(i + 1), g => har(g) ? 100 : 0, 'vandrande', undefined, false, { karta }).varor;
+    // det som drogs ur gruppen utöver de andra varorna i lasten: det kartorna tog
+    const tog = (g: SIM.VarugruppId) => 1000 - SIM.radHar(r, g) - ut.filter(w => !w.skrift && SIM.gruppAv(w.k) === g).reduce((x, w) => x + w.n * SIM.grundvarde(w.k), 0);
+    return { kartor: ut.filter(w => w.skrift).length, skinn: tog('skinn'), bransle: tog('bransle'), redskap: tog('redskap') };
   });
-  const med = packat(true), m = med.find(x => x.kartor === 1 && !x.annat && !x.vagda), antal = (x: typeof med) => x.reduce((a, b) => a + b.kartor, 0);
+  const antal = (x: { kartor: number }[]) => x.reduce((a, b) => a + b.kartor, 0), med = packat(true, () => true), n = antal(med);
+  const m = packat(true, g => g === 'skinn' || g === 'bransle').filter(x => x.kartor > 0); // en by med bara skinn och bränsle att avvara
   return [
     [`byn känner platser att rita (${platser.length}), och huvudbyn är inte med`, platser.length > 0 && platser.every(x => x.nr !== vl.huvud)],
-    [`en by som kan tekniken har ibland kartor i lasten (${antal(med)} på 40 resor)`, antal(med) > 0],
-    [`kartan görs av byns pergament och bläck: skinn ${m?.skinn} och bränsle ${m?.bransle} dras, och inget redskap (${m?.redskap})`, !!m && m.skinn > 0 && m.bransle > 0 && m.redskap === 0],
-    ['utan tekniken, utan skinn eller utan kol att avvara blir det ingen karta', !antal(packat(false)) && !antal(packat(true, 'skinn')) && !antal(packat(true, 'bransle'))],
+    [`en by som kan tekniken har ibland kartor i lasten (${n} på 200 resor)`, n > 0],
+    [`kartan görs av byns pergament och bläck: för ${m[0]?.kartor} karta dras ${m[0]?.skinn.toFixed(1)} skinn och ${m[0]?.bransle.toFixed(1)} bränsle ur raden, och inget redskap`, m.length > 0 && m.every(x => x.skinn > 1 && x.bransle > 0.5 && Math.abs(x.redskap) < 0.5)],
+    ['utan tekniken, utan skinn eller utan kol att avvara blir det ingen karta', !antal(packat(false, () => true)) && !antal(packat(true, g => g !== 'skinn')) && !antal(packat(true, g => g !== 'bransle'))],
   ];
 };
 
