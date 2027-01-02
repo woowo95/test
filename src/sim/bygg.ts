@@ -215,34 +215,22 @@ export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0)
 export const forbKvar = (b: Bit) => !!b.forb && (b.b < 1 || (b.kl ?? 1) < 1);
 // förbättringen som väntar är bara en plan så länge ingen lagt något i den eller är på väg att bygga den (steg 16.3.595): den hindrar
 // inget, utan vägs om mot det andra som går att göra (bynsVal i byggplan.ts), och går att släppa när varje ruta kan bli som den var.
-// En utbyggnad hör ihop med husets form och byggs klar
+// En utbyggnad och ett nytt rum hör ihop med husets form och byggs klara
 export function baraPlan(s: State, kvar: Bit[]) {
   const byggs = bitarna(living(s));
   return kvar.every(b => {
     const h = husById(s, b.hus), orord = !b.mat && !b.b && !b.fot && !b.fm, klina = b.b >= 1 && b.kl === 0 && !b.klp && !b.klm;
-    return (orord && (b.fore || MATERIAL[b.m].vag) || klina) && !h?.ut && !byggs.has(b.id);
+    return (orord && (b.fore || MATERIAL[b.m].vag) || klina) && !h?.ut && !h?.rumNy && !byggs.has(b.id);
   });
 }
-// en planerad förbättring släpps: rutan blir som den var, rummet bakom en inre vägg får ingen ny funktion, och en ny väg eller brygga
-// försvinner (steg 16.3.595)
+// en planerad förbättring släpps: rutan blir som den var, och en ny väg eller brygga försvinner (steg 16.3.595)
 export function slappForb(s: State, kvar: Bit[]) {
-  for (const b of [...kvar, ...bitsOf(s).filter(q => q.fore && q.b >= 1 && kvar.some(b => b.hus === q.hus && b.fore))]) { // och öppningen i den nya väggen, som är klar direkt
-    if (b.fore) { const f = b.fore; for (const k of BYTS) (b as unknown as Record<string, unknown>)[k] = f[k]; b.forb = b.fore = undefined; const h = husById(s, b.hus); if (h?.klar !== undefined) h.rumNy = undefined; }
+  for (const b of kvar) {
+    if (b.fore) { const f = b.fore; for (const k of BYTS) (b as unknown as Record<string, unknown>)[k] = f[k]; b.forb = b.fore = undefined; }
     else if (b.b >= 1) b.kl = b.forb = undefined; // klinan som inte börjats
-    else s.byggen = bitsOf(s).filter(q => q !== b); // en väg eller brygga som aldrig byggts: inget står på den (vagBort)
+    else vagBort(s, b);
   }
   if (kvar.length) { touch(s); count(s, 'forbSlappt'); }
-}
-// svaret på f som byn vore utan planen kvar (steg 16.3.595): planen vägs om på samma sätt som när den gjordes. Inget ändras
-export function utanPlan<T>(s: State, kvar: Bit[], f: () => T): T {
-  const alla = [...bitsOf(s)], som = alla.map(b => ({ ...b })), rum = housesOf(s).map(h => h.rumNy), n = s.stat?.forbSlappt;
-  slappForb(s, kvar);
-  try { return f(); } finally {
-    alla.forEach((b, i) => { for (const k of Object.keys(b)) if (!(k in som[i]!)) delete (b as unknown as Record<string, unknown>)[k]; Object.assign(b, som[i]); });
-    s.byggen = alla; housesOf(s).forEach((h, i) => { if (rum[i]) h.rumNy = rum[i]; });
-    if (s.stat) { if (n === undefined) delete s.stat.forbSlappt; else s.stat.forbSlappt = n; }
-    touch(s);
-  }
 }
 // det som byts när biten byter material (bytMaterial i byggplan.ts), och som den får tillbaka när bytet släpps
 export const BYTS = ['m', 'k', 'b', 'mat', 'c', 'kl', 'klp', 'klm', 'q', 'fot', 'fm', 'mal', 'pryd'] as const;
@@ -325,10 +313,7 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
   b.b = Math.min(1, b.b + rate);
   if (b.b < 1) return false;
   deliver(b, har, false);
-  const fore = b.fore, hos = husById(s, b.hus), gml = fore?.m && MATERIAL[fore.m]?.item;
-  if (hos && gml && fore.mat && b.k === 'golv') tillbaka(s, hos, { [gml]: fore.mat }); // hälften av det gamla golvet kommer tillbaka när det nya läggs, som när något rivs
   b.c = 1; b.forb = b.fore = undefined; b.ny = s.now; count(s, 'byggt_' + b.m); touch(s);
-  if (fore && hos && !bitsOf(s).some(q => q.hus === hos.id && forbKvar(q))) for (const q of bitsOf(s)) if (q.hus === hos.id) q.fore = undefined; // hela förbättringen är klar: öppningen i den går inte tillbaka
   if (b.k === 'golv' && M.item && !M.vag) { b.q = rullaKvalitet(s, p, 0); count(s, 'golvKv_' + b.q); } // golvets kvalitet av byggarens skicklighet (steg 16.3.15)
   if (M.brygga) { s.bryggV = (s.bryggV ?? 0) + 1; nyttVatten(s); }
   if (b.m === 'jord') stigAv(s, b.x, b.y); // jordgolvet är en stig inne (steg 7.3.2): gräset är borta och marken är bar
