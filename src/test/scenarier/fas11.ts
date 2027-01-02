@@ -3001,9 +3001,29 @@ SCENARIER.handlarby = {
   },
 };
 
+// kartan i handlarens last (steg 16.3.600): raden packar i 40 slumpföljder med allt att avvara, utan skinn, utan bränsle och utan tekniken
+const kartrader = (s: SIM.State, vl: SIM.Varlden, c: SIM.ByCtx): [string, boolean][] => {
+  const platser = SIM.radKartPlatser(vl, c.r, vl.huvud, s.now), karta: SIM.Skrift = { slag: 'karta', q: SIM.NORMAL, av: { id: 0, namn: c.r.namn }, t: s.now, titel: 'Kartan', text: '', platser, kid: -3e6 };
+  const packat = (kan: boolean, utan?: SIM.VarugruppId) => Array.from({ length: 40 }, (_, i) => {
+    const r = structuredClone(c.r), fore = (g: SIM.VarugruppId) => SIM.radHar(r, g);
+    r.tek = [...r.tek.filter(t => t !== 'pergament'), ...kan ? ['pergament'] : []];
+    for (const g of SIM.VARUGRUPP_IDS) if (g !== 'mat') r.varor![g] = 1000;
+    const ut = SIM.packaRad(r, mulberry(i + 1), g => g === utan ? 0 : 100, 'vandrande', undefined, false, { karta });
+    const annat = (g: SIM.VarugruppId) => ut.varor.filter(w => !w.skrift && SIM.gruppAv(w.k) === g).length, kartor = ut.varor.filter(w => w.skrift).length;
+    return { kartor, annat: annat('skinn') + annat('bransle'), skinn: 1000 - fore('skinn'), bransle: 1000 - fore('bransle'), redskap: 1000 - fore('redskap'), vagda: ut.varor.filter(w => !w.skrift && SIM.gruppAv(w.k) === 'redskap').length };
+  });
+  const med = packat(true), m = med.find(x => x.kartor === 1 && !x.annat && !x.vagda), antal = (x: typeof med) => x.reduce((a, b) => a + b.kartor, 0);
+  return [
+    [`byn känner platser att rita (${platser.length}), och huvudbyn är inte med`, platser.length > 0 && platser.every(x => x.nr !== vl.huvud)],
+    [`en by som kan tekniken har ibland kartor i lasten (${antal(med)} på 40 resor)`, antal(med) > 0],
+    [`kartan görs av byns pergament och bläck: skinn ${m?.skinn} och bränsle ${m?.bransle} dras, och inget redskap (${m?.redskap})`, !!m && m.skinn > 0 && m.bransle > 0 && m.redskap === 0],
+    ['utan tekniken, utan skinn eller utan kol att avvara blir det ingen karta', !antal(packat(false)) && !antal(packat(true, 'skinn')) && !antal(packat(true, 'bransle'))],
+  ];
+};
+
 SCENARIER.handlarlast = {
   lang: true,
-  text: 'Handlarens varor ur raden (steg 11.6.9): lasten tas bland det byns tekniker kan göra och högst det byn har över, dras ur raden när hen går hemifrån och är det hen har i huvudbyn; det hen har kvar och köpt går hem till raden',
+  text: 'Handlarens varor ur raden (steg 11.6.9): lasten tas bland det byns tekniker kan göra och högst det byn har över, dras ur raden när hen går hemifrån och är det hen har i huvudbyn; det hen har kvar och köpt går hem till raden; kartan (steg 16.3.600) är en vara ur hembyn, ritad av dess pergament och bläck när byn kan tekniken',
   kor: () => {
     const s = SIM.cloneState(testBy(10, x => !x.handlare && naraGranne(x) && !SIM.iIstiden(SIM.ageIndex(x)))), vl = s.varld!;
     s.handlare = undefined; delete s.handlarVantar; vl.farder = [];
@@ -3014,8 +3034,9 @@ SCENARIER.handlarlast = {
     SIM.BYHANDLINGAR.handel.gor(c);
     const f = nyFard(vl, n0, x => x.fran === r!.nr)!;
     if (!f) return [['byn skickar sin handlare som en färd till huvudbyn', false]];
-    const last = f.last!;
-    const kan = !!last && last.varor.length > 0 && last.varor.every(w => { const t = SIM.SAKER[w.k]?.skaffa?.tek; return !t || r!.tek.includes(t); });
+    const last = structuredClone(f.last!); // som hen gick hemifrån: varorna i f.last bärs sedan av handlaren och ändras när hen handlar
+    // varan ska ha en rad i HANDLARVAROR (färgad, full eller karta som raden säger) vars teknik byn kan
+    const kan = last.varor.length > 0 && last.varor.every(w => SIM.HANDLARVAROR.some(v => { const t = v.tek ?? SIM.SAKER[v.k]?.skaffa?.tek; return v.k === w.k && !v.farg === !w.farg && v.inne === w.inne?.v && !v.karta === !w.skrift && (!t || r!.tek.includes(t)); }));
     const dragit = r.tal.silver === sv0 - last.silver && SIM.VARUGRUPP_IDS.some(g => SIM.radHar(r!, g) < har0[g]!);
     const hela = last.varor.every(w => Number.isInteger(w.n) && w.n >= 1) && Number.isInteger(last.silver), lastText = last?.varor.map(w => `${w.n} ${w.k}`).join(', ');
     // en by utan överskott ger ingen last
@@ -3024,7 +3045,8 @@ SCENARIER.handlarlast = {
     SIM.KOHANDELSER.fardFram(s, vl, fardPost(vl, f, 'fardFram')!);
     korTills(s, () => !!s.handlare, 3 * 3600);
     const h = s.handlare!;
-    const samma = !!h && SIM.antalI(h.varor, 'silver') === last.silver && h.varor.filter(w => !SIM.arPengar(w.k)).map(w => w.k).join() === last.varor.map(w => w.k).join();
+    const sak = (w: SIM.HVara) => `${w.n} ${w.k} q${w.q ?? '-'} ${w.farg ?? ''} ${JSON.stringify(w.inne ?? null)} ${w.skrift?.kid ?? ''}`, lista = (v: SIM.HVara[]) => v.filter(w => !SIM.arPengar(w.k)).map(sak).join('; ');
+    const silver0 = h ? SIM.antalI(h.varor, 'silver') : -1, samma = !!h && lista(h.varor) === lista(last.varor);
     // hen köper fem ved och går hem
     h.varor.push({ k: 'ved', n: 5 });
     korTills(s, () => !s.handlare, 3 * 86400);
@@ -3039,7 +3061,9 @@ SCENARIER.handlarlast = {
       [`lasten och ${last?.silver} silver dras ur raden när hen går`, dragit],
       ['lasten är hela saker', hela],
       ['en by utan något över ger ingen last', fattig],
-      ['hen har lasten i huvudbyn', samma],
+      ['hen har lasten i huvudbyn: samma saker, antal och kvalitet som hen gick hemifrån med', samma],
+      [`silvret hen har i huvudbyn (${silver0}) är det hen gick hemifrån med (${last.silver})`, silver0 === last.silver],
+      ...kartrader(s, vl, c),
       [`det hen har kvar och köpt går hem till raden (${bar} silver, ${hemG.join(', ')})`, hemma],
     ];
   },

@@ -21,9 +21,8 @@
 // (`twineRope` med `vill`) eller göra ett redskap av slaget (`handelTask` i redskap.ts; `Task.handel`, så att
 // `borjaTool` gör just det slaget). Scenariot `handelsvaror`
 import { bestamd, han, heltOrd, honom, stor, tal } from './ord';
-import { hemPlats, gastKommer, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
+import { gastKommer, horOmGast, kannerOrt, kartaBorta, ORT, radBesoker, radHor } from './ort';
 import { SKRIFT } from './skriftTal';
-import { NORMAL } from './kvalitet';
 import { byPlats } from './landmarken';
 import { sallskapTyngd, trampaFard } from './leder';
 import { bynsMitt, utanforByn } from './omrade';
@@ -92,7 +91,6 @@ export const HANDEL = balans('handel', {
   letaLangre: 8, // ... eller upp till så många rutor längre bort, om det inte finns fri mark där (steg 4.5.7.3)
   vardeVaror: [25, 45], // grundvärdet av varorna hen har med sig (ungefär arbetstimmar)
   silver: [10, 30], // silvret hen har med sig (används i handeln, steg 4.4.1.3)
-  karta: 0.25, // chansen per besök att hen bär en karta över det hens by känner (steg 11.7.5)
   gastKg: 10, // så mycket en gäst från en grannby kan bära när hen byter med byborna (gastBytPart)
   fylla: 0.7, // packningen fylls till så här stor del av det utrustningen rymmer, så att hen kan köpa något
   handel: [6, 14], // handlarens färdighet i Handel (0–20, steg 4.4.1.4)
@@ -219,8 +217,9 @@ export const HANDLARSORTER: Record<string, HandlarSortDef> = {
 };
 // varorna handlarna har med sig: slaget, hur många åt gången, hur ofta (vikt). Hela saker
 // farg: plagget är färgat i en färg ur FARGER; inne: behållaren är full av vätskan; tek: tekniken byn behöver för att skicka
-// varan, när den inte är sakens egen (steg 15.3.11)
-export interface HandlarVaraDef { k: string; n: [number, number]; vikt: number; farg?: true; inne?: VatskaId; tek?: string }
+// varan, när den inte är sakens egen (steg 15.3.11). karta: bladet är en karta över det hembyn känner, ritad vid avfärden ur byns
+// pergament och bläck (packaRad i byhandling.ts, steg 16.3.600); utan en hemby som ritar finns den inte
+export interface HandlarVaraDef { k: string; n: [number, number]; vikt: number; farg?: true; inne?: VatskaId; tek?: string; karta?: true }
 export const HANDLARVAROR: HandlarVaraDef[] = [
   { k: 'flinta', n: [1, 3], vikt: 3 },
   { k: 'rep', n: [2, 5], vikt: 3 },
@@ -250,6 +249,7 @@ export const HANDLARVAROR: HandlarVaraDef[] = [
   { k: 'skjorta_lintyg', n: [1, 1], vikt: 1, farg: true, tek: 'fargning' }, { k: 'tunika_lintyg', n: [1, 1], vikt: 1, farg: true, tek: 'fargning' }, { k: 'sjal_ylle', n: [1, 1], vikt: 1, farg: true, tek: 'fargning' },
   { k: 'lerkruka_stor', n: [1, 1], vikt: 1, inne: 'cider', tek: 'bryggkar' }, // tekniken som brygger cidern (BRYGD i brygg.ts)
   { k: 'surkal', n: [2, 5], vikt: 1 },
+  { k: 'blad', n: [1, 1], vikt: 1, karta: true, tek: 'pergament' }, // steg 16.3.600
 ];
 // en vara ur raden rad (ett redskap, en i taget): färgen dras med rand ur färgerna, och behållaren är full
 export const handlarVaraAv = (rad: HandlarVaraDef, rand: () => number): HVara => ({ k: rad.k, n: 1, q: 2,
@@ -329,7 +329,7 @@ export function handlarDjur(s: State, h: Handlare, t: number): { x: number; y: n
 const sortFor = (_s: State) => 'vandrande';
 // varorna en handlare har med sig: dragna ur HANDLARVAROR tills de är värda nog eller packningen är full
 export function packa(s: State, kg: number): HVara[] {
-  const mal = mellan(s, HANDEL.vardeVaror), ut: HVara[] = [], rader = HANDLARVAROR;
+  const mal = mellan(s, HANDEL.vardeVaror), ut: HVara[] = [], rader = HANDLARVAROR.filter(v => !v.karta);
   let varde = 0;
   for (let i = 0; i < 30 && varde < mal; i++) {
     const tot = rader.reduce((a, v) => a + v.vikt, 0);
@@ -407,7 +407,7 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   sattAntal(h.varor, 'silver', last ? last.silver : heltMellan(s, HANDLARSORTER[sort].silver)); // silvret ligger bland varorna i packningen (steg 16.3.121)
   h.varor.push(...last ? last.varor : packa(s, ledigt(h)));
-  handlarKarta(s, h); // ibland en karta över det hens by känner (steg 11.7.5)
+  for (const w of h.varor) if (w.skrift) w.skrift = { ...w.skrift, av: { id: h.id, namn: hpers.name } }; // kartan ritade hen hemma (steg 16.3.600)
   turnePrat(s, kh.klan.rad, hpers); // hen talar om den som uppträdde i hens by (steg 11.8.18)
   if (fard) delete fard.last; // lasten bärs nu av hen
   if (fard?.pack) for (const g of [hpers, ...s.people.filter(q => h.folj?.includes(q.id))]) g.gast!.mat = 0; // de äter ur färdens packning (gastMatKrok, steg 16.3.590)
@@ -424,19 +424,6 @@ export function turnePrat(s: State, rad: number | undefined, h: Person) {
   if (!r || !tu || !p || s.now - tu.t > BYREL.turneMinns * DAY) return;
   handelse(s, p, 'turne', undefined, r.namn, h);
 }
-// handlarens karta (steg 11.7.5): med chansen HANDEL.karta per besök bär hen en karta, ritad i hens by, över platserna hen känner
-// (gastKommer), högst SKRIFT.kartMax, de säkraste först, i vanlig kvalitet
-function handlarKarta(s: State, h: Handlare) {
-  if (!s.varld || rnd(s, 'handel') >= HANDEL.karta) return;
-  const p = hp(s, h), egen = hemPlats(s)?.nr;
-  const pl = (p.lardomar ?? []).filter(l => l.k === 'ort' && l.a !== egen).sort((a, b) => b.c - a.c || b.v - a.v).slice(0, SKRIFT.kartMax);
-  if (!pl.length) return;
-  const kid = -(s.handlarNr ?? 0) - 1e6; // ett eget nummer, så att avskrifterna av kartan hör ihop
-  const titel = `Kartan från ${p.gast?.hem ?? 'en grannby'}`;
-  h.varor.push({ k: 'blad', n: 1, q: NORMAL, skrift: { slag: 'karta', q: NORMAL, av: { id: p.id, namn: p.name }, t: s.now, titel, text: titel, platser: pl.map(l => ({ nr: l.a, v: Math.min(O_KANT, l.v), t: l.t })), kid } });
-  count(s, 'handlarKarta');
-}
-
 // handlaren från byn rad har kommit fram till kartans kant (byhandling.ts, steg 11.6.8) och går in när det är fritt
 export function handlarFram(s: State, rad: number) { (s.handlarVantar ??= []).push(rad); }
 // handlaren har gått från byn: färden hem på världskartan börjar (krok, så att handel.ts inte laddar byhandling.ts)

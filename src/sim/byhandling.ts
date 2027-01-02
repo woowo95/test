@@ -32,7 +32,9 @@ import { BYSORTER, radNr, VarldRad } from './radtal';
 import { clamp } from './slump';
 import { koNu, PERIODRADER, varldSlump, varldRakna } from './varldslag';
 import { SAKER, arPengar, isFood, viktOf } from './saker';
-import { grundvarde } from './varde';
+import { grundvarde, vardeKrok } from './varde';
+import { NORMAL } from './kvalitet';
+import type { Skrift } from './skrift';
 import { Varlden } from './varlden';
 import { arHuvudby, DAY, hemRad, Person, SEC, Stat, State } from './typer';
 import { ledarenNu } from './liv';
@@ -46,7 +48,7 @@ import { narmasteMal, packaVag, sparadVag, vagRutor } from './vagval';
 import { VARLD } from './varldmark';
 import { varldMark } from './varlden';
 import type { VarldPlats } from './landmarken';
-import { radHor, radKanner } from './ort';
+import { radHor, radKanner, radKartPlatser } from './ort';
 import { silverKvar } from './gruva';
 import { gruvPlanFor, klunkarAv, vattenSakFor, margAv, RESA, sallskapNu, silverPlan, silverMatKg, tomGruva, vagDygn } from './resa';
 import { anfallUtfall, BYANFALL, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
@@ -636,8 +638,20 @@ function skickaFard(c: ByCtx, a: FardAffar, gava = false) {
   const { s, vl, r, mot } = c, t0 = c.t, huvud = mot.nr === vl.huvud, n = huvud ? 0 : a.n; // till huvudbyn går handlaren (lasten: 11.6.9)
   radTaUr(r, a.g, n);
   const f: RadFard = { id: fardNr(vl), fran: r.nr, till: mot.nr, g: a.g, n, t0, t1: t0 + a.dygn * DAY, ...huvud ? { handlare: true as const } : {}, ...gava ? { gava: true as const } : {} };
-  if (huvud) { let i = 0; f.last = packaRad(r, () => varldSlump(vl, r.nr, f.id, 0x484c + i++), g => radOverskott(r, g), radHandlarSort(s, r), radDjur(s, r), iIstiden(ageIndex(s, t0))); } // handlarens varor ur raden (steg 11.6.9)
+  if (huvud) { let i = 0; f.last = packaRad(r, () => varldSlump(vl, r.nr, f.id, 0x484c + i++), g => radOverskott(r, g), radHandlarSort(s, r), radDjur(s, r), iIstiden(ageIndex(s, t0)), { karta: radKarta(vl, r, f) }); } // handlarens varor ur raden (steg 11.6.9)
   if (skicka(s, vl, f, BYHANDLING.barare)) count(s, gava ? 'radgava_ut' : huvud ? 'handlare_skickad' : 'radhandel_ut');
+}
+// kartan handlaren kan ha med sig till huvudbyn (steg 16.3.600): det hembyn känner vid avfärden, i vanlig kvalitet. Numret kid är
+// färdens, så att avskrifterna hör ihop; ritaren är handlaren, som får sitt id när hen kommer (kommer i handel.ts)
+function radKarta(vl: Varlden, r: VarldRad, f: RadFard): Skrift | undefined {
+  const platser = radKartPlatser(vl, r, byPlats(vl, f.till)?.nr, f.t0), titel = `Kartan från ${r.namn}`;
+  return platser.length ? { slag: 'karta', q: NORMAL, av: { id: 0, namn: r.namn }, t: f.t0, titel, text: titel, platser, kid: -2e6 - f.id } : undefined;
+}
+// det som går åt ur byns förråd när en sak görs av det den består av (vardeKrok.ur), i hela saker: det som inte ligger i någon
+// varugrupp (bläcket) räknas vidare ur det det görs av (kolet) (steg 16.3.600)
+function radMaterial(k: string, n: number): [string, number][] {
+  const u = vardeKrok.ur(k);
+  return u ? Object.entries(u.av).flatMap(([m, a]): [string, number][] => { const b = Math.ceil(n * a / u.ger - 1e-9); return gruppAv(m) ? [[m, b]] : radMaterial(m, b); }) : [];
 }
 // handlarsorten (steg 11.6.10): byns dragdjur kommer ur marken där den ligger: dragdjuret (styrka på artens rad i TAMDJUR) vars
 // fält mark är byns mark (steg 16.3.143); på annan mark har byn inga. Byn skickar den sista sorten i HANDLARSORTER som den är
@@ -658,8 +672,9 @@ handlarKrok.sorter = s => { const vl = s.varld, h = vl && radNr(vl, hemRad(s)); 
 // dras varorna ur HANDLARVAROR bland det byns tekniker kan göra (sakens tek), högst det byn har över i sakens varugrupp
 // (over, i grundvärde och maten i portioner), och dras ur raden genast; silvret tas ur radens silver. Slumpen är världens
 // (rand), så att det blir lika i det levande läget och ikappräkningen. Det hen har kvar och har köpt går hem till raden (fardHem)
+// Kartan (o.karta, steg 16.3.600) görs för resan: pergamentet och bläcket dras ur byns förråd i stället för saken själv
 // o.kg: den som packar bär så här mycket (företagets gäst, steg 15.1.11); o.utanSilver: silvret tas för sig
-export function packaRad(r: VarldRad, rand: () => number, over: (g: VarugruppId) => number, sort = 'vandrande', djur?: TamArtId, sno = false, o: { kg?: number; utanSilver?: true } = {}): HandlarLast {
+export function packaRad(r: VarldRad, rand: () => number, over: (g: VarugruppId) => number, sort = 'vandrande', djur?: TamArtId, sno = false, o: { kg?: number; utanSilver?: true; karta?: Skrift } = {}): HandlarLast {
   const utr = HANDLARSORTER[sort].utr, f0 = HANDLAR_UTR[utr]?.fordon, d = f0 ? djur : undefined; // packdjuret (steg 11.11.5)
   // i snö tar karavanen släden när byn kan göra den (steg 11.11.8): det fordon som tar mest i fart gånger lass
   const f = f0 === 'vagn' && sno && r.tek.includes(RECEPT.slade.tek) ? valjDragfordon(['vagn', 'slade'], 'sno') : f0;
@@ -670,20 +685,19 @@ export function packaRad(r: VarldRad, rand: () => number, over: (g: VarugruppId)
   const [a0, b0] = HANDEL.vardeVaror, mal = (a0 + rand() * (b0 - a0)) * vmax, ut: HVara[] = [];
   const kvar: Partial<Record<VarugruppId, number>> = {};
   const tekAv = (v: (typeof HANDLARVAROR)[number]) => v.tek ?? SAKER[v.k]!.skaffa?.tek; // färgningen och bryggningen för det färgade och det bryggda (steg 15.3.11)
-  const rader = HANDLARVAROR.filter(v => SAKER[v.k] && gruppAv(v.k) && (!tekAv(v) || r.tek.includes(tekAv(v)!)));
+  const rader = HANDLARVAROR.filter(v => (!v.karta || o.karta) && SAKER[v.k] && gruppAv(v.k) && (!tekAv(v) || r.tek.includes(tekAv(v)!)));
   const per = (k: string) => gruppAv(k) === 'mat' && isFood(k) ? 1 : grundvarde(k);
   let varde = 0;
   for (let i = 0; i < 30 * vmax && varde < mal && rader.length; i++) {
     const tot = rader.reduce((x, v) => x + v.vikt, 0);
     let x = rand() * tot, rad = rader[0];
     for (const v of rader) { x -= v.vikt; if (x < 0) { rad = v; break; } }
-    const g = gruppAv(rad.k)!, k = kvar[g] ??= Math.max(0, over(g));
-    const n = Math.min(helt(rad.n), Math.floor(k / Math.max(1e-9, per(rad.k))));
+    const ur = rad.karta ? radMaterial(rad.k, 1) : [[rad.k, 1]] as [string, number][]; // det som dras ur byn för varje sak: saken själv, eller det kartan görs av
+    const n = Math.min(helt(rad.n), ...ur.map(([m, a]) => Math.floor((kvar[gruppAv(m)!] ??= Math.max(0, over(gruppAv(m)!))) / Math.max(1e-9, a * per(m)))));
     if (n <= 0 || kgOf(ut) + n * viktOf(rad.k) > kg * HANDEL.fylla) continue;
     const f = ut.find(w => w.k === rad.k && !SAKER[rad.k]!.redskap);
-    if (f) f.n += n; else if (SAKER[rad.k]!.redskap) for (let j = 0; j < n; j++) ut.push(handlarVaraAv(rad, rand)); else ut.push({ k: rad.k, n });
-    kvar[g] = k - n * per(rad.k);
-    radTar(r, rad.k, -n);
+    if (f) f.n += n; else if (SAKER[rad.k]!.redskap) for (let j = 0; j < n; j++) ut.push({ ...handlarVaraAv(rad, rand), ...rad.karta ? { skrift: o.karta } : {} }); else ut.push({ k: rad.k, n });
+    for (const [m, a] of ur) { kvar[gruppAv(m)!]! -= n * a * per(m); radTar(r, m, -n * a); }
     varde += n * grundvarde(rad.k);
   }
   const silver = o.utanSilver ? 0 : Math.min(Math.floor(r.tal.silver), helt(HANDLARSORTER[sort].silver));

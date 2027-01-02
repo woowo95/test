@@ -56,7 +56,7 @@ function losenKan(s: State, p: Person) {
 // först och de dyraste sakerna i gruppen först, samma varor som raden räknar av (radVaror) och som handlaren bär (HANDLARVAROR,
 // det byns tekniker kan göra). Det som inte går jämnt ut betalas
 // med en sak till av den billigaste som finns. Varorna tas ur raden, och sändebudet bär dem
-const losenSaker = (r: VarldRad, g: string) => HANDLARVAROR.map(v => v.k).filter(k => SAKER[k] && gruppAv(k) === g && grundvarde(k) > 0 && (!SAKER[k]!.skaffa?.tek || r.tek.includes(SAKER[k]!.skaffa!.tek!)));
+const losenSaker = (r: VarldRad, g: string) => HANDLARVAROR.filter(v => !v.karta).map(v => v.k).filter(k => SAKER[k] && gruppAv(k) === g && grundvarde(k) > 0 && (!SAKER[k]!.skaffa?.tek || r.tek.includes(SAKER[k]!.skaffa!.tek!)));
 function losenVaror(r: VarldRad): HVara[] {
   const ut: HVara[] = [], ta = (k: string, n: number) => { if (n < 1) return; radTar(r, k, -n); const f = ut.find(w => w.k === k); if (f) f.n += n; else ut.push({ k, n }); };
   const gs = grundvarde('silver');

@@ -34,7 +34,8 @@ import { varldMark, type Varlden } from './varlden';
 import { hemmaI, instText, kandaHemma, KLAN_ROLLER, klanById } from './klaner';
 import { arHuvudby, DAY, hemRad, Lardom, Person, Rel, State } from './typer';
 import { Ting, tingOf } from './agande';
-import type { Skrift } from './skrift';
+import type { KartPlats, Skrift } from './skrift';
+import { SKRIFT } from './skriftTal';
 import { yearNo } from './tid';
 import { BYSORTER, radNr, RadtalId, VarldRad } from './radtal';
 import { KOHANDELSER } from './varldslag';
@@ -409,6 +410,12 @@ export function radensPlatser(vl: Varlden, r: VarldRad): Set<number> {
   const nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? []), ...(r.hort ?? [])] : []);
   for (const x of egen?.grannar ?? []) { nr.add(x.nr); for (const y of varldPlatsNr(vl, x.nr)?.grannar ?? []) nr.add(y.nr); }
   return nr;
+}
+// platserna på en karta ritad i byn r vid tiden t (steg 16.3.600): de byn känner utom platsen utom, högst SKRIFT.kartMax, de säkraste
+// först, och ett besök ritas som känt (som i kartLust i skrift.ts)
+export function radKartPlatser(vl: Varlden, r: VarldRad, utom: number | undefined, t: number): KartPlats[] {
+  return [...radensPlatser(vl, r)].filter(nr => nr !== utom && varldPlatsNr(vl, nr)).map(nr => ({ nr, v: radKanner(vl, r, nr) }))
+    .filter((x): x is { nr: number; v: number } => x.v !== undefined).sort((a, b) => b.v - a.v).slice(0, SKRIFT.kartMax).map(x => ({ nr: x.nr, v: Math.min(O_KANT, x.v), t }));
 }
 export const gastSakerhet = (v: number) => v === O_BESOKT ? 1 : v === O_KANT ? ORT.gastKant : ORT.gastRykte;
 function gastensPlatser(s: State, g: Person) {
