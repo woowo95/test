@@ -3032,7 +3032,7 @@ SCENARIER.handlarlast = {
     const { r, c } = forstaByMedAffar(s, true);
     if (!r || !c) return [['en by kan skicka en handlare till huvudbyn', false]];
     const har0 = Object.fromEntries(SIM.VARUGRUPP_IDS.map(g => [g, SIM.radHar(r!, g)])), sv0 = r.tal.silver;
-    const n0 = vl.nastaFard ?? 0;
+    const n0 = vl.nastaFard = (vl.nastaFard ?? 0) + Math.floor(SIM.rnd(s, 'handel') * 1e6); // lasten dras ur färdens nummer: varje slumpföljd ger sin last
     SIM.BYHANDLINGAR.handel.gor(c);
     const f = nyFard(vl, n0, x => x.fran === r!.nr)!;
     if (!f) return [['byn skickar sin handlare som en färd till huvudbyn', false]];
@@ -3051,13 +3051,15 @@ SCENARIER.handlarlast = {
     const silver0 = h ? SIM.antalI(h.varor, 'silver') : -1, samma = !!h && lista(h.varor) === lista(last.varor);
     // hen köper fem ved och går hem
     h.varor.push({ k: 'ved', n: 5 });
-    korTills(s, () => !s.handlare, 3 * 86400);
+    // silvret hen hade när hen gick ur byn: det hen kom med, mindre det hen köpt för och mer det hen sålt för (hen kan ha köpt för allt)
+    let sist = silver0;
+    korTills(s, () => !s.handlare, 3 * 86400, () => { if (s.handlare) sist = SIM.antalI(s.handlare.varor, 'silver'); });
     const hem = vl.farder!.find(x => x.id === f.id)!;
     // det hen bär hem (det köpta kan hen ha sålt vidare till byn under besöket) läggs i radens förråd
     const hemG = [...new Set((hem?.hem ?? []).map(w => SIM.gruppAv(w.k)).filter((g): g is SIM.VarugruppId => !!g))];
     const har1 = Object.fromEntries(hemG.map(g => [g, SIM.radHar(r, g)])), s1 = r.tal.silver, bar = hem ? (hem.silver ?? 0) + SIM.antalI(hem.hem ?? [], 'silver') : -1; // silvret är en vara bland de andra i det hen bär hem
     if (hem) SIM.KOHANDELSER.fardHem(s, vl, fardPost(vl, f, 'fardHem')!);
-    const hemma = !!hem && hemG.length > 0 && bar > 0 && r.tal.silver === s1 + bar && hemG.every(g => SIM.radHar(r, g) > har1[g]!);
+    const hemma = !!hem && hemG.length > 0 && bar === sist && r.tal.silver === s1 + bar && hemG.every(g => SIM.radHar(r, g) > har1[g]!);
     return [
       [`lasten är sådant byns tekniker kan göra (${lastText})`, kan],
       [`lasten och ${last?.silver} silver dras ur raden när hen går`, dragit],
@@ -3066,7 +3068,7 @@ SCENARIER.handlarlast = {
       ['hen har lasten i huvudbyn: samma saker, antal och kvalitet som hen gick hemifrån med', samma],
       [`silvret hen har i huvudbyn (${silver0}) är det hen gick hemifrån med (${last.silver})`, silver0 === last.silver],
       ...kartrader(s, vl, c),
-      [`det hen har kvar och köpt går hem till raden (${bar} silver, ${hemG.join(', ')})`, hemma],
+      [`det hen har kvar och köpt går hem till raden (${bar} silver av de ${last.silver} hen gick hemifrån med, ${sist} när hen lämnade byn, ${hemG.join(', ')})`, hemma],
     ];
   },
 };
