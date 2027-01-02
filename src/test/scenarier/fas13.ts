@@ -3324,7 +3324,7 @@ SCENARIER.seavstand = {
       for (let i = 1; i <= 600; i++) { for (const r of SIM.rovarna(s, f)) Object.assign(r, vid); Object.assign(o, { x: vid.x + (m.x - vid.x) / l * d, y: vid.y + (m.y - vid.y) / l * d }); SIM.rovarSteg(s, 1); if (o.larm?.rovare) return i; o.task!.until = s.now + SIM.HOUR; }
       return 600;
     };
-    const med = (timme: number, d: number) => [0, 1, 2, 3, 4, 5, 6].map(n => tid(timme, d, n)).sort((a, b) => a - b)[3];
+    const med = (timme: number, d: number) => Array.from({ length: 21 }, (_, n) => tid(timme, d, n)).sort((a, b) => a - b)[10];
     const nara = med(11, 4), mitt = med(11, 13), langt = med(11, 22), natt = med(1, 13), bort = med(11, 48);
     // ett snabbt anfall: en är vaken och arbetar ute på gängets väg till förrådet, de andra sover, på natten och på dagen
     const snabbt = (timme: number) => {
