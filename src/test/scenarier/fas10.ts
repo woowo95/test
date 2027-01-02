@@ -1345,7 +1345,7 @@ SCENARIER.kalkesten = {
     // rutorna i Byggplanens förbättring och timmen de planerades: hur länge var och en väntade tills den var klar eller släppt (steg 16.3.595)
     const vantar = new Map<string, number>(), lange = { n: 0, max: 0, vad: '' };
     const rutor = () => {
-      const nu = new Map(SIM.bitsOf(lev).filter(SIM.forbKvar).map(b => [`${b.x},${b.y} ${b.m}`, b.m])); // platsen, så att en plan som görs om på samma ruta räknas som samma
+      const nu = new Map(SIM.bitsOf(lev).filter(SIM.forbKvar).map(b => [`${b.x},${b.y} ${b.m}`, b.m])) // platsen, så att en plan som görs om på samma ruta räknas som samma;
       for (const k of vantar.keys()) if (!nu.has(k)) vantar.delete(k);
       for (const [k, m] of nu) {
         if (!vantar.has(k)) { vantar.set(k, tim); lange.n++; }
