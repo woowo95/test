@@ -8,9 +8,9 @@ const TS = 16; // världens punkter per ruta (TS i ui/scen.ts, som har bildmotor
 export const filtBild = (f: Filt) => f.handlare ? 'filt' : 'filt_by';
 export const filtHorn = (f: Filt) => ({ x: f.x * TS - TS, y: f.y * TS - TS });
 export const synligaFiltar = (s: State, nu: number) => (s.filtar ?? []).filter(f => f.handlare || f.slut > nu);
-// en ruta där inget står, ligger eller växer som bilden skulle täcka: ingen vägg, dörr, station, hög, åker, eld eller skog
-const friRuta = (s: State, ligger: () => Set<number>) => (x: number, y: number) =>
-  filtFri(s, x, y) && !roofed(s, x, y) && !faltAt(s, x, y) && groundOf(s).trees[y * W + x]! < FOREST && !ligger().has(y * W + x);
+// en ruta där inget står eller ligger som bilden skulle täcka: ingen vägg, dörr, station, hög, åker eller eld
+const ledigRuta = (s: State, ligger: () => Set<number>) => (x: number, y: number) =>
+  filtFri(s, x, y) && !roofed(s, x, y) && !faltAt(s, x, y) && !ligger().has(y * W + x);
 // ytan runt en plats i rutor: så många punkter åt sidorna, uppåt och nedåt
 const runt = (p: { x: number; y: number }, sida: number, upp: number, ner: number): Yta => ({ x: p.x * TS - sida, y: p.y * TS - upp, w: sida * 2, h: upp + ner });
 const FIGUR = [8, 16, 8] as const, DJUR = [16, 18, 8] as const, TALT = [8, 8, 5] as const; // så stora är bilderna runt sin plats
@@ -38,5 +38,6 @@ export function markenKring(s: State, nu: number): Mark {
     for (const t of lager?.talt ?? []) tagna.push(runt(t, ...TALT));
     for (const v of lager?.vagnar ?? []) tagna.push(runt(v, ...DJUR), runt({ x: v.x + 0.9, y: v.y }, ...DJUR)); // vagnen och djuret framför
   }
-  return { fri: friRuta(s, ligger), tagna };
+  const ledig = ledigRuta(s, ligger), { trees } = groundOf(s);
+  return { ledig, oppen: (x, y) => ledig(x, y) && trees[y * W + x]! < FOREST, tagna };
 }

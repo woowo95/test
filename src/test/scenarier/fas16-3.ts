@@ -16310,9 +16310,15 @@ const bredvidFilten = (rita: (f: () => void) => Ritad[], ik: Ritare): Koll[] => 
   ];
   const syns = (q: Ritad): Yta => { const f = formAv(q.k); return yta(q.x + f.x, q.y + f.y, f.w, f.h); };
   const bort = (a: Yta, b: Yta) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
-  const borta: string[] = [], tacker: string[] = [], langt: string[] = [], andrat: string[] = [], ofri: string[] = [];
+  const borta: string[] = [], tacker: string[] = [], langt: string[] = [], andrat: string[] = [], ofri: string[] = [], avst: number[] = [];
+  const trad = SIM.groundOf(s).trees, rutor = (b: Yta, f: (x: number, y: number) => boolean) => {
+    for (let y = Math.floor(b.y / T); y <= Math.floor((b.y + b.h - 1) / T); y++) for (let x = Math.floor(b.x / T); x <= Math.floor((b.x + b.w - 1) / T); x++) if (!f(x, y)) return false;
+    return true;
+  };
+  const oppet = (b: Yta) => rutor(b, (x, y) => SIM.filtFri(s, x, y) && !SIM.roofed(s, x, y) && !SIM.faltAt(s, x, y) && !ligger.has(y * SIM.W + x) && trad[y * SIM.W + x]! < SIM.FOREST);
+  const ligger = new Set([...SIM.upptagna(s), ...[...SIM.eldarOf(s).map(f => SIM.eldXY(s, f)), ...s.uppsatta ?? []].map(o => Math.floor(o.y) * SIM.W + Math.floor(o.x))]);
   const prova = (namn: string, varor: [string[], string[]]) => {
-    const mark = markenKring(s, s.now), bilder: Yta[] = [];
+    const mark = markenKring(s, s.now), bilder: Yta[] = [], fore = [...mark.tagna];
     [hf, mot].forEach((f, i) => {
       const o = filtHorn(f), v = varor[i]!, r = rita(() => paFilten(ik, v, filtBild(f), o.x, o.y, mark)), arStor = (k: string) => storaSlag.some(q => sakIkon(q) === k);
       for (const k of v.filter(k => storaSlag.includes(k))) {
@@ -16321,8 +16327,15 @@ const bredvidFilten = (rita: (f: () => void) => Ritad[], ik: Ritare): Koll[] => 
         for (const [vad, u] of upptaget) if (krockar(b, u)) tacker.push(`${k} täcker ${vad} (${namn})`);
         if (bilder.some(u => krockar(b, u))) tacker.push(`${k} täcker en annan stor sak (${namn})`);
         bilder.push(b);
-        if (v.length + varor[1 - i]!.length === 1 && bort(b, filtar[i]!) > 2 * T) langt.push(`${k} ${Math.round(bort(b, filtar[i]!))} punkter`);
-        for (let y = Math.floor(b.y / T); y <= Math.floor((b.y + b.h - 1) / T); y++) for (let x = Math.floor(b.x / T); x <= Math.floor((b.x + b.w - 1) / T); x++) if (!SIM.filtFri(s, x, y)) ofri.push(`${k} (${namn})`);
+        // ligger den längre bort än en halv ruta finns ingen närmare plats på öppen mark: varje punkt runt filten provas, med två punkters luft
+        const d = bort(b, filtar[i]!), F = filtar[i]!, runt = Math.ceil(d);
+        if (d > T / 2) for (let y = F.y - b.h - runt; y <= F.y + F.h + runt; y++) for (let x = F.x - b.w - runt; x <= F.x + F.w + runt; x++) {
+          const n = yta(x, y, b.w, b.h), dn = bort(n, F);
+          if (dn < 2 || dn > d - 1 || !oppet(n) || fore.some(u => krockar(n, u))) continue;
+          langt.push(`${k} ${Math.round(d)} punkter i stället för ${Math.round(dn)} (${namn})`); y = Infinity; break;
+        }
+        fore.push(b); avst.push(Math.round(d));
+        if (!rutor(b, (x, y) => SIM.filtFri(s, x, y) && !ligger.has(y * SIM.W + x))) ofri.push(`${k} (${namn})`);
       }
       // de andra sakerna ligger på filten precis som om den stora inte var med
       const sma = (l: Ritad[]) => l.filter(q => !arStor(q.k)).map(q => `${q.k} ${q.x} ${q.y}`).join();
@@ -16331,12 +16344,14 @@ const bredvidFilten = (rita: (f: () => void) => Ritad[], ik: Ritare): Koll[] => 
   };
   for (const k of storaSlag) { prova(`${k} ensam hos handlaren`, [[k], []]); prova(`${k} ensam hos kunden`, [[], [k]]); prova(`${k} vid fulla filtar`, [[...full, k], full]); prova(`${k} från kunden vid fulla filtar`, [full, [k, ...full]]); }
   prova('alla fyra på en gång', [['slade', 'radjur', ...full], ['bjorn', 'lin', ...full]]);
+  // mitt i skogen finns ingen öppen mark: då ligger de under träden i stället för att försvinna
+  const skog = trad.slice(); trad.fill(SIM.FOREST); prova('mitt i skogen', [['slade', 'radjur'], ['bjorn', 'lin']]); trad.set(skog);
   const visa = (l: string[]) => [...new Set(l)].slice(0, 4).join(', ') || 'inga';
   return [
     ['helskala: linkärven, släden, rådjuret och björnen är större än båda filtarna', storaSlag.every(k => ['filt', 'filt_by'].every(f => { const Y = filtYta(f), q = formAv(sakIkon(k)); return q.w > Y.w || q.h > Y.h; }))],
     [`de stora syns i skala 1, ensamma, vid fulla filtar och alla på en gång (saknas: ${visa(borta)})`, !borta.length],
     [`de stora täcker varken handlaren, den som handlar, kön, packdjuret, facklan, en filt eller en dörr (${visa(tacker)})`, !tacker.length],
-    [`de ligger intill sin filt, högst två rutor bort med en dörr i vägen (längre bort: ${visa(langt)}), och bara på lediga rutor (${visa(ofri)})`, !langt.length && !ofri.length],
+    [`de ligger så nära sin filt som den öppna marken tillåter (${Math.min(...avst)}-${Math.max(...avst)} punkter; längre bort än de kunde: ${visa(langt)}), och bara på lediga rutor (${visa(ofri)})`, !langt.length && !ofri.length],
     [`de andra sakerna ligger på filten som vanligt (${visa(andrat)})`, !andrat.length && full.length >= 15],
   ];
 };
