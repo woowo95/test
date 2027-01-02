@@ -20572,6 +20572,46 @@ SCENARIER.vaggprat = {
   },
 };
 
+// Två som tycker om varandra gör handarbete två rutor isär i en timme, och byns egna slag räknar samtalen. Det som skiljer lägena är det som
+// står mellan dem; ingen vägg = samma plats med ringen borttagen. De hörs, stilla och gör samma sak hela tiden i alla lägen, så att
+// det bara är väggen som kan tysta dem
+SCENARIER.vaggpar = {
+  text: 'Steg 16.3.547: ingen pratar genom en vägg (Samtalen och avståndet, fliken Människan). Två vuxna som tycker om varandra gör handarbete två rutor isär, närmare än SAMTAL.radie, i en timme (en halv månad i spelet). Med en hel vägg mellan dem pratar de aldrig. Med en öppning rakt mellan dem, med varje sorts dörr i den och utan vägg pratar de. Samtalen räknas i det slag då de sker, i fyra slumpföljder, och ingen av dem flyttar sig eller byter uppgift under provet',
+  kor: () => {
+    const ut: [string, boolean][] = [], foljder = [0, 1, 2, 3], isar: number[] = [];
+    const prov = (namn: string, pratar: boolean, bygg: (s: SIM.State) => ReturnType<typeof ringMedVagg>) => {
+      let genom = 0, flyttat = 0, stord = 0;
+      const antal = foljder.map(n => {
+        const s = SIM.createState(6, START); klockan(s, 12);
+        const [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) as [SIM.Person, SIM.Person], r = bygg(s);
+        s.people = [a, b]; annanSlump(s, n); SIM.getRel(s, a, b).op = 60;
+        const plats = [{ x: r.inne.x - 0.45, y: r.inne.y }, { x: r.ute.x + 0.45, y: r.ute.y }] as const;
+        isar.push(plats[1].x - plats[0].x);
+        const uppgift = [a, b].map((p, i) => {
+          Object.assign(p, plats[i], { hunger: 1, torst: 1, rest: 1, toa: 1, social: 1, warm: 1, health: 1 });
+          return p.task = { act: 'hantverk', phase: 'do', tx: p.x, ty: p.y, until: s.now + 2 * HOUR, carry: 0, why: '' } as SIM.Task;
+        });
+        let samtal = 0; const ev: SIM.TalkEvent[] = [];
+        // varje samtal prövas där de två står just när det sker
+        ev.push = (...nya) => { for (const e of nya) if ([e.a, e.b].every(id => id === a.id || id === b.id)) { samtal++; if (SIM.vaggMellan(s, a, b)) genom++; } return 0; };
+        for (const slut = s.now + HOUR; s.now < slut;) {
+          SIM.step(s, SIM.BEAT, ev);
+          [a, b].forEach((p, i) => { flyttat = Math.max(flyttat, Math.hypot(p.x - plats[i]!.x, p.y - plats[i]!.y)); if (p.task !== uppgift[i] || !SIM.kanPrata(s, p)) stord++; });
+        }
+        return samtal;
+      });
+      ut.push([`${namn}: ${antal.join(', ')} samtal på en timme i ${foljder.length} slumpföljder (${genom} genom en hel vägg)`, genom === 0 && antal.every(n => pratar ? n > 0 : n === 0)]);
+      ut.push([`${namn}: de står kvar (${flyttat.toFixed(2)} rutor) och gör båda något man pratar under hela timmen (${stord} avbrott)`, flyttat < 0.01 && stord === 0]);
+    };
+    prov('en hel vägg', false, s => ringMedVagg(s));
+    prov('en öppning', true, s => ringMedVagg(s, 'mellan'));
+    for (const d of SIM.DORR_LIST) prov(SIM.DORRAR[d].namn.toLowerCase(), true, s => { const r = ringMedVagg(s, 'mellan'); SIM.bitAt(s, r.inne.x + 0.55, r.inne.y)!.dorr = d; SIM.touch(s); return r; });
+    prov('ingen vägg', true, s => { const fore = SIM.bitsOf(s).length, r = ringMedVagg(s); SIM.bitsOf(s).length = fore; SIM.touch(s); return r; });
+    ut.push([`de står ${Math.min(...isar).toFixed(1)}–${Math.max(...isar).toFixed(1)} rutor isär, närmare än ${SIM.SAMTAL.radie}`, isar.every(d => Math.abs(d - 2) < 0.01 && d < SIM.SAMTAL.radie)]);
+    return ut;
+  },
+};
+
 SCENARIER.framme = {
   lang: true,
   text: 'Steg 16.3.558: den som är framme i en annan by utan mat når det som finns i byn. Ett sällskap utan mat och silver men med varor byter till sig mat, så långt byn kan avvara den, och kommer hem levande. Ett utan varor får mat av en vänlig by med överskott, inget av en ovänlig och inget av en by som själv svälter, och det blir en gåva mellan byarna. Räcker det inte för vägen hem på en gång stannar sällskapet tills det räcker (raden stanna i MATSLUT), och färre dör än när raden inte går att välja; ett sällskap med mat nog stannar inte längre än förut. Resenärerna i en väckt by och främlingen hos oss får mat av byborna efter samma vilja, och påbudet och budet om främlingar gäller. Den som har varor stannar också när ingen ger men byn byter bort mat. Färder från andra byar till vår by väntar medan folket är gäster hos oss, och maten hamnar i färdens packning. En färd mellan två andra byar byter, ber och stannar likadant',
