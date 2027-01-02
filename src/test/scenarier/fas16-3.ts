@@ -16422,7 +16422,7 @@ SCENARIER.helskala = {
         [`${filt}: bland tolv stora och små varor stoppar ingen dem som kommer efter (${filtLagg(blandat, filt).length} slag visas; kunde läggas till: ${bland.join(', ') || 'inga'})`, blandat.every(k => k in SIM.SAKER) && !bland.length]);
       const mat = ['svinkott', 'braxen', 'mjol', 'kalfron'], q: Lagd[] = filtLagg(mat, filt);
       ut.push([`${filt}: maten som ligger ute oftast syns, varje slag (${mat.join(', ')})`, mat.every(k => k in SIM.SAKER) && q.length === mat.length],
-        [`${filt}: en sak större än filten ligger ensam mitt på den, i skala 1, och tar inte platsen för det som ryms (${stora.join(', ')})`, stora.every(k => { const e = filtLagg([k], filt)[0]!; return Math.abs(e.x + e.w / 2 - Y.w / 2) <= 0.5 && Math.abs(e.y + e.h / 2 - Y.h / 2) <= 0.5 && filtLagg([k, 'flinta'], filt).map(l => l.k).join() === sakIkon('flinta'); })]);
+        [`${filt}: en sak större än filten ligger bredvid den, i skala 1, och tar inte platsen för det som ryms (${stora.join(', ')})`, stora.every(k => { const q = rita(() => paFilten(ik, [k], filt, A.x, A.y))[0], f = q && formAv(q.k); return !!q && !!f && q.sc === 1 && !krockar({ x: q.x + f.x, y: q.y + f.y, w: f.w, h: f.h }, { x: A.x + Y.x, y: A.y + Y.y, w: Y.w, h: Y.h }) && filtLagg([k, 'flinta'], filt).map(l => l.k).join() === sakIkon('flinta'); })]);
     }
     ut.push(...bredvidFilten(rita, ik));
     // spelet ritar genom samma väg, och inget lager får en skala som inte är hel
