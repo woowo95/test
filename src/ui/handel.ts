@@ -7,6 +7,7 @@ import { Ikoner, TS, lagerEfter, peopleG, pileLayer } from './scen';
 import { posOf } from './manniskor';
 import { skakarHand, symbolOver, symbolRuta } from './symbolplats';
 import { FILT_SKALA, filtYta, iLuften, overlamnas, paFilten } from './sakbild';
+import { filtBild, filtHorn, markenKring, synligaFiltar } from './filtmark';
 import { valdFilt } from './flikar/filt';
 
 // bytena på kartan (steg 4.4.1.1): filtarna med det som byts, och saken som går från hand till hand i ett litet byte eller en gåva
@@ -47,18 +48,18 @@ export function drawHandel() {
   const vf = ui.tab === 'filt' ? valdFilt() : undefined, markerad = vf ? [vf, filtMot(s, vf)] : [];
   drawGodkant();
   ritaSlagen(framlingG, ui.nu, TS); // striden med rövarna: vem som slår vem (steg 6.6.10)
-  for (const f of s.filtar ?? []) {
-    if (!f.handlare && f.slut <= ui.nu) continue;
+  const mark = markenKring(s, ui.nu); // där det som är större än filten får ligga (steg 16.3.546)
+  for (const f of synligaFiltar(s, ui.nu)) {
     // handlarens filt och bybornas (Björn valde efter v245: den förra för handlaren och version 1 för byborna, steg 4.5.2)
-    const fk = f.handlare ? 'filt' : 'filt_by', x0 = f.x * TS - TS, y0 = f.y * TS - TS;
+    const fk = filtBild(f), { x: x0, y: y0 } = filtHorn(f);
     filtIkoner.add(fk, x0, y0, FILT_SKALA);
     if (markerad.includes(f)) { const Y = filtYta(fk); kantG.lineStyle(1.5, 0xffffff, 1).drawRect(x0 + Y.x - 1, y0 + Y.y - 1, Y.w + 2, Y.h + 2).lineStyle(0); }
-    // sakerna på filten, i full storlek och inom filtens sidor (steg 16.3.488, ui/sakbild.ts)
+    // sakerna på filten, i full storlek och inom filtens sidor (steg 16.3.488), och de för stora bredvid den (ui/sakbild.ts)
     // ett godkänt byte (steg 4.5.4.17): sakerna ligger kvar under handslaget, är i luften medan de går över (drawGodkant) och
     // ligger sedan på den andra filten tills filtarna plockas ihop
     const d = f.byt === undefined ? 0 : ui.nu - f.byt, H = BYTE.handslagSek * SEC;
     const varor = d < H ? f.varor : d < H + BYTE.flyttSek * SEC ? [] : filtMot(s, f)?.varor ?? [];
-    paFilten(filtIkoner, varor.map(v => v.k), fk, x0, y0);
+    paFilten(filtIkoner, varor.map(v => v.k), fk, x0, y0, mark);
   }
   for (const o of s.overl ?? []) {
     const f = (ui.nu - o.t) / (BYTE.overlSek * SEC);

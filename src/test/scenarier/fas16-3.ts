@@ -66,12 +66,13 @@ import { KARTBILDER } from '../../kartbilder';
 import { GUI } from '../../guibilder';
 import { TECKEN, TECKENPAL } from '../../ui/varldbild';
 import { gaHem as resaHem, paVagen, utanHandelser } from './fas15-11';
+import { filtBild, filtHorn, markenKring } from '../../ui/filtmark';
 import { grannby, handlarenKommer } from './fas11';
 import { gaster } from '../../ui/gaster';
 import { PRATORD, addTalks, folkPa, pratNu } from '../../ui/prat';
 import { person } from '../../ui/flikar/person';
 import { skyltFolk } from '../../ui/namnskyltar';
-import { FILT_SYNS, type Lagd, type Ritare, STATION_MAX, bastLagg, filtLagg, filtYta, formAv, iHanden, iLuften, overlamnas, paFilten, paStation, sakIkon } from '../../ui/sakbild';
+import { FILT_SYNS, type Lagd, type Ritare, STATION_MAX, type Yta, bastLagg, filtLagg, filtYta, formAv, iHanden, iLuften, krockar, overlamnas, paFilten, paStation, sakIkon } from '../../ui/sakbild';
 import { GUPP, SYMBOLER, SYMBOL_LUFT, figurR, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, tommaRader, uppgiftIkon } from '../../ui/symbolplats';
 
 const { living, ageOf, alive, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -16284,8 +16285,64 @@ function skalorI(kalla: string): string[] {
   return ut;
 }
 
+// Steg 16.3.546: det som är större än filten ligger bredvid den. Ett byte med handlaren i en riktig by, med en dörr i väggen intill
+// båda filtarna, packdjuret, tre i kö och facklan uppsatt, ritat genom samma väg som spelet (filtmark.ts och paFilten)
+type Ritad = { k: string; x: number; y: number; sc: number };
+const bredvidFilten = (rita: (f: () => void) => Ritad[], ik: Ritare): Koll[] => {
+  const storaSlag = ['linkarve', 'slade', 'radjur', 'bjorn'], full = ['ved', 'flinta', 'yxa', 'kniv', 'skinn', 'krycka', 'mjol', 'svinkott', 'braxen', 'kalfron', 'sag', 'surkal', 'trad', 'rep', 'sten', 'lera', 'mossa', 'bark', 'horn', 'ben'].filter(k => k in SIM.SAKER);
+  const s = SIM.createState(6, START);
+  rikBy(s); tandEld(s); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'grenar', 30); SIM.setAmount(s, 'torrgras', 30);
+  SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!);
+  for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
+  const h = s.handlare, hf = s.filtar?.find(f => f.handlare === h?.id), vem = living(s).find(p => !!SIM.handlaVal(s, p));
+  if (h && hf && vem) helAffar(s, vem, false, 'bud');
+  const mot = hf && SIM.filtMot(s, hf);
+  if (!h || !hf || !mot || !vem) return [['helskala: handlaren och en bybo ligger med var sin filt framför sig', false]];
+  h.djur = 'oxe'; h.ko = living(s).filter(p => p !== vem).slice(0, 3).map(p => p.id); h.fackla = { x: Math.floor(hf.x), y: Math.floor(hf.y + SIM.FILT_MOT / 2) };
+  const X = Math.floor(hf.x), dorrar = [hf, mot].map((f, i) => ({ id: 9201 + i, x: X + 2, y: Math.floor(f.y), k: 'oppning', m: 'oppning', b: 1, mat: 0, c: 1, dorr: 'tradorr' }) as SIM.Bit);
+  (s.byggen ??= []).push(...dorrar); SIM.touch(s);
+  const T = 16, yta = (x: number, y: number, w: number, hojd: number): Yta => ({ x, y, w, h: hojd }), person = (p: { x: number; y: number }) => yta(p.x * T - 7, p.y * T - 14, 14, 20);
+  const djur = SIM.handlarDjur(s, h, s.now), filtar = [hf, mot].map(f => { const Y = filtYta(filtBild(f)), o = filtHorn(f); return yta(o.x + Y.x, o.y + Y.y, Y.w, Y.h); });
+  const upptaget: [string, Yta][] = [
+    ['handlaren', person(SIM.hp(s, h))], ['kunden', person(SIM.bakomFilt(s, mot))], ...h.ko.map((_, i): [string, Yta] => ['kön', person({ x: mot.x, y: mot.y + 1 + (i + 1) * SIM.HANDEL.koAvstand })]),
+    ...filtar.map((f): [string, Yta] => ['en filt', f]), ...dorrar.map((d): [string, Yta] => ['en dörr', yta(d.x * T, d.y * T, T, T)]),
+    ...djur ? [['packdjuret', yta(djur.x * T - 13, djur.y * T - 10, 27, 14)] as [string, Yta]] : [], ['facklan', yta(h.fackla.x * T, h.fackla.y * T, T, T)],
+  ];
+  const syns = (q: Ritad): Yta => { const f = formAv(q.k); return yta(q.x + f.x, q.y + f.y, f.w, f.h); };
+  const bort = (a: Yta, b: Yta) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+  const borta: string[] = [], tacker: string[] = [], langt: string[] = [], andrat: string[] = [], ofri: string[] = [];
+  const prova = (namn: string, varor: [string[], string[]]) => {
+    const mark = markenKring(s, s.now), bilder: Yta[] = [];
+    [hf, mot].forEach((f, i) => {
+      const o = filtHorn(f), v = varor[i]!, r = rita(() => paFilten(ik, v, filtBild(f), o.x, o.y, mark)), arStor = (k: string) => storaSlag.some(q => sakIkon(q) === k);
+      for (const k of v.filter(k => storaSlag.includes(k))) {
+        const q = r.find(b => b.k === sakIkon(k) && b.sc === 1), b = q && syns(q);
+        if (!b) { borta.push(`${k} (${namn})`); continue; }
+        for (const [vad, u] of upptaget) if (krockar(b, u)) tacker.push(`${k} täcker ${vad} (${namn})`);
+        if (bilder.some(u => krockar(b, u))) tacker.push(`${k} täcker en annan stor sak (${namn})`);
+        bilder.push(b);
+        if (v.length + varor[1 - i]!.length === 1 && bort(b, filtar[i]!) > 2 * T) langt.push(`${k} ${Math.round(bort(b, filtar[i]!))} punkter`);
+        for (let y = Math.floor(b.y / T); y <= Math.floor((b.y + b.h - 1) / T); y++) for (let x = Math.floor(b.x / T); x <= Math.floor((b.x + b.w - 1) / T); x++) if (!SIM.filtFri(s, x, y)) ofri.push(`${k} (${namn})`);
+      }
+      // de andra sakerna ligger på filten precis som om den stora inte var med
+      const sma = (l: Ritad[]) => l.filter(q => !arStor(q.k)).map(q => `${q.k} ${q.x} ${q.y}`).join();
+      if (sma(r) !== sma(rita(() => paFilten(ik, v.filter(k => !storaSlag.includes(k)), filtBild(f), o.x, o.y)))) andrat.push(namn);
+    });
+  };
+  for (const k of storaSlag) { prova(`${k} ensam hos handlaren`, [[k], []]); prova(`${k} ensam hos kunden`, [[], [k]]); prova(`${k} vid fulla filtar`, [[...full, k], full]); prova(`${k} från kunden vid fulla filtar`, [full, [k, ...full]]); }
+  prova('alla fyra på en gång', [['slade', 'radjur', ...full], ['bjorn', 'linkarve', ...full]]);
+  const visa = (l: string[]) => [...new Set(l)].slice(0, 4).join(', ') || 'inga';
+  return [
+    ['helskala: linkärven, släden, rådjuret och björnen är större än båda filtarna', storaSlag.every(k => ['filt', 'filt_by'].every(f => { const Y = filtYta(f), q = formAv(sakIkon(k)); return q.w > Y.w || q.h > Y.h; }))],
+    [`de stora syns i skala 1, ensamma, vid fulla filtar och alla på en gång (saknas: ${visa(borta)})`, !borta.length],
+    [`de stora täcker varken handlaren, den som handlar, kön, packdjuret, facklan, en filt eller en dörr (${visa(tacker)})`, !tacker.length],
+    [`de ligger intill sin filt, högst två rutor bort med en dörr i vägen (längre bort: ${visa(langt)}), och bara på lediga rutor (${visa(ofri)})`, !langt.length && !ofri.length],
+    [`de andra sakerna ligger på filten som vanligt (${visa(andrat)})`, !andrat.length && full.length >= 15],
+  ];
+};
+
 SCENARIER.helskala = {
-  text: 'Steg 16.3.488: varje sak i SAKER ritas i skala 1 i en station, i handen, på en filt, i luften och över en överlämning, med sin kartbild om den har en och annars sin egen bild, och med mitten där den ska vara. På en filt håller sig sakerna inom filtens sidor, den främre över den bakre, och en full filt visar så många slag som får plats. Kartans lager får bara hela skalor',
+  text: 'Steg 16.3.488: varje sak i SAKER ritas i skala 1 i en station, i handen, på en filt, i luften och över en överlämning, med sin kartbild om den har en och annars sin egen bild, och med mitten där den ska vara. På en filt håller sig sakerna inom filtens sidor, den främre över den bakre, och en full filt visar så många slag som får plats. Det som är större än filten ligger på marken bredvid den, i full storlek, och täcker ingen som byter och ingen dörr (steg 16.3.546). Kartans lager får bara hela skalor',
   kor: () => {
     const alla = Object.keys(SIM.SAKER), ritat: { k: string; x: number; y: number; sc: number }[] = [];
     const ik: Ritare = { add: (k, x, y, sc) => { ritat.push({ k, x, y, sc }); } }, rita = (f: () => void) => { ritat.length = 0; f(); return [...ritat]; };
@@ -16352,9 +16409,10 @@ SCENARIER.helskala = {
       ut.push([`${filt}: maten som ligger ute oftast syns, varje slag (${mat.join(', ')})`, mat.every(k => k in SIM.SAKER) && q.length === mat.length],
         [`${filt}: en sak större än filten ligger ensam mitt på den, i skala 1, och tar inte platsen för det som ryms (${stora.join(', ')})`, stora.every(k => { const e = filtLagg([k], filt)[0]!; return Math.abs(e.x + e.w / 2 - Y.w / 2) <= 0.5 && Math.abs(e.y + e.h / 2 - Y.h / 2) <= 0.5 && filtLagg([k, 'flinta'], filt).map(l => l.k).join() === sakIkon('flinta'); })]);
     }
+    ut.push(...bredvidFilten(rita, ik));
     // spelet ritar genom samma väg, och inget lager får en skala som inte är hel
     const mapp = new URL('../../ui/', import.meta.url), kalla = (f: string) => readFileSync(new URL(f, mapp), 'utf8');
-    for (const [f, vagar] of [['foremal.ts', ['paStation(pileIcons']], ['handel.ts', ['paFilten(filtIkoner', 'iLuften(handIkoner', 'overlamnas(handIkoner']], ['manniskor.ts', ['iHanden(markIcons', 'sakVid(bytesIkoner', "sakVid(markIcons, 'mal'", 'sakVid(markIcons, mal']]] as const)
+    for (const [f, vagar] of [['foremal.ts', ['paStation(pileIcons']], ['handel.ts', ['paFilten(filtIkoner', 'markenKring(s, ui.nu)', 'iLuften(handIkoner', 'overlamnas(handIkoner']], ['manniskor.ts', ['iHanden(markIcons', 'sakVid(bytesIkoner', "sakVid(markIcons, 'mal'", 'sakVid(markIcons, mal']]] as const)
       ut.push([`${f} ritar sakerna genom ui/sakbild.ts`, vagar.every(v => kalla(f).includes(v))]);
     const filer = readdirSync(mapp).filter(f => f.endsWith('.ts')).map(f => [f, skalorI(kalla(f))] as const).filter(q => q[1].length), fel = filer.flatMap(([f, l]) => l.filter(x => !['1', '2', 'FILT_SKALA'].includes(x)).map(x => `${f}: ${x}`));
     ut.push([`kartans lager får bara hela skalor (${filer.reduce((a, q) => a + q[1].length, 0)} bilder i ${filer.length} filer; fel: ${fel.join('; ') || 'inga'})`, filer.length >= 4 && !fel.length]);
