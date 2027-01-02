@@ -1284,7 +1284,7 @@ SCENARIER.djurtorst = {
 // ---------- kälken är värd stenen som bara den kan köra (steg 16.3.457, stationsvarde.ts och stenensVarde i byggplan.ts) ----------
 SCENARIER.kalkesten = {
   lang: true,
-  text: 'Steg 16.3.457: ett fordon är värt stenen som bara det kan köra. När byn kan Byggsten och har ett berg inom räckhåll men inget att köra stenen på läggs värdet av Byggplanens bästa stenförslag, med frakten för det billigaste fordonet byn kan göra, till fordonets vikt en gång i timmen (s.fordonsVarde), och snickarbänken där det görs räknar det med. En by som kan Byggsten och har ett berg nära gör en kälke, bryter sten och lägger den i en väg eller ett golv. Utan berg inom räckhåll, där stenen kostar mer än den ger, där ingen kan göra ett fordon och när byn redan har en kälke är tillägget noll, och ingenting planeras förrän fordonet finns. Steg 16.3.595: en förbättring av en ruta i samma by är klar eller släppt inom ett dygn, så att den inte hindrar stenen',
+  text: 'Steg 16.3.457: ett fordon är värt stenen som bara det kan köra. När byn kan Byggsten och har ett berg inom räckhåll men inget att köra stenen på läggs värdet av Byggplanens bästa stenförslag, med frakten för det billigaste fordonet byn kan göra, till fordonets vikt en gång i timmen (s.fordonsVarde), och snickarbänken där det görs räknar det med. En by som kan Byggsten och har ett berg nära gör en kälke, bryter sten och lägger den i en väg eller ett golv. Utan berg inom räckhåll, där stenen kostar mer än den ger, där ingen kan göra ett fordon och när byn redan har en kälke är tillägget noll, och ingenting planeras förrän fordonet finns',
   kor: () => {
     const TEK = ['kniv', 'yxa', 'timmervagg', 'klyvplats', 'kruka', 'korg', 'byggsten', 'slade', 'snickarbank', 'rep', 'stenhuggarplats', 'flatarbank', 'slaktbank'];
     const vuxna = (s: SIM.State) => SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
@@ -1342,20 +1342,9 @@ SCENARIER.kalkesten = {
     const st = SIM.straken(lev); lev.vagnytta ??= {};
     for (let i = 0; i < SIM.W * SIM.H; i++) if (st.ruta[i] > 0) lev.vagnytta[i] = [1e6 * st.ruta[i], lev.now];
     const avSten = (b: SIM.Bit) => SIM.MATERIAL[b.m]!.item === 'byggsten', nar: Record<string, number> = {};
-    // rutorna i Byggplanens förbättring och timmen de planerades: hur länge var och en väntade tills den var klar eller släppt (steg 16.3.595)
-    const vantar = new Map<string, number>(), lange = { n: 0, max: 0, vad: '' };
-    const rutor = () => {
-      const nu = new Map(SIM.bitsOf(lev).filter(SIM.forbKvar).map(b => [`${b.id} ${b.m}`, b.m]));
-      for (const k of vantar.keys()) if (!nu.has(k)) vantar.delete(k);
-      for (const [k, m] of nu) {
-        if (!vantar.has(k)) { vantar.set(k, tim); lange.n++; }
-        const v = tim - vantar.get(k)!;
-        if (v > lange.max) { lange.max = v; lange.vad = m; }
-      }
-    };
     let tim = 0, varde = 0;
     while (tim < 96 && nar.lagd === undefined) {
-      fyll(lev); kor(lev, 1); tim++; rutor();
+      fyll(lev); kor(lev, 1); tim++;
       const kalke = SIM.tingOf(lev).some(g => g.k === 'kalke');
       if (nar.kalke === undefined) { varde = Math.max(varde, lev.fordonsVarde?.kalke ?? 0); if (kalke) lev.byggSok = {}; } // Byggplanen provar igen när kälken finns, i stället för efter BYGG.omforsok timmar
       for (const [k, ja] of Object.entries({ kalke, plan: SIM.bitsOf(lev).some(avSten), bruten: !!lev.stat?.byggstenBruten, lagd: SIM.bitsOf(lev).some(b => avSten(b) && b.b >= 1) })) if (ja) nar[k] ??= tim;
@@ -1374,7 +1363,6 @@ SCENARIER.kalkesten = {
       [`där ingen kan göra fordonet (${visa(ingenKan)}), bygga bänken (${visa(ingenBank)}) eller få tag på repet (${visa(utanRep)}), och där ingen kan bygga med stenen (${visa(ingenBygger)}), är det noll`, [ingenKan, ingenBank, utanRep, ingenBygger].every(b => !tillagg(b).length)],
       [`när byn har en kälke är det noll (${visa(har)})`, !tillagg(har).length],
       [`byn som lever räknar stenen (${varde}) och gör en kälke (efter ${nar.kalke} timmar), planerar med sten (${nar.plan}), bryter den (${nar.bruten}) och lägger den (${lagd?.m}, ${nar.lagd})`, varde > 0 && nar.kalke! > 0 && nar.plan! >= nar.kalke! && nar.bruten! >= nar.plan! && nar.lagd! >= nar.bruten!],
-      [`varje ruta i en förbättring är klar eller släppt inom ett dygn (${lange.n} rutor, den längsta väntan ${lange.max} timmar, ${lange.vad || 'ingen'})`, lange.n > 0 && lange.max <= 24],
     ];
   },
 };

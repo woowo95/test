@@ -2110,7 +2110,6 @@ function hemMedBordan(s: State, tk: Task) {
 function buildStep(s: State, p: Person, tk: Task, dtSec: number) {
   const b = bitById(s, tk.ref);
   if (!b) { tk.until = s.now; return; }
-  const forb = !!b.forb; // märket tas bort när biten är klar, och då byggs förbättringens nästa bit (steg 16.3.595)
   const k = bitItem(b); // leran till klinan, annars bitens material (steg 16.3.11)
   // materialet ligger kvar i händerna medan man bygger och läggs i bygget när biten är klar (steg 3.6.5). Avbryts arbetet
   // bär man hem det som inte använts (taskStep: den som bär något går hem med det)
@@ -2126,7 +2125,7 @@ function buildStep(s: State, p: Person, tk: Task, dtSec: number) {
     }
     if (tk.kom) { noteKom(s, b.hus, tk.kom); tk.kom = undefined; } // varifrån materialet kom räknas när det används
   }
-  const j = buildJob(s, p, forb);
+  const j = buildJob(s, p, !!b.forb);
   if (!j || j.missing || j.fell || j.hugg !== undefined || p.warm < KROPP.kallt) { tk.until = s.now; return; } // ett träd i vägen, eller byggaren fryser (steg 10.2.6): välj på nytt
   // nästa bit av bygget: man går först till lagret om det behövs material
   const site = siteOf(s, j.bit);
@@ -2139,7 +2138,7 @@ function buildStep(s: State, p: Person, tk: Task, dtSec: number) {
 function byggMer(s: State, b: Bit, k: string) {
   const andra = new Set(living(s).filter(q => q.task?.act === 'bygga').map(q => q.task!.ref));
   let n = 0;
-  for (const c of bitsOf(s)) if (c !== b && c.hus === b.hus && (c.b < 1 || klinas(c)) && !!c.forb === !!b.forb && bitFri(s, c) && bitItem(c) === k && !andra.has(c.id)) n += needOf(c);
+  for (const c of bitsOf(s)) if (c !== b && c.hus === b.hus && (c.b < 1 || klinas(c)) && !c.forb && bitFri(s, c) && bitItem(c) === k && !andra.has(c.id)) n += needOf(c);
   return n;
 }
 

@@ -509,7 +509,7 @@ function karnan(s: State, t: Tornado, rutor: number[]) {
     if (isSoil(g.tiles[i]) && !g.built?.[i]) { if (g.cover[i] > 0) count(s, 'tornado stig'); g.cover[i] = 0; (s.tornadoStig ??= []).push(i); } // gräset slits upp till bar jord, som nära (steg 12.1.63)
     const v = bitAt(s, x, y);
     if (v?.k === 'vagg' && v.b >= 1) { const h = rasar(s, v); t.vagg++; count(s, 'tornado vagg'); drabbadHus(s, h, 'tornadon som förstörde huset'); rev = true; }
-    else if (v?.k === 'golv' && v.m !== 'jord') { if (MATERIAL[v.m].vag) vagBort(s, v); else { v.m = 'jord'; v.fore = undefined; } borta(); rev = true; }
+    else if (v?.k === 'golv' && v.m !== 'jord') { if (MATERIAL[v.m].vag) vagBort(s, v); else v.m = 'jord'; borta(); rev = true; }
     else if (v?.k === 'oppning' && v.dorr) { delete v.dorr; borta(); rev = true; }
     if (harStaket(s, i)) { rivStaket(s, i); borta(); count(s, 'tornado staket'); } // staketet (steg 10.10.10)
     const st = s.stationer?.length ? stationAt(s, x, y) : undefined;
