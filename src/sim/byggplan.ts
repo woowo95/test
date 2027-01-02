@@ -30,7 +30,7 @@ import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad, vardePerKostnad } from './projekt';
 import { ARBETE, formogenheter, grundvarde, husVarde, rikedom, varuVarde } from './varde';
-import { BYGG, BYTS, VAGGVAL, baraPlan, bitKostnad, forbKvar, slappForb, tillbaka, tramat } from './bygg';
+import { BYGG, BYTS, VAGGVAL, baraPlan, forbKvar, slappForb, tillbaka, tramat, utanPlan } from './bygg';
 import { DAY, GRANNAR4, H, HOUR, Person, State, T, W, inMap } from './typer';
 import { iFraga } from './fraga';
 import { underMinnet } from './sjo';
@@ -1472,6 +1472,9 @@ export function planBuild(s: State) {
 // en förbättring väger som ett behov med vikten 1 som är helt akut (steg 16.3.174): förslagens värde (0 till 1) säger hur mycket
 // den är värd, som för behoven, och ett behov väger sin poäng i byggbehov (vikten gånger hur akut det är, och en fara HUS.faraBonus till)
 const forbattring = (): ByggBehov => ({ fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 1 });
+// förslaget är planen som redan ligger: samma rutor med samma material (det som är klart direkt väntar inget på, forbKvar)
+const sammaPlan = (kvar: Bit[], f: Forslag) => kvar.every(b => f.ritning.some(a => a.x === b.x && a.y === b.y && (a.m === b.m || b.b >= 1)))
+  && f.ritning.every(a => klarDirekt(a.m) || kvar.some(b => a.x === b.x && a.y === b.y));
 // byns val (steg 16.3.174, Byn stannar aldrig): byns mogna behov och förbättringarna jämförs med samma poäng, värde per kostnad
 // (valj) gånger behovets vikt, och det som är värt mest görs. Ett behov eller en förbättring som inget förslag har (ingen plats)
 // försöker igen om ett tag (spärren i byggSok) och hindrar inget. En förbättring som någon börjat på (forbKvar i bygg.ts) byggs klar
@@ -1489,10 +1492,10 @@ function bynsVal(s: State, behov: ByggBehov[], okAt: (i: number) => boolean, sok
   for (const u of behov) if (u.a.ag === undefined && u.a.tro === undefined && !(u.fn === 'forrad' && hyllaPaVag(s)) && s.husAffar?.ag !== -1) prova(u);
   const kvar = bitsOf(s).filter(forbKvar);
   if (!kvar.length) prova(forbattring());
-  else if (baraPlan(s, kvar)) { // planen som ingen börjat på vägs om: den släpps när en annan förbättring är värd mer
-    const planen = vardePerKostnad(s.forbVarde ?? 0, kvar.reduce((a, b) => a + bitKostnad(b), 0)), fore = bast;
-    prova(forbattring());
-    if (bast && bast !== fore && bast.sc <= planen) bast = fore;
+  else if (baraPlan(s, kvar)) { // planen som ingen börjat på vägs om som om den inte fanns: är den fortfarande bäst ligger den kvar
+    utanPlan(s, kvar, () => prova(forbattring()));
+    if (bast?.u.fn === 'forbattra' && sammaPlan(kvar, bast.f)) return undefined;
+    if (sok['forbattra:-1']! > s.now) slappForb(s, kvar); // planen går inte att bygga längre, och ingen annan heller
   }
   return bast;
 }
@@ -1610,9 +1613,9 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
   if (f.at === 'stenVaggA') { bytMaterial(bitAt(s, f.ritning[0].x, f.ritning[0].y)!, 'sten'); touch(s); count(s, 'stenVagg'); if (forstaGang(s, 'stenVaggByte')) log(s, `${by.name} vill byta väggarna i ${husFor(by, f.hus!, true)} till sten.`, 'world', [by.id]); return; }
   if (f.at === 'klinaA') { for (const a of f.ritning) { const q = bitAt(s, a.x, a.y); if (q) { q.kl = 0; q.forb = 1; } } touch(s); count(s, 'klinaPlan'); if (forstaGang(s, 'klinaPlan')) log(s, `${by.name} vill klina väggarna i ${husFor(by, f.hus!, true)} med lera.`, 'world', [by.id]); return; }
   if (f.at === 'battreGolv') {
-    const q = bitAt(s, f.ritning[0].x, f.ritning[0].y)!, m = f.ritning[0].m, gml = MATERIAL[q.m].item;
-    if (gml && q.mat > 0) tillbaka(s, f.hus!, { [gml]: q.mat }); // hälften av det gamla golvet kommer tillbaka, som när något rivs
-    bytMaterial(q, m); touch(s); count(s, 'forbGolv');
+    const q = bitAt(s, f.ritning[0].x, f.ritning[0].y)!, m = f.ritning[0].m;
+    bytMaterial(q, m); // det gamla golvet rivs när det nya läggs (workOn i bygg.ts)
+    touch(s); count(s, 'forbGolv');
     if (forstaGang(s, 'golv_' + m)) log(s, `${by.name} vill lägga ${MATERIAL[m].namn.toLowerCase()} i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]);
     return;
   }
