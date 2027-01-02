@@ -8,7 +8,7 @@ import { Hus, MATERIAL, Rum, gridOf, housesOf, husById, roofed, roomAt, shelterO
 import { heatAt, vedPerDygn } from './eld';
 import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
-import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
+import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, wearRate, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
 import { kronikaBer } from './historik';
 import { W, fragMinne } from './typer';
@@ -301,15 +301,15 @@ export function antalLika(s: State, fn: Fn, w: number, h: number, utom?: Hus) {
 
 // hur många högar stacken är (steg B.37)
 export const hogar = (a: { k: string; n: number }) => Math.max(1, Math.ceil(a.n / rutaOf(a.k) - 1e-9));
-// högarna i förrådet som ligger utanför förrådshusen (forrad = husen, inne = deras rutor) och inte får plats på en hylla med samma
-// slag, per slag och sammanlagt, och hur många högar till som får plats på golvet och på de tomma hyllorna (steg B.37)
+// högarna i förrådet som ligger utanför förrådshusen (forrad = husen, inne = deras rutor), tar skada där och inte får plats på en hylla
+// med samma slag. Det som inte tar skada ute, som sten, ger inget behov (steg 16.3.595). De räknas per slag och sammanlagt, och hur många högar till som får plats på golvet och på de tomma hyllorna (steg B.37)
 export function forradHogar(s: State, forrad: Set<number>, inne: number) {
   const zs = zonesOf(s), iForrad = (x: number, y: number) => { const z = zs[zoneAt(s, x, y)]; return z?.hus !== undefined && forrad.has(z.hus); };
   const slag: Record<string, number> = {}, hylla: Record<string, number> = {};
   let ledigt = inne;
   for (const a of stacksOf(s)) {
     if (a.n <= 0 || !isStored(s, a.x, a.y)) continue;
-    if (!iForrad(a.x, a.y)) { slag[a.k] = (slag[a.k] ?? 0) + hogar(a); continue; }
+    if (!iForrad(a.x, a.y)) { if (wearRate(a.k) > 0) slag[a.k] = (slag[a.k] ?? 0) + hogar(a); continue; }
     ledigt--;
     const f = forvarAt(s, a.x, a.y);
     if (f && !f.redskap) hylla[a.k] = (hylla[a.k] ?? 0) + Math.max(0, f.rymmer - hogar(a));
@@ -325,8 +325,8 @@ function forradBehov(s: State): Akut {
   const forrad = new Set(housesOf(s).filter(h => h.fn === 'forrad' && h.klar).map(h => h.id));
   let inne = 0;
   for (const z of zonesOf(s)) if (z.hus !== undefined && forrad.has(z.hus)) inne += z.w * z.h;
-  const rutor = new Set<number>(); // rutorna förrådet fyller
-  for (const a of stacksOf(s)) if (a.n > 0 && isStored(s, a.x, a.y)) rutor.add(a.y * W + a.x);
+  const rutor = new Set<number>(); // rutorna förrådet fyller med det som tar skada ute
+  for (const a of stacksOf(s)) if (a.n > 0 && wearRate(a.k) > 0 && isStored(s, a.x, a.y)) rutor.add(a.y * W + a.x);
   // i högar (steg B.37): en ruta på golvet rymmer en hög och en hylla tre av ett slag. Högarna utanför som får plats på hyllorna
   // med samma slag är inte utan plats
   const { ute, ledigt } = forradHogar(s, forrad, inne);

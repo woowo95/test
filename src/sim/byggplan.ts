@@ -30,7 +30,7 @@ import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad, vardePerKostnad } from './projekt';
 import { ARBETE, formogenheter, grundvarde, husVarde, rikedom, varuVarde } from './varde';
-import { BYGG, VAGGVAL, forbKvar, tillbaka, tramat } from './bygg';
+import { BYGG, BYTS, VAGGVAL, baraPlan, bitKostnad, forbKvar, slappForb, tillbaka, tramat } from './bygg';
 import { DAY, GRANNAR4, H, HOUR, Person, State, T, W, inMap } from './typer';
 import { iFraga } from './fraga';
 import { underMinnet } from './sjo';
@@ -662,7 +662,8 @@ const battreGolv: AtgardDef = {
       const rutor = r.tiles.map(t => g.at.get(t)).filter((q): q is Bit => q?.k === 'golv' && q.b >= 1).sort((a, c) => a.id - c.id);
       if (!rutor.length) continue;
       // golvet byts när ett annat material gör mer nytta i rummet per kostnad (steg 16.3.84): för varje ruta det material
-      // vars ökning av poängen mot rutans golv är störst per kostnad, och rummet föreslår den ruta som ger mest
+      // vars ökning av poängen mot rutans golv är störst per kostnad, och rummet föreslår den ruta som ger mest. Poängen är hela
+      // rummets nytta, så den enda ruta som byts är värd sin del av den (steg 16.3.595, Vad byn bygger och gör)
       const P = new Map(golv.map(m => [m, golvPoang(MATERIAL[m], i)])), K = new Map(golv.map(m => [m, Math.max(PROJEKT_TAL.minKostnad, vaggKostnad(s, m))]));
       let bast: { j: Bit; m: string; varde: number } | undefined, bastSc = 0;
       for (const j of rutor) {
@@ -674,7 +675,7 @@ const battreGolv: AtgardDef = {
       }
       if (!bast) continue;
       const { j, m, varde } = bast;
-      ut.push({ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [{ x: j.x, y: j.y, m }], oppnas: [], kostnad: vaggKostnad(s, m), varde, plats: 0 });
+      ut.push({ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [{ x: j.x, y: j.y, m }], oppnas: [], kostnad: vaggKostnad(s, m), varde: varde / r.tiles.length, plats: 0 });
     }
     return ut;
   },
@@ -1448,6 +1449,8 @@ export function planBuild(s: State) {
     const v = bynsVal(s, behov, okAt, sok);
     if (!v) return;
     delete sok[`${v.u.fn}:-1`];
+    const plan = bitsOf(s).filter(forbKvar); // en ändring åt gången per ägare: förbättringen som ingen börjat på släpps när byn hellre gör något annat (steg 16.3.595)
+    if (baraPlan(s, plan)) slappForb(s, plan);
     utfor(s, v.f, v.u, byggare, ppl);
     okMinne.fill(-1);
   };
@@ -1471,8 +1474,8 @@ export function planBuild(s: State) {
 const forbattring = (): ByggBehov => ({ fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 1 });
 // byns val (steg 16.3.174, Byn stannar aldrig): byns mogna behov och förbättringarna jämförs med samma poäng, värde per kostnad
 // (valj) gånger behovets vikt, och det som är värt mest görs. Ett behov eller en förbättring som inget förslag har (ingen plats)
-// försöker igen om ett tag (spärren i byggSok) och hindrar inget. Medan en förbättring byggs (forbKvar i bygg.ts) föreslås ingen
-// ny, men byns behov vägs som förut
+// försöker igen om ett tag (spärren i byggSok) och hindrar inget. En förbättring som någon börjat på (forbKvar i bygg.ts) byggs klar
+// innan en ny föreslås, men en som bara är planerad vägs om varje gång (baraPlan, steg 16.3.595). Byns behov vägs som förut
 function bynsVal(s: State, behov: ByggBehov[], okAt: (i: number) => boolean, sok: Record<string, number>) {
   let bast: { f: Forslag; u: ByggBehov; sc: number } | undefined;
   const prova = (u: ByggBehov) => {
@@ -1484,7 +1487,13 @@ function bynsVal(s: State, behov: ByggBehov[], okAt: (i: number) => boolean, sok
     if (!bast || sc > bast.sc) bast = { f: v.f, u, sc };
   };
   for (const u of behov) if (u.a.ag === undefined && u.a.tro === undefined && !(u.fn === 'forrad' && hyllaPaVag(s)) && s.husAffar?.ag !== -1) prova(u);
-  if (!bitsOf(s).some(forbKvar)) prova(forbattring());
+  const kvar = bitsOf(s).filter(forbKvar);
+  if (!kvar.length) prova(forbattring());
+  else if (baraPlan(s, kvar)) { // planen som ingen börjat på vägs om: den släpps när en annan förbättring är värd mer
+    const planen = vardePerKostnad(s.forbVarde ?? 0, kvar.reduce((a, b) => a + bitKostnad(b), 0)), fore = bast;
+    prova(forbattring());
+    if (bast && bast !== fore && bast.sc <= planen) bast = fore;
+  }
   return bast;
 }
 // en förbättring (steg 7.2.10): förslaget med mest värde per kostnad bland förbättringarna görs. Svarar åtgärden, eller undefined
@@ -1573,6 +1582,7 @@ function husRitning(x0: number, y0: number, w: number, h: number, dorr: { x: num
 }
 // biten b byter material till m och byggs om från början, hel; en öppning är klar direkt. forb = en förbättring (steg 7.2.10)
 export function bytMaterial(b: Bit, m: string, forb = true) {
+  if (forb) b.fore = Object.fromEntries(BYTS.map(k => [k, b[k]]).filter(([, v]) => v !== undefined)); // som den var, om planen släpps (steg 16.3.595)
   b.m = m; b.k = MATERIAL[m].k; b.b = klarDirekt(m) ? 1 : 0; b.mat = 0; b.c = 1; b.kl = b.klp = b.klm = b.q = b.fot = b.fm = b.mal = b.pryd = undefined;
   if (forb) b.forb = 1;
 }
@@ -1672,7 +1682,8 @@ function husFor(by: Person, h: Hus, iText = false) {
 }
 // en utbyggnad: den nya delen blir bitar i huset, och den gamla väggen öppnas när den är klar (slutUt i bygg.ts)
 export function byggUt(s: State, f: Forslag, by: Person, forb: boolean) {
-  const h = f.hus!;
+  const h = f.hus!, plan = bitsOf(s).filter(b => b.hus === h.id && forbKvar(b)); // förbättringen i huset som ingen börjat på släpps: huset ändras, och utbyggnaden är klar först när alla bitar är det (steg 16.3.595)
+  if (baraPlan(s, plan)) slappForb(s, plan);
   s.nextBit ??= 1;
   for (const a of f.ritning) nyBit(s, a.x, a.y, a.m, h.id, forb ? { forb: 1 } : undefined);
   h.ut = { x: f.x, y: f.y, w: f.w, h: f.h, rek: f.rek ?? [{ x: f.x, y: f.y, w: f.w, h: f.h }], oppnas: f.oppnas.map(a => [a.x, a.y, a.m]) };

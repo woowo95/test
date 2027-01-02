@@ -1668,7 +1668,7 @@ const projektRad = (c: Ctx) => minns(c, 'projekt', () => bastaProjekt(c.s, c.p, 
 // förbättringens värde (steg 16.3.650): nyttan Byggplanen räknade (s.forbVarde) gånger omtanken om byn, delat med det som är kvar att göra
 // och hämta. En by från före steget har ingen nytta sparad och får den högsta, 1, tills nästa förbättring planeras
 const forbHusVarde = (c: Ctx) => minns(c, 'forbHusVarde', () => vardePerKostnad((c.s.forbVarde ?? 1) * omtanke(c.s, c.p), bitsOf(c.s).reduce((a, b) => a + (forbKvar(b) ? bitKostnad(b) : 0), 0)));
-const forbHusRad = (c: Ctx) => minns(c, 'forbHus', () => { const j = buildJob(c.s, c.p, true); return j?.bit.forb ? j : undefined; });
+const forbHusRad = (c: Ctx) => minns(c, 'forbHus', () => buildJob(c.s, c.p, true));
 // skal: projektet görs för försäljningen, åt ägaren eller av ägaren själv (salj, steg 16.3.440)
 function projektGor(c: Ctx, pr: ReturnType<typeof bastaProjekt>) {
   const { p, v } = c, skal = pr?.salj && 'Varorna i affären tar slut';

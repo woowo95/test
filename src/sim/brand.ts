@@ -471,7 +471,7 @@ function slocknar(s: State, b: Brand) {
       if (v.hus !== undefined) for (const q of husFolk(s).get(v.hus) ?? []) if (!(b.husFolk ??= []).includes(q.id)) b.husFolk.push(q.id); // de som bor där (steg 12.1.131)
       if (v.c <= 0) { const h = rasar(s, v); b.vagg++; count(s, 'brand vagg'); drabbadHus(s, h, 'eldsvådan som förstörde huset'); }
     } else if (v && br && upp) {
-      if (v.k === 'golv') { brann(b, MATERIAL[v.m].namn); if (MATERIAL[v.m].vag) vagBort(s, v); else v.m = 'jord'; }
+      if (v.k === 'golv') { brann(b, MATERIAL[v.m].namn); if (MATERIAL[v.m].vag) vagBort(s, v); else { v.m = 'jord'; v.fore = undefined; } }
       else { brann(b, dorrDef(v.dorr)?.namn ?? 'Dörr'); delete v.dorr; }
       count(s, 'brand ' + v.k); rev = true;
     }

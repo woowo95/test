@@ -119,17 +119,21 @@ export function takeForHouse(s: State, p: Person, hus: number | undefined, k: st
 // huset står på en gammal lagerplats (steg 8.1.15): bitarna väntar tills det som låg där är utburet, men inte i det oändliga
 const lagerIVagen = (s: State, b: Bit) => { const h = husById(s, b.hus); return !!h?.barUt && s.now < h.barUt && b.b < 1 && (s.stackar ?? []).some(a => a.x === b.x && a.y === b.y); };
 export const treeOn = (s: State, b: Bit) => groundOf(s).trees[b.y * W + b.x] >= FOREST;
-// det p kan bygga härnäst: lagning av slitna väggar först, sedan jordgolv, väggar och sist trägolv. Det andra redan bygger tas inte
+// bitarna folket är på väg till eller bygger
+const bitarna = (folk: Person[]) => new Set(folk.filter(q => q.task?.act === 'bygga').map(q => q.task!.ref));
+// det p kan bygga härnäst: lagning av slitna väggar först, sedan jordgolv, väggar och sist trägolv. Det andra redan bygger tas inte.
+// forb: bara bitarna i Byggplanens förbättring (nivån Förbättra, steg 7.2.10), annars bara de andra. Förbättringen vägs för sig, så ett
+// hus som byggs eller ett träd på en annan tomt gömmer den inte (steg 16.3.595)
 export function buildJob(s: State, p: Person, forb = false): Job | undefined {
   if (ageOf(p, s.now) < ALDER.bygger) return;
   const others = living(s).filter(q => q !== p);
-  const taken = new Set(others.filter(q => q.task?.act === 'bygga').map(q => q.task!.ref));
+  const taken = bitarna(others);
   // först fälls träden där huset ska stå, även inne i huset, av den som har en ledig yxa
   if (freeTools(s, p, 'yxa') > 0) {
     const felling = fellingTiles(s, p);
     let fb: Bit | undefined, fs = Infinity;
     if (varnaVikt(s, p, 'falla') > 0) for (const b of bitsOf(s)) { // (den som aldrig fäller bygger på det som är fritt, steg 16.3.323)
-      if ((b.b >= 1 && b.k !== 'oppning') || !treeOn(s, b) || felling.has(b.y * W + b.x) || s.flod && iVattnetNu(s, b.y * W + b.x)) continue;
+      if ((b.b >= 1 && b.k !== 'oppning') || forb && !b.forb || !treeOn(s, b) || felling.has(b.y * W + b.x) || s.flod && iVattnetNu(s, b.y * W + b.x)) continue;
       const d = Math.hypot(b.x - p.x, b.y - p.y);
       if (d < fs) { fs = d; fb = b; }
     }
@@ -138,14 +142,14 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     const hugger = new Set(others.filter(q => q.task?.act === 'hugga').map(q => q.task!.ref));
     for (const k of stockarNas(s)) {
       const b = bitAt(s, Math.floor(k.x), Math.floor(k.y)), h = b && husById(s, b.hus);
-      if (b && h && !h.klar && !hugger.has(k.id)) return { bit: b, repair: false, need: 0, missing: false, hugg: k.id };
+      if (b && h && !h.klar && (!forb || b.forb) && !hugger.has(k.id)) return { bit: b, repair: false, need: 0, missing: false, hugg: k.id };
     }
   }
   const fram = new Set(stationerOf(s).filter(skaBort).flatMap(framfor).map(q => q.y * W + q.x)); // där man står för att tömma en station som ska bort (steg 16.3.450)
   let best: Job | undefined, bs = Infinity;
   const omMinne = new Map<number | undefined, number>();
   for (const b of bitsOf(s)) {
-    if (b.forb && !forb) continue; // en förbättring väntar till nivån Förbättra (steg 7.2.10)
+    if (!!b.forb !== forb) continue; // en förbättring väntar till nivån Förbättra (steg 7.2.10), och där tas bara den
     if (b.hus !== undefined && husById(s, b.hus)?.flyttas !== undefined) continue; // huset byggs upp på en ny plats (steg 9.4.6): det gamla lagas inte
     if (lagerIVagen(s, b)) continue; // sakerna i den gamla lagerplatsen bärs ut först (steg 8.1.15)
     if (s.flod && iVattnetNu(s, b.y * W + b.x)) continue; // där vattnet står byggs och lagas inget förrän det sjunkit undan (flod.ts)
@@ -209,6 +213,27 @@ export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0)
 // en förbättring som inte är klar (steg 7.2.10): biten är inte byggd, eller klinan på den färdiga väggen inte lagd. En öppning är klar
 // direkt (klarDirekt) och ingen bygger på den, så märket forb blir kvar på den utan att något väntar
 export const forbKvar = (b: Bit) => !!b.forb && (b.b < 1 || (b.kl ?? 1) < 1);
+// förbättringen som väntar är bara en plan så länge ingen lagt något i den eller är på väg att bygga den (steg 16.3.595): den hindrar
+// inget, utan vägs om mot det andra som går att göra (bynsVal i byggplan.ts), och går att släppa när varje ruta kan bli som den var.
+// En utbyggnad och ett nytt rum hör ihop med husets form och byggs klara
+export function baraPlan(s: State, kvar: Bit[]) {
+  const byggs = bitarna(living(s));
+  return kvar.every(b => {
+    const h = husById(s, b.hus), orord = !b.mat && !b.b && !b.fot && !b.fm, klina = b.b >= 1 && b.kl === 0 && !b.klp && !b.klm;
+    return (orord && (b.fore || MATERIAL[b.m].vag) || klina) && !h?.ut && !h?.rumNy && !byggs.has(b.id);
+  });
+}
+// en planerad förbättring släpps: rutan blir som den var, och en ny väg eller brygga försvinner (steg 16.3.595)
+export function slappForb(s: State, kvar: Bit[]) {
+  for (const b of kvar) {
+    if (b.fore) { const f = b.fore; for (const k of BYTS) (b as unknown as Record<string, unknown>)[k] = f[k]; b.forb = b.fore = undefined; }
+    else if (b.b >= 1) b.kl = b.forb = undefined; // klinan som inte börjats
+    else vagBort(s, b);
+  }
+  if (kvar.length) { touch(s); count(s, 'forbSlappt'); }
+}
+// det som byts när biten byter material (bytMaterial i byggplan.ts), och som den får tillbaka när bytet släpps
+export const BYTS = ['m', 'k', 'b', 'mat', 'c', 'kl', 'klp', 'klm', 'q', 'fot', 'fm', 'mal', 'pryd'] as const;
 // biten är byggd utan arbete (den väckta byns hus, byggFardigt i vackt.ts, och provens): allt material ligger i den och foten är
 // lagd. Med andel under 1 återstår resten av arbetet på väggen eller golvet, så att en bybo gör det sista som vanligt (workOn)
 export function bitFardig(b: Bit, andel = 1) {
@@ -288,7 +313,7 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
   b.b = Math.min(1, b.b + rate);
   if (b.b < 1) return false;
   deliver(b, har, false);
-  b.c = 1; b.forb = undefined; b.ny = s.now; count(s, 'byggt_' + b.m); touch(s);
+  b.c = 1; b.forb = b.fore = undefined; b.ny = s.now; count(s, 'byggt_' + b.m); touch(s);
   if (b.k === 'golv' && M.item && !M.vag) { b.q = rullaKvalitet(s, p, 0); count(s, 'golvKv_' + b.q); } // golvets kvalitet av byggarens skicklighet (steg 16.3.15)
   if (M.brygga) { s.bryggV = (s.bryggV ?? 0) + 1; nyttVatten(s); }
   if (b.m === 'jord') stigAv(s, b.x, b.y); // jordgolvet är en stig inne (steg 7.3.2): gräset är borta och marken är bar
