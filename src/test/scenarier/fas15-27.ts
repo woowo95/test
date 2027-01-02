@@ -96,7 +96,6 @@ SCENARIER.radkyla = {
 // raderna om när nya kläder sys de första 30 dygnen prövade inget, de skrevs bara ut
 SCENARIER.kladerforst = {
   text: 'Steg 16.3.189: en by vars enda skinn sitter i grundarnas kläder kan komma på skinnkläderna. Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, och någon kommer på kniven inom 2 dygn (2 år i spelet).',
-  lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
   kor: () => {
     // det man bär är material man känner (steg 16.3.189): en by vars enda skinn sitter i grundarnas kläder kan komma på

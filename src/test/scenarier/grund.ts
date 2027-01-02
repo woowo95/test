@@ -595,7 +595,6 @@ const svampKoll = (v: ReturnType<typeof svampByar>): Koll[] => [
   ['byarna lever', v.byar.every(b => living(b).length > 0)]];
 
 SCENARIER.svamp = {
-  lang: true,
   text: 'På hösten plockas kantareller, men ibland följer en giftsvamp med; den som förgiftas lär sig skilja dem åt och lär andra',
   kor: () => {
     const v = svampByar([16]), sum = v.sum; // den andra byn: svampby2
@@ -960,7 +959,6 @@ SCENARIER.hardvinter = {
 };
 
 SCENARIER.kloka = {
-  lang: true,
   env: { BALANS: 'bjorn.chans=0' }, // ingen björn: den dödade den kloka innan hon anat vintern (björnen prövas i sina egna scenarier)
   text: 'Steg 3.8.6: den klokaste i byn anar en hård vinter eller en torka tidigare än den äldsta, ju klokare desto tidigare (upp till tre dygn före, mot ett till två för den äldsta) och säkrare. Varslet sprids i samtal som förut, och i en by där ingen är klok nog anar bara den äldsta',
   kor: () => {

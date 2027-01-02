@@ -20,7 +20,6 @@ import { rackerTid } from '../../sim/ord';
 const rovarBy = (timmar = 1) => { const s = createState(4, START); for (let i = 0; i < timmar * 12; i++) step(s, 300); return s; };
 
 SCENARIER.befolkning = {
-  lang: true,
   text: 'En stor by blir trång och folk flyttar, en liten by får nybyggare, och en tom by grundas på nytt',
   kor: () => {
     const s = createState(9, START);
