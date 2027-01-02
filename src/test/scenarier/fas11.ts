@@ -3870,7 +3870,7 @@ SCENARIER.kartkunskap = {
 
 SCENARIER.kartvarde = {
   text: 'Kartans värde (steg 11.7.5): en karta är värd bladet och platserna på den, mer för en känd plats än för ett rykte, och för den som köper bara det hen inte redan känner; handlaren bär ibland en karta över det hens by känner, och en rövare som stjäl en karta lär sig platserna',
-  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,forhist.ar=0,handel.karta=1' },
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,forhist.ar=0' },
   kor: () => {
     const s = SIM.cloneState(testBy(3, x => !x.handlare)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!;
     for (const r of s.people) r.lardomar = (r.lardomar ?? []).filter(l => l.k !== 'ort');
@@ -3886,7 +3886,19 @@ SCENARIER.kartvarde = {
     SIM.larOrt(s, p, a, SIM.O_KANT, 1);
     const efter = SIM.vardeAv(w, P, true), salj = SIM.vardeAv(w, P, false);
     // handlarens karta
-    const sh = SIM.cloneState(s); SIM.skickaHandlare(sh); // handel.karta=1 i env
+    // en by som kan tekniken och har gott om allt skickar sin handlare om och om igen (en ny färd i varje kopia), tills lasten har en karta
+    let sh = s, resor = 0, hemifran = 0;
+    const f0 = Math.floor(SIM.rnd(s, 'handel') * 1e6);
+    while (resor < 200) {
+      const x = SIM.cloneState(s), xl = x.varld!; x.handlare = undefined; delete x.handlarVantar; xl.farder = [];
+      const { r: rad, c } = forstaByMedAffar(x, true); if (!rad || !c) break;
+      rad.tek = [...new Set([...rad.tek, 'pergament'])];
+      const n0 = xl.nastaFard = f0 + resor++; SIM.BYHANDLINGAR.handel.gor(c);
+      const f = nyFard(xl, n0, y => y.fran === rad.nr), ferd = f?.last?.varor.find(y => y.skrift);
+      if (!f || !ferd) continue;
+      SIM.KOHANDELSER.fardFram(x, xl, fardPost(xl, f, 'fardFram')!); korTills(x, () => !!x.handlare, 3 * 3600);
+      sh = x; hemifran = ferd.skrift!.platser!.length; break;
+    }
     const hk = sh.handlare?.varor.find(x => x.skrift?.platser), byn = { ...SIM.bynPart(sh, p.x, p.y), kanner: () => undefined }; // en by som inte känner platserna (den sparade byn kan ha egna kartor)
     const hkv = hk ? SIM.vardeAv({ k: hk.k, n: 1, q: hk.q, skrift: hk.skrift }, byn, true) : 0;
     // rövaren
@@ -3899,7 +3911,7 @@ SCENARIER.kartvarde = {
     return [
       [`kartan är värd bladet och platserna (${f1(tom)} → ${f1(full)}), en känd plats mer än ett rykte (bara ryktet: ${f1(bara)})`, full > bara && bara > tom],
       [`köparen betalar bara för det hen inte känner (${f1(fore)} → ${f1(efter)} när hen känner den ena platsen), säljaren räknar hela (${f1(salj)})`, fore === full && efter === bara && salj === full],
-      [`handlaren bär ibland en karta (${hk ? hk.skrift!.platser!.length + ' platser' : 'ingen'}), värd ${f1(hkv)} för byn som inte känner platserna`, !!hk && hkv > tom],
+      [`handlaren från en by som ritar kartor bär ibland en karta (resa ${resor}, ${hk ? hk.skrift!.platser!.length + ' platser' : 'ingen'}, ${hemifran} när hen gick hemifrån), värd ${f1(hkv)} för byn som inte känner platserna`, !!hk && hk.skrift!.platser!.length === hemifran && hkv > tom],
       [`rövaren som stjäl kartan lär sig platserna (${rf ?? 'okänd'} → ${re}, ryktet ${rb})`, rf === undefined && re !== undefined && rb !== undefined],
     ];
   },
