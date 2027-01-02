@@ -11,7 +11,7 @@ import { ALDER, KROPP, REL, ageOf, count, living, log } from './folk';
 import { matFragor, medByte, stannaTid, type MatVantan } from './frammemat';
 import { FOOD, SAKER, isFood, pengarSlag } from './saker';
 import { fardPerson } from './fardfolk';
-import { fardSaknas } from './fardresa';
+import { fardSaknas, matI } from './fardresa';
 import { gastMat } from './gastvardag';
 import { GASTSORTER, gastGar, gastMatKrok, nyGast, nyttGastId, type GastSortDef } from './gast';
 import { gastBytPart, handlarPart } from './handel';
@@ -37,7 +37,6 @@ function bynsSyn(s: State, p: Person): number | undefined {
 const gastVilja = (s: State, p: Person) => (g: Person, w: number) => (bynsSyn(s, p) ?? 0) < REL.osams ? 0 : harBud(s, g, 'framling') ? 1 : w * pabudPoang(s, g, 'framlingIn');
 // färden gästen kom med och som väntar på hen (handlaren, budet och färdfolket): dess packning är maten för vägen hem
 const fardMed = (s: State, p: Person) => { const by = gastHemRad(s, p), g = p.gast!; return g.fard !== undefined ? s.varld?.farder?.find(f => f.id === g.fard && f.pack) : (GASTSORTER[g.sort] as GastSortDef).fard ? s.varld?.farder?.find(f => f.handlare && f.fran === by && f.t2 === undefined && !f.gar && f.pack) : undefined; };
-const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
 // dygnen gästen har kvar tills hen är hemma: tiden sällskapet räknat (g.hemma), annars vägen till hembyn
 const gastDygn = (s: State, p: Person) => p.gast!.hemma !== undefined ? Math.max(0, (p.gast!.hemma - s.now) / DAY) : klanById(s, p.gast!.klan)?.dygn ?? 0;
 // kom gästen med en färd vars packning inte räknas (testlägets handlare, en färd ur en äldre sparning)? Maten för vägen hem ligger i den,

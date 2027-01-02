@@ -410,6 +410,7 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   handlarKarta(s, h); // ibland en karta över det hens by känner (steg 11.7.5)
   turnePrat(s, kh.klan.rad, hpers); // hen talar om den som uppträdde i hens by (steg 11.8.18)
   if (fard) delete fard.last; // lasten bärs nu av hen
+  if (fard?.pack) for (const g of [hpers, ...s.people.filter(q => h.folj?.includes(q.id))]) g.gast!.mat = 0; // de äter ur färdens packning (gastMatKrok, steg 16.3.590)
   const smitta = barSmitta(s); if (smitta) hpers.smitta = smitta; // ibland bär hen en sjukdom utifrån (steg 9.5.5)
   s.handlare = h;
   count(s, 'handlare');

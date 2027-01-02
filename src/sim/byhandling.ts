@@ -64,7 +64,7 @@ import { HANDEL, HANDLARSORTER, HANDLARVAROR, handlarVaraAv, HANDLAR_UTR, HVara,
 import { TAMDJUR, tamArt, type TamArtId } from './tamdjur';
 import { gastMatKrok } from './gast';
 import { fullaKlunkar, gaLangs, type Gang, type ResBehov } from './resa';
-import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar, fardStannar, fardSaknas, egenLast } from './fardresa';
+import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, matI, packaFard, packaUr, radMatHar, fardStannar, fardSaknas, egenLast } from './fardresa';
 import { matRad } from './frammemat';
 import { isLight } from './tid';
 import { vagMellan, VAGPROV } from './vagval';
@@ -781,9 +781,9 @@ KOHANDELSER.gruvUpp = (s, vl, p) => { const f = vl.farder?.find(x => x.id === p.
 // de som flyttade kommer fram (som KOHANDELSER.flytt i byflytt.ts): färden är slut
 function flyttFram(s: State, vl: Varlden, f: RadFard, t: number) {
   vl.farder = (vl.farder ?? []).filter(x => x !== f);
-  packaUr(f.till === vl.huvud ? undefined : radNr(vl, f.till) ?? radNr(vl, f.fran), f); // det som blev över har de med sig (steg 15.1.86); till huvudbyn kommer de som främlingar och äter upp det på vägen
+  packaUr(f.till === vl.huvud ? undefined : radNr(vl, f.till) ?? radNr(vl, f.fran), f); // det som blev över har de med sig (steg 15.1.86); till huvudbyn kommer de som främlingar med det i sina matsäckar (steg 16.3.590)
   fardSlut(s, 'flytt', (t - f.t0) / DAY); // (steg 15.1.84)
-  koNu(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt!, ...flyttData(f) } });
+  koNu(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt!, ...f.pack ? { mat: matI(f.pack) } : {}, ...flyttData(f) } });
 }
 // sändebudet kommer fram: till huvudbyn går budet in som en gäst (liv.ts, efter samtalet), annars verkar beskedet genast hos
 // mottagaren; finns mottagaren inte längre ändrar det inget

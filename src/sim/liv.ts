@@ -320,7 +320,8 @@ export function regulate(s: State, dtSec: number) {
   if (chance(s, immigrationRate(pop) * (LIV.nybyggareMatMin + LIV.nybyggareMat * matGott(s)) / 86400, dtSec, 'flytt')) immigrate(s, false);
   if (!arHuvudby(s)) return; // det världen har på väg är till huvudbyn (steg 16.3.538)
   // de som flyttat hit från en by i världen kommer som främlingar (flytten, byflytt.ts, steg 11.3.5)
-  for (const fran of s.varld?.tillHuvud?.splice(0) ?? []) framling(s, undefined, fran);
+  const flyttMat = s.varld?.tillHuvudMat; delete s.varld?.tillHuvudMat;
+  s.varld?.tillHuvud?.splice(0).forEach((fran, i) => framling(s, undefined, fran, flyttMat?.[i]));
   // grannbyarnas sändebud kommer som gäster (steg 11.6.23)
   for (const b of s.varld?.budTillHuvud?.splice(0) ?? []) sandebud(s, b.fran, b.ton, b.gava, b.vem, b.fard);
   gastMatKrok.folkIn(s); // och färdfolket som inte har mat för vägen hem (steg 16.3.558)
@@ -368,7 +369,7 @@ export function beskedVerkar(s: State, p: Person) {
 // från kanten som pekar mot grannbyn (steg 11.2.22), mot ledaren (eller elden när byn saknar ledare), pratar med hen en stund och stannar som bybo eller
 // går igen (framlingSteg). Byn avgör: ledaren, eller de vuxna om byn saknar ledare. Det väger tekniken, klanens inställning,
 // seden Förnyelse – Tradition, trängseln och maten. Klanen minns hur det gick
-export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran?: number) {
+export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran?: number, mat?: number) {
   const kan = klanerOf(s).filter(k => k.inst > KLAN.handelMin);
   const egen = fran === undefined ? undefined : s.varld?.rader?.find(r => r.nr === fran)?.syn;
   if (!egen && !kan.length) return undefined;
@@ -387,7 +388,7 @@ export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran
   // gästen: id som en gäst, och bybons id väntar tills hen får stanna
   const blir = p.id, ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
   p.id = nyttGastId(s); p.x = ut.x; p.y = ut.y;
-  p.gast = { sort: 'framling', klan: k.id, hem: k.hem, blir, fas: 'kommer', ...(tek ? { tek } : {}), ...(tvinga?.ja !== undefined ? { ja: tvinga.ja } : {}), ...(egen ? { hemRad: fran } : {}) };
+  p.gast = { sort: 'framling', klan: k.id, hem: k.hem, blir, fas: 'kommer', ...(tek ? { tek } : {}), ...(tvinga?.ja !== undefined ? { ja: tvinga.ja } : {}), ...(egen ? { hemRad: fran } : {}), ...(mat !== undefined ? { mat } : {}) };
   gastKommer(s, p);
   if (tek) { const lar = (id: string) => { if (knows(p, id)) return; (p.tek ??= {})[id] = 1; for (const x of TEK[id]?.krav ?? []) lar(x); }; lar(tek); }
   if (!kand) { let i = 0; klanTatKrok.klan(s, p, k.id, () => hash3(s.seed, blir, i++, 0x7a71e5)); } // klanens märken, ur hens egen slump (steg 12.1.165)

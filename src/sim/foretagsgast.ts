@@ -25,6 +25,7 @@ import { gastSallskap } from './gastvardag';
 import type { TalkEvent } from './samtal';
 import { radNytta, radOverskott, radTar } from './priser';
 import { packaRad } from './byhandling';
+import { gastPackar, gastPackarUr } from './fardresa';
 import type { VarldRad } from './radtal';
 import { fastPot } from './radperson';
 import { grundvarde } from './varde';
@@ -109,7 +110,10 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
   const kp = har.length && (roll || u(2) < FGAST.igen) ? har[Math.floor(u(3) * har.length)] : kandIgen(s, k, q => q.roll === 'kund', u(7)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
   if (kp === null) return undefined; // alla därifrån är redan här (steg 16.3.246)
   const sex = kp?.sex ?? (u(4) < 0.5 ? 'm' as const : 'k' as const), ut = kantMot(s, k.id) ?? { x: W / 2, y: 0.5 };
-  const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(5) * 30) * DAY, rad: { sort: 'kund', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer', rang: id, mal: f.id }, x: ut.x, y: ut.y, nyckel: nr, pot: fastPot(r, kp) });
+  const namn = kp?.namn ?? makeName(s, sex, 'klan'), mat = gastPackar(s, r, namn, k.dygn ?? 0); // maten för vägen, ur hembyns förråd
+  if (mat === 'ej') return undefined; // maten räcker inte: resan ställs in, som byns andra färder (steg 16.3.590)
+  const p = nyGast(s, { id: nyttGastId(s), namn, sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(5) * 30) * DAY, rad: { sort: 'kund', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer', rang: id, mal: f.id }, x: ut.x, y: ut.y, nyckel: nr, pot: fastPot(r, kp) });
+  if (mat) Object.assign(p.gast!, mat);
   gastKommer(s, p);
   p.finForv = clamp(FORVANTAN.grund + R(p).forv, FORVANTAN.min, FORVANTAN.max);
   // silvret tas ur hembyn
@@ -219,7 +223,7 @@ export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) 
 // gästen är hemma igen: det hen köpt och silvret hen har kvar kommer till byn, och relationen följer hur hen blev bemött
 export function gastHemIgen(s: State, p: Person) {
   const g = p.gast!, r = gastRad(s, p), k = klanById(s, g.klan);
-  if (r) { for (const q in g.kop) radTar(r, q, g.kop[q]); for (const q in g.varor) if (g.varor[q] >= 1) radTar(r, q, g.varor[q]); } // det hen inte betalade med går hem igen
+  if (r) { for (const q in g.kop) radTar(r, q, g.kop[q]); for (const q in g.varor) if (g.varor[q] >= 1) radTar(r, q, g.varor[q]); gastPackarUr(r, g, k?.dygn ?? 0); } // det hen inte betalade med går hem igen
   if (k && g.bemott?.n) { const v = g.bemott.v / g.bemott.n; klanHandelse(s, k, v >= 0 ? 'bemott' : 'illaBemott', Math.abs(v) * R(p).vikt); count(s, v >= 0 ? 'gastNojd' : 'gastMissnojd'); }
   gastGar(s, p.id, true);
 }

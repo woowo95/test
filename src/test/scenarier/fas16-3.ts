@@ -23882,3 +23882,54 @@ SCENARIER.giftflytt = {
     return rader;
   },
 };
+
+SCENARIER.gastmatsack = {
+  lang: true,
+  text: 'Steg 16.3.590: gästen har mat för vägen hem. En gäst från en by i världen packar ur hembyns mat efter resans längd, som byns egna färder: den med lång väg har mat som räcker hem när hen kommer och behöver inte be, och hembyns mat minskar lika mycket som hen packade. Från en by med lite mat har gästen mindre, och från en by där vägen skulle bli hens död kommer ingen. Det som är kvar går tillbaka till byn. De som flyttar hit har det som är kvar av färdens packning, och handlaren äter ur sin färds packning i stället för att ha en matsäck till',
+  kor: () => {
+    const ut: [string, boolean][] = [], per = SIM.matPerResenar();
+    const { s: s0, f } = foretagBy(), vl0 = s0.varld!;
+    const klaner = SIM.klanerOf(s0).filter(k => k.rad !== undefined && (k.dygn ?? 0) > 0 && SIM.radNr(vl0, k.rad)?.sort === 'by').sort((a, b) => a.dygn! - b.dygn!), kort = klaner[0]!, lang = klaner[klaner.length - 1]!;
+    // en gäst från klanen k, vars by har mat portioner varav hälften håller
+    const kom = (k: SIM.Klan, mat: number) => {
+      const s = SIM.cloneState(s0), b = SIM.klanerOf(s).find(x => x.id === k.id)!, r = SIM.radNr(s.varld!, k.rad!)!; b.personer = [];
+      r.tal.mat = mat; r.hallbar = Math.floor(mat / 2); r.resMat = undefined as SIM.VarldRad['resMat'];
+      const silver = r.tal.silver, g = SIM.nyForetagsgast(s, s.foretag!.find(x => x.id === f.id)!, b, 'vanlig'), ger = s.stat?.['fard packade mat'] ?? 0;
+      return { s, r, g, tog: mat - r.tal.mat, mat: g?.gast!.mat, packat: ger - (s0.stat?.['fard packade mat'] ?? 0), saknas: g && SIM.gastSaknas(s, g), brist: (r as SIM.VarldRad).resMat?.length ?? 0, silver: silver === r.tal.silver };
+    };
+    const hem = (k: SIM.Klan) => Math.ceil(per * k.dygn!), rikL = kom(lang, 4000), rikK = kom(kort, 4000);
+    ut.push([`gästen med ${lang.dygn} dygn hem har ${rikL.mat} portioner när hen kommer och behöver ${hem(lang)} för vägen; den med ${kort.dygn} dygn har ${rikK.mat} av ${hem(kort)}; ingen av dem saknar mat (${rikL.saknas}, ${rikK.saknas})`, lang.dygn! > 3.2 && rikL.mat! >= hem(lang) && rikK.mat! >= hem(kort) && rikL.mat! > rikK.mat! && rikL.saknas === 0 && rikK.saknas === 0]);
+    ut.push([`hembyns mat minskar lika mycket som gästen packade, för vägen hit och hem: ${rikL.tog} (${rikL.packat}) och ${rikK.tog} (${rikK.packat})`, [[rikL, lang], [rikK, kort]].every(([x, k]) => { const y = x as typeof rikL; return Number.isInteger(y.tog) && y.tog === y.packat && y.tog === y.mat! + hem(k as SIM.Klan); })]);
+    const sma = Array.from({ length: rikL.tog + 1 }, (_, i) => kom(lang, i)), farre = sma.filter(x => x.g && x.mat! < rikL.mat!), ej = sma.filter(x => !x.g);
+    ut.push([`från samma by med mindre mat än resan kräver kommer ${farre.length} av ${sma.length} gäster med mindre (${farre.map(x => x.mat).join(', ')}), och byn får veta vad resan saknade`, farre.length > 0 && farre.every(x => x.tog === x.packat && x.r.tal.mat >= 0 && x.brist > 0) && farre.some(x => x.saknas! > 0)]);
+    ut.push([`${ej.length} av resorna ställs in, för att den som går väntas dö på vägen: byn har kvar sin mat och sitt silver`, ej.length > 0 && !sma[0].g && ej.every(x => x.tog === 0 && x.silver && !x.s.people.some(p => p.gast?.sort === 'kund'))]);
+    { // hemma igen: det som är kvar efter vägen går till byn, det torkade som torkat
+      const { s, r, g } = kom(lang, 4000), m0 = r.tal.mat, h0 = r.hallbar!, kvar = g!.gast!.mat! - hem(lang); SIM.gastHemIgen(s, g!);
+      ut.push([`hemma igen lägger gästen tillbaka de ${kvar} portioner hen har kvar (${r.tal.mat - m0}, varav ${(r.hallbar ?? 0) - h0} som håller)`, kvar > 0 && r.tal.mat - m0 === kvar && (r.hallbar ?? 0) - h0 === kvar]);
+    }
+    { // en gäst utan hemby i världen har det som förut
+      const s = SIM.cloneState(s0), g = SIM.framling(s, { ja: false })!;
+      ut.push([`främlingen utan by i världen har ${SIM.gastMat(g)} portioner, som förut`, SIM.gastMat(g) === SIM.GASTVARD.matsack]);
+    }
+    { // de som flyttar hit har det som är kvar av färdens packning
+      const s = SIM.cloneState(s0), vl = s.varld!, v = SIM.varldMark(s)!, r = SIM.radNr(vl, lang.rad!)!; r.tal.mat = 4000; r.hallbar = 2000; vl.farder = []; vl.tillHuvud = undefined; vl.budTillHuvud = undefined;
+      const fl: SIM.RadFard = { id: 99961, fran: r.nr, till: vl.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now + lang.dygn! * SIM.DAY, flytt: 3 }; vl.farder = [fl]; SIM.packaFard(s, vl, fl);
+      const packat = SIM.matI(fl.pack!); SIM.gaUt(s, vl, fl, r.nr, vl.huvud!, 'ut'); const rutor = SIM.vagRutor(fl.vg!.vag as Parameters<typeof SIM.vagRutor>[0], v.w); fl.vg!.pos = rutor.length - 2; fl.vg!.ruta = rutor[rutor.length - 2];
+      let kvar = 0; for (let h = 0; h < 24 && vl.farder!.includes(fl); h++) { vl.farder = [fl]; s.now += HOUR; SIM.varldTill(s, s.now); kvar = SIM.matI(fl.pack!); }
+      const n = s.varld!.tillHuvud?.length ?? 0, fore = new Set(s.people.map(p => p.id)); SIM.regulate(s, 1);
+      const nya = s.people.filter(p => !fore.has(p.id) && p.gast?.hemRad === r.nr), mat = nya.map(p => p.gast!.mat);
+      ut.push([`${n} flyttar hit med ${kvar} av ${packat} portioner kvar: de har ${mat.join(', ')}`, n === 3 && nya.length === 3 && packat > kvar - 1 && kvar > 0 && mat.reduce<number>((a, m) => a + (m ?? NaN), 0) === kvar]);
+    }
+    { // handlarens och följets mat ligger i färdens packning
+      const mat = (pack?: Record<string, number>) => {
+        const s = SIM.cloneState(s0), vl = s.varld!; vl.farder = []; delete s.handlarVantar; delete s.handlare; (s as { infart?: unknown }).infart = { klar: true };
+        vl.farder = [{ id: 99962, fran: lang.rad!, till: vl.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now, handlare: true, last: { varor: [{ k: 'skinn', n: 8 }], silver: 0, sort: 'karavan' }, ...pack ? { pack } : {} } as SIM.RadFard];
+        SIM.handlarFram(s, lang.rad!); s.now = Math.ceil(s.now / HOUR) * HOUR + 1; SIM.handlarVantarTimme(s);
+        return s.people.filter(p => p.gast?.sort === 'handlare' || p.gast?.sort === 'folje').map(p => SIM.gastMat(p));
+      };
+      const med = mat({ torrkott: 60 }), utan = mat();
+      ut.push([`karavanen vars färd har packat har ingen matsäck utöver packningen (${med.join(', ')}); en utan packning har den som förut (${utan.join(', ')})`, med.length > 1 && med.every(m => m === 0) && utan.length > 1 && utan.every(m => m === SIM.GASTVARD.matsack)]);
+    }
+    return ut;
+  },
+};

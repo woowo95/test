@@ -309,7 +309,11 @@ KOHANDELSER.flytt = (s, vl, p) => {
   const bar: Packat = {};
   for (const k in p.data) if (k.startsWith('bar:')) bar[k.slice(4)] = p.data[k];
   nyttSlaktband(vl, fran, p.sak!);
-  if (p.sak === vl.huvud) { for (let i = 0; i < n; i++) (vl.tillHuvud ??= []).push(fran); barTill(s, vl, undefined, bar); return; }
+  if (p.sak === vl.huvud) {
+    const mat = p.data!.mat, l = vl.tillHuvud ??= []; // maten som är kvar av packningen, delad i hela portioner (steg 16.3.590)
+    for (let i = 0; i < n; i++) { l.push(fran); if (mat !== undefined) (vl.tillHuvudMat ??= {})[l.length - 1] = Math.floor((mat + i) / n); }
+    barTill(s, vl, undefined, bar); return;
+  }
   if (m && BYSORTER[m.sort].folk) { m.tal.folk += n; barTill(s, vl, m, bar); }
   else { const hem = radNr(vl, fran); if (hem) hem.tal.folk += n; barTill(s, vl, hem, bar); } // byn finns inte längre: de går hem igen
 };

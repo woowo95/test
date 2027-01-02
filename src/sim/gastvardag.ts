@@ -37,7 +37,7 @@ import { hemRad } from './typer';
 import { dodHemma } from './klaner';
 
 export const GASTVARD = balans('gastvard', {
-  matsack: 6, // portionerna i packningen när gästen kommer (gastMat)
+  matsack: 6, // portionerna när gästen kommer utan en hemby i världen att packa ur (gastMat)
   atUnder: 0.45, // gästen äter när mättnaden är under detta
   portion: 0.4, // så mycket en portion höjer mättnaden
   drickUnder: 0.4, // och dricker ur vattensäcken under detta; säcken rymmer klunkarna i SAKER.vattensack och fylls när gästen går förbi vattnet (steg 10.2.35)
@@ -115,7 +115,8 @@ function vidVattnet(s: State, p: Person) {
   }
   return false;
 }
-// portionerna i gästens matsäck. Den som kommit utan att någon räknat hens mat har GASTVARD.matsack; den som kom med en färd äter ur
+// portionerna i gästens matsäck. Den som kom från en by i världen har det hembyn packade (steg 16.3.590), och den utan
+// hemby där att räkna på har GASTVARD.matsack; den som kom med en färd äter ur
 // dess packning och börjar på 0 (gastMatKrok.med). Alla som frågar vad gästen har med sig frågar här (steg 16.3.558)
 export const gastMat = (p: Person) => p.gast!.mat ?? GASTVARD.matsack;
 // ett slag för varje gäst (steg.ts, efter byborna). varme = gästens värme efter slaget, räknad som en bybos i steg.ts

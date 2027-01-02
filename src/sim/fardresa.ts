@@ -130,6 +130,11 @@ const lastKg = (f: RadFard) => (f.last?.varor ?? []).reduce((x, w) => x + w.n * 
 // utan att någon väntas dö på vägen: då ställs den in, som huvudbyns resor (redoAttGa i resa.ts, steg 16.3.557). De som väntas dö
 // räknas mot dem som skulle svälta ihjäl hemma under samma tid (svaltHemma): den som går från en by i svält har mindre att förlora
 export function packaFard(s: State, vl: Varlden, f: RadFard): boolean {
+  if (!packaResa(s, vl, f)) return false;
+  if (f.pack) FARDMATT.ut?.(s, vl, f);
+  return true;
+}
+function packaResa(s: State, vl: Varlden, f: RadFard): boolean {
   const r = radNr(vl, f.fran), v = varldMark(s), a = platsFor(vl, f.fran), b = fardDit(vl, f); // gruvfärdens mål är gruvans plats
   if (!r || r.nr === vl.huvud || !v || !a || !b) return true;
   const n = fardAntal(f, BYHANDLING.barare), e = fardLedEg(vl, f), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt;
@@ -152,9 +157,29 @@ export function packaFard(s: State, vl: Varlden, f: RadFard): boolean {
   const nod = resNod(s, { n, dygn, behov: plan.vill, pack: f.pack, vo: { ...plan.vo, utan: Math.max(0, n - RESA.talt * talt) / n }, fl: plan.fl, vb: plan.vb, vet: fardVet(s, vl, r, vd.rutor, n) });
   if (nod.doda && Math.round(n * (nod.skada - svalt)) >= 1) return false; // i hela personer
   count(s, 'fard packade mat', mat);
-  FARDMATT.ut?.(s, vl, f);
   return true;
 }
+// gästen som går ensam hit från byn r och hem igen (foretagsgast.ts, steg 16.3.590) packar som en färd med en person: samma räkning,
+// samma förråd och samma skäl att ställa in. Svarar med portionerna som är kvar när hen är framme (gastDygn in i byn är ätna, det
+// färska först) och hur många av dem som är torkade; 'ej' när resan ställs in, och undefined utan väg i världen att räkna på
+export function gastPackar(s: State, r: VarldRad | undefined, namn: string, gastDygn: number): { mat: number; torr: number } | 'ej' | undefined {
+  const vl = s.varld;
+  if (!r || vl?.huvud === undefined) return undefined;
+  const f: RadFard = { id: 0, fran: r.nr, till: vl.huvud, g: 'mat', n: 0, t0: s.now, t1: s.now, folk: [namn] };
+  if (!packaResa(s, vl, f)) { packaUr(r, f); count(s, 'fard inställd'); return 'ej'; }
+  if (!f.pack) return undefined;
+  const mat = Math.max(0, matI(f.pack) - atet(gastDygn));
+  return { mat, torr: Math.min(mat, f.pack.torrkott ?? 0) };
+}
+// gästen är hemma igen: det som är kvar efter vägen hem går tillbaka till byn, som det en färd har kvar (packaUr)
+export function gastPackarUr(r: VarldRad, g: { mat?: number; torr?: number }, gastDygn: number) {
+  if (g.torr === undefined) return; // maten kom inte ur byns förråd
+  const n = Math.max(0, Math.floor(g.mat ?? 0) - atet(gastDygn)), torrkott = Math.min(n, g.torr);
+  packaUr(r, { pack: { torrkott, kott: n - torrkott } });
+}
+const atet = (dygn: number) => Math.ceil(matPerResenar() * dygn - 1e-9);
+// portionerna i en packning
+export const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
 // mätningen av världens färder (npm run fardrisk, steg 15.2.14): färden ger sig av och färdfolket dör. Sätts bara av mätningen
 export const FARDMATT: { risk?: (s: State, o: Parameters<typeof vagSkada>[1], fl: Parameters<typeof vagSkada>[2]) => void; steg?: (s: State, vl: Varlden, f: RadFard, t: number) => void; ut?: (s: State, vl: Varlden, f: RadFard) => void; dor?: (s: State, vl: Varlden, f: RadFard, n: number, orsak: string, t: number) => void } = {};
 // ---------- vad en färd väntas kosta i törst och hunger (Alla resor i ett system: som huvudbyns sällskap i letaVal och 15.1.93) ----------
@@ -192,7 +217,7 @@ export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y
 const fardVet = (s: State, vl: Varlden, r: VarldRad | undefined, rutor: readonly number[], n: number, sedda: readonly number[] = rutor.slice(0, 1), t = s.now) => () =>
   letaVet(s, { rutor, sedda, kanda: r ? traktLista(s, byPlats(vl, r.nr), [...radensPlatser(vl, r)].map((nr): [number, number | undefined] => [nr, radKanner(vl, r, nr)])) : [], n, samla: FARD_SAMLA, t });
 // det som inte gått åt kommer hem (eller med de som flyttar): maten och höet, inte säckarna och tälten
-export function packaUr(r: VarldRad | undefined, f: RadFard) {
+export function packaUr(r: VarldRad | undefined, f: Pick<RadFard, 'pack'>) {
   if (!r || !f.pack) return;
   for (const [k, n] of Object.entries(f.pack)) if (!klunkarAv(k) && k !== 'talt' && n >= 1) { radTar(r, k, Math.floor(n)); if (arHallbar(k)) r.hallbar = (r.hallbar ?? 0) + Math.floor(n); } // det torkade håller också hemma (steg 15.1.95)
   f.pack = {};
@@ -356,7 +381,6 @@ function fardMatslut(s: State, vl: Varlden, f: RadFard, t: number) {
 // ---------- färden framme i en by utan mat för vägen hem (steg 16.3.558, frammemat.ts) ----------
 // Som huvudbyns sällskap (frammeMat i resa.ts): färden byter det den bär mot mat, ber om mat av nöd, och stannar så länge det lönar sig.
 // Det den bär är det en färd har med sig hem: silvret, betalningen i varugruppen h, det osålda i g, varugrupperna i byte och varorna i hem
-const matI = (pack: Record<string, number>) => FOOD.reduce((a, k) => a + Math.floor(pack[k] ?? 0), 0);
 export const fardSaknas = (s: State, vl: Varlden, f: RadFard) => Math.max(0, Math.ceil(fardAntal(f, BYHANDLING.barare) * matPerResenar() * dygnKvar(s, vl, f).gatt - matI(f.pack ?? {}) - 1e-9));
 function fardVaror(s: State, r: VarldRad, f: RadFard): Betalvara[] {
   const grupp = (g: VarugruppId | undefined, n: number | undefined, ta: (m: number) => void): Betalvara[] => !g || !n || g === gruppAv(resMatSlag()) ? [] : [{ k: g, har: n, per: enhet(g, r) * radGruppPaslag(s, r, g), hem: enhet(g, r), ta: m => { ta(m); radLaggTill(r, g, m); } }];
