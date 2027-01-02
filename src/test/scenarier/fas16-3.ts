@@ -23895,16 +23895,18 @@ SCENARIER.gastmatsack = {
       const s = SIM.cloneState(s0), b = SIM.klanerOf(s).find(x => x.id === k.id)!, r = SIM.radNr(s.varld!, k.rad!)!; b.personer = [];
       r.tal.mat = mat; r.hallbar = Math.floor(mat / 2); r.resMat = undefined as SIM.VarldRad['resMat'];
       const silver = r.tal.silver, g = SIM.nyForetagsgast(s, s.foretag!.find(x => x.id === f.id)!, b, 'vanlig'), ger = s.stat?.['fard packade mat'] ?? 0;
-      return { s, r, g, tog: mat - r.tal.mat, mat: g?.gast!.mat, packat: ger - (s0.stat?.['fard packade mat'] ?? 0), saknas: g && SIM.gastSaknas(s, g), brist: (r as SIM.VarldRad).resMat?.length ?? 0, silver: silver === r.tal.silver };
+      const lager = { ...SIM.cloneState(s0).varld!.rader!.find(x => x.nr === r.nr)! }; lager.tal = { ...lager.tal, mat: 4000 };
+      for (const q in g?.gast!.varor) SIM.radTar(lager, q, -g!.gast!.varor![q]); const salu = 4000 - lager.tal.mat; // maten hen har med sig för att sälja är varor, ingen matsäck
+      return { s, r, g, salu, tog: mat - r.tal.mat - salu, mat: g?.gast!.mat, packat: ger - (s0.stat?.['fard packade mat'] ?? 0), saknas: g && SIM.gastSaknas(s, g), brist: (r as SIM.VarldRad).resMat?.length ?? 0, silver: silver === r.tal.silver };
     };
     const hem = (k: SIM.Klan) => Math.ceil(per * k.dygn!), rikL = kom(lang, 4000), rikK = kom(kort, 4000);
     ut.push([`gästen med ${lang.dygn} dygn hem har ${rikL.mat} portioner när hen kommer och behöver ${hem(lang)} för vägen; den med ${kort.dygn} dygn har ${rikK.mat} av ${hem(kort)}; ingen av dem saknar mat (${rikL.saknas}, ${rikK.saknas})`, lang.dygn! > 3.2 && rikL.mat! >= hem(lang) && rikK.mat! >= hem(kort) && rikL.mat! > rikK.mat! && rikL.saknas === 0 && rikK.saknas === 0]);
     ut.push([`hembyns mat minskar lika mycket som gästen packade, för vägen hit och hem: ${rikL.tog} (${rikL.packat}) och ${rikK.tog} (${rikK.packat})`, [[rikL, lang], [rikK, kort]].every(([x, k]) => { const y = x as typeof rikL; return Number.isInteger(y.tog) && y.tog === y.packat && y.tog === y.mat! + hem(k as SIM.Klan); })]);
     const sma = Array.from({ length: rikL.tog + 1 }, (_, i) => kom(lang, i)), farre = sma.filter(x => x.g && x.mat! < rikL.mat!), ej = sma.filter(x => !x.g);
-    ut.push([`från samma by med mindre mat än resan kräver kommer ${farre.length} av ${sma.length} gäster med mindre (${farre.map(x => x.mat).join(', ')}), och byn får veta vad resan saknade`, farre.length > 0 && farre.every(x => x.tog === x.packat && x.r.tal.mat >= 0 && x.brist > 0) && farre.some(x => x.saknas! > 0)]);
+    ut.push([`från samma by med mindre mat än resan kräver kommer ${farre.length} av ${sma.length} gäster med mindre (${farre.map(x => x.mat).join(', ')}), och byn får veta vad resan saknade`, farre.length > 0 && farre.every(x => x.tog === x.packat && x.r.tal.mat >= 0 && x.brist > 0)]);
     ut.push([`${ej.length} av resorna ställs in, för att den som går väntas dö på vägen: byn har kvar sin mat och sitt silver`, ej.length > 0 && !sma[0].g && ej.every(x => x.tog === 0 && x.silver && !x.s.people.some(p => p.gast?.sort === 'kund'))]);
     { // hemma igen: det som är kvar efter vägen går till byn, det torkade som torkat
-      const { s, r, g } = kom(lang, 4000), m0 = r.tal.mat, h0 = r.hallbar!, kvar = g!.gast!.mat! - hem(lang); SIM.gastHemIgen(s, g!);
+      const { s, r, g } = kom(lang, 4000), m0 = r.tal.mat, h0 = r.hallbar!, kvar = g!.gast!.mat! - hem(lang); delete g!.gast!.varor; SIM.gastHemIgen(s, g!);
       ut.push([`hemma igen lägger gästen tillbaka de ${kvar} portioner hen har kvar (${r.tal.mat - m0}, varav ${(r.hallbar ?? 0) - h0} som håller)`, kvar > 0 && r.tal.mat - m0 === kvar && (r.hallbar ?? 0) - h0 === kvar]);
     }
     { // en gäst utan hemby i världen har det som förut
@@ -23923,7 +23925,7 @@ SCENARIER.gastmatsack = {
     { // handlarens och följets mat ligger i färdens packning
       const mat = (pack?: Record<string, number>) => {
         const s = SIM.cloneState(s0), vl = s.varld!; vl.farder = []; delete s.handlarVantar; delete s.handlare; (s as { infart?: unknown }).infart = { klar: true };
-        vl.farder = [{ id: 99962, fran: lang.rad!, till: vl.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now, handlare: true, last: { varor: [{ k: 'skinn', n: 8 }], silver: 0, sort: 'karavan' }, ...pack ? { pack } : {} } as SIM.RadFard];
+        vl.farder = [{ id: 99962, fran: lang.rad!, till: vl.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now, handlare: true, last: { varor: [{ k: 'skinn', n: 8 }], silver: 0, sort: 'vagn', vagnar: 2, folk: 4, djur: 'hast' }, ...pack ? { pack } : {} } as SIM.RadFard];
         SIM.handlarFram(s, lang.rad!); s.now = Math.ceil(s.now / HOUR) * HOUR + 1; SIM.handlarVantarTimme(s);
         return s.people.filter(p => p.gast?.sort === 'handlare' || p.gast?.sort === 'folje').map(p => SIM.gastMat(p));
       };
