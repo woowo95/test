@@ -2176,17 +2176,20 @@ SCENARIER.lagersort = {
     const s = SIM.createState(9, START);
     setFood(s, 700); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'grenar', 200); SIM.setAmount(s, 'sten', 120); SIM.setAmount(s, 'lera', 60); SIM.setAmount(s, 'flinta', 30); s.fire.ring = true;
     // varje dygn mäts i processortid (steg 16.3.674): många högar ute ska inte göra ett dygn dyrt, för turens fyllnad räknas bara om när den kan ha ändrats
-    const FK = SIM.FYLLKOLL, spara = { ...FK }, tid: number[] = []; let fragor = 0, raknade = 0;
+    const FK = SIM.FYLLKOLL, spara = { ...FK }, tid: number[] = []; let fragor = 0, raknade = 0, flest: string[] = [], flestDygn = 0;
     try {
       Object.assign(FK, { pa: true, fragor: 0, n: 0 });
-      for (let d = 0; d < 30; d++) { const c = process.cpuUsage(); kor(s, 24); const u = process.cpuUsage(c); tid.push((u.user + u.system) / 1e6); }
+      for (let d = 0; d < 30; d++) { const c = process.cpuUsage(); kor(s, 24); const u = process.cpuUsage(c); tid.push((u.user + u.system) / 1e6);
+        // sorterna räknas varje dygn: lagren ute töms in i förrådshusen och tas bort när de stått tomma (tommaBort). Utlagret räknas inte, för det tar emot allt
+        const nu = [...new Set(SIM.zonesOf(s).flatMap(z => z.slag && z.slag !== 'utlager' ? [z.slag] : []))]; if (nu.length > flest.length) { flest = nu; flestDygn = d + 1; }
+      }
       fragor = FK.fragor; raknade = FK.n;
     } finally { Object.assign(FK, spara); }
     const median = [...tid].sort((a, b) => a - b)[15]!, sek = (n: number) => n.toFixed(1).replace('.', ',');
-    const zs = SIM.zonesOf(s), sorter = new Set(zs.map(z => z.slag).filter(Boolean));
+    const zs = SIM.zonesOf(s);
     const fel = SIM.pilesOf(s).filter(p => p.zone >= 0 && (zs[p.zone].slag === 'bransle' || zs[p.zone].slag === 'material') && SIM.isFood(p.k)).length;
     return [
-      [`lagerplatserna har olika sorter (${zs.map(z => `${z.namn}${z.slag ? '' : ' (allt)'}`).join(', ')})`, sorter.size >= 2],
+      [`lagerplatserna har olika sorter samtidigt (flest dygn ${flestDygn}: ${flest.map(k => SIM.LAGERSORT[k as SIM.LagerSort].namn).join(', ')}; i slutet: ${zs.map(z => `${z.namn}${z.slag ? '' : ' (allt)'}`).join(', ')})`, flest.length >= 2],
       [`ingen mat ligger i ett vedlager eller materiallager (${fel} högar)`, fel === 0],
       [`varje hög i en lagerplats med sort är av den sorten (${SIM.pilesOf(s).filter(p => p.zone >= 0 && !SIM.allows(zs[p.zone], p.k)).length} fel)`, SIM.pilesOf(s).filter(p => p.zone >= 0 && !SIM.allows(zs[p.zone], p.k)).length <= 4],
       [`dygn 21 räknas på högst tre gånger mediandygnet (${sek(tid[20]!)} mot ${sek(median)} sekunder; dygnen: ${tid.map(sek).join(' ')})`, tid[20]! <= 3 * median],
